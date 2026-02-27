@@ -11,3 +11,4 @@ Current coverage:
 - [`utilizing` module](utilizing/core.md)
 - [`mathing` module](mathing/core.md)
 - [`resourcing` module](resourcing/core.md)
+- [`coring` module](coring/core.md)

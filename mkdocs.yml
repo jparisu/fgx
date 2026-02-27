@@ -56,6 +56,8 @@ nav:
           - Core: api/resourcing/core.md
           - Modeling: api/resourcing/modeling.md
           - Datasets: api/resourcing/datasets.md
+      - Coring:
+          - Core: api/coring/core.md
 
 extra:
   social:
