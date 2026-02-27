@@ -1,0 +1,6 @@
+fgx
+sklearn
+ndarray
+modelling
+behaviour
+mathing
