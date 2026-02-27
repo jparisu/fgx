@@ -12,7 +12,12 @@ from fgx.utilizing.decorating.cache import cache_method
 
 
 class WeightedSamplingDistribution(SamplingDistribution):
-    """Shared weighted-statistics logic for sample-based distributions."""
+    """
+    Shared weighted-statistics logic for sample-based distributions.
+
+    Child classes provide shape-specific density/CDF/sampling behavior while
+    this class implements weighted estimators and interval calculations.
+    """
 
     def __init__(
         self,
@@ -20,6 +25,20 @@ class WeightedSamplingDistribution(SamplingDistribution):
         weights: NDArray[np.floating],
         individual_sample_weight: float | None = None,
     ) -> None:
+        """
+        Build a weighted empirical distribution backbone.
+
+        Args:
+            samples (NDArray[np.floating]): Observed sample values.
+            weights (NDArray[np.floating]): Non-negative sample weights with the
+                same shape as ``samples``.
+            individual_sample_weight (float | None): Reference weight used to
+                estimate effective sample size. If ``None``, uses
+                ``max(weights)``.
+
+        Returns:
+            None
+        """
         sample_arr = np.asarray(samples, dtype=float)
         weight_arr = np.asarray(weights, dtype=float)
 
@@ -60,17 +79,35 @@ class WeightedSamplingDistribution(SamplingDistribution):
 
     @cache_method
     def effective_sample_size(self) -> float:
-        """Return effective sample size estimate."""
+        """
+        Return effective sample size estimate.
+
+        Returns:
+            float: Effective sample size ``sum(weights) / individual_sample_weight``.
+        """
         return float(self._total_weight / self._individual_sample_weight)
 
     @cache_method
     def mean(self) -> float:
-        """Return weighted mean."""
+        """
+        Return weighted mean.
+
+        Returns:
+            float: Weighted mean of the samples.
+        """
         return float(np.sum(self._samples * self._weights) / self._total_weight)
 
     @cache_method
     def variance(self, ddof: int = 1) -> float:
-        """Return weighted variance with finite-sample correction."""
+        """
+        Return weighted variance with finite-sample correction.
+
+        Args:
+            ddof (int): Delta degrees of freedom for correction.
+
+        Returns:
+            float: Corrected weighted variance estimate.
+        """
         if ddof < 0:
             raise ValueError("ddof must be >= 0")
         if self._neff <= ddof:
@@ -82,13 +119,23 @@ class WeightedSamplingDistribution(SamplingDistribution):
 
     @cache_method
     def moded(self) -> float:
-        """Return mode based on weighted probabilities."""
+        """
+        Return mode based on weighted probabilities.
+
+        Returns:
+            float: Value with highest weighted probability mass.
+        """
         max_prob_idx = int(np.argmax(self._probabilities))
         return float(self._unique_values[max_prob_idx])
 
     @cache_method
     def median(self) -> float:
-        """Return weighted median."""
+        """
+        Return weighted median.
+
+        Returns:
+            float: Weighted median value.
+        """
         cumulative = 0.0
         for value, prob in zip(self._unique_values, self._probabilities):
             cumulative += float(prob)
@@ -97,7 +144,15 @@ class WeightedSamplingDistribution(SamplingDistribution):
         return float(self._unique_values[-1])
 
     def mean_confidence_interval(self, confidence_level: float = 0.95) -> tuple[float, float]:
-        """Return two-sided t-based confidence interval for the mean."""
+        """
+        Return two-sided t-based confidence interval for the mean.
+
+        Args:
+            confidence_level (float): Confidence mass in ``(0, 1)``.
+
+        Returns:
+            tuple[float, float]: Lower and upper confidence bounds for the mean.
+        """
         if self._neff <= 1:
             return (-np.inf, np.inf)
 
@@ -106,7 +161,15 @@ class WeightedSamplingDistribution(SamplingDistribution):
         return (self.mean() - half_width, self.mean() + half_width)
 
     def variance_confidence_interval(self, confidence_level: float = 0.95) -> tuple[float, float]:
-        """Return two-sided chi-square confidence interval for variance."""
+        """
+        Return two-sided chi-square confidence interval for variance.
+
+        Args:
+            confidence_level (float): Confidence mass in ``(0, 1)``.
+
+        Returns:
+            tuple[float, float]: Lower and upper confidence bounds for variance.
+        """
         if self._neff <= 1:
             return (0.0, np.inf)
 

@@ -23,6 +23,14 @@
 
 ::: fgx.mathing.dataholding.HyperPlane.HyperPlane
 
+## `fgx.mathing.dataholding.StackedHyperPlanes.StackedHyperPlanes`
+
+- Arguments: `base: Grid`, `targets: list[np.ndarray]`, optional `plane_names: list[str]`
+- Returns: stacked hyperplane container
+- Behavior: stores multiple target hyperplanes over a shared base grid with optional named access.
+
+::: fgx.mathing.dataholding.StackedHyperPlanes.StackedHyperPlanes
+
 ## `fgx.mathing.randoming.RandomGenerator.RandomGenerator`
 
 - Arguments: optional `seed: int`

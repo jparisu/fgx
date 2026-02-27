@@ -10,7 +10,8 @@ class DataHolder(ABC):
     """
     Abstract base class for holding and managing data.
 
-    So far, it is only used for typing purposes.
+    A ``DataHolder`` exposes shape and indexed-access semantics and acts as a
+    common interface for concrete structures such as grids and hyperplanes.
     """
 
     # =========================================================================
@@ -18,14 +19,17 @@ class DataHolder(ABC):
 
     def check(self, throw: bool = True) -> bool:
         """
-        Abstract method to check if the data is valid.
+        Validate holder-specific invariants.
+
         Args:
-            throw (bool): Whether to throw an exception if the data is invalid.
+            throw (bool): If ``True``, invalid states should raise an exception.
+                If ``False``, implementations should return ``False``.
+
         Returns:
-            bool: True if valid, False otherwise.
+            bool: ``True`` when valid, ``False`` when invalid and ``throw=False``.
 
         Note:
-            It is not required to implement this method, but highly recommended.
+            Concrete classes are encouraged to override this method.
         """
         return True
 
@@ -35,25 +39,28 @@ class DataHolder(ABC):
     @abstractmethod
     def shape(self) -> tuple[int, ...]:
         """
-        Abstract method to get the shape of the data.
+        Return holder shape.
+
         Returns:
-            tuple[int, ...]: Shape of the data.
+            tuple[int, ...]: Data shape.
         """
         pass
 
     def dim(self) -> int:
         """
-        Get the number of dimensions of the data.
+        Return rank of the held data.
+
         Returns:
-            int: Number of dimensions of the data.
+            int: Number of dimensions.
         """
         return len(self.shape())
 
     def __len__(self) -> int:
         """
-        Get the length of the shape of the data.
+        Return rank of the held data.
+
         Returns:
-            int: Length of the shape of the data.
+            int: Number of dimensions.
         """
         return self.dim()
 
@@ -63,10 +70,12 @@ class DataHolder(ABC):
     @abstractmethod
     def __getitem__(self, key: Any) -> np.ndarray:
         """
-        Abstract method to get an item from the data.
+        Return an indexed view/value from the holder.
+
         Args:
-            index (int): Index of the item to get.
+            key (Any): Indexing key accepted by the concrete implementation.
+
         Returns:
-            DataHolder: The requested item.
+            np.ndarray: Indexed value or slice.
         """
         pass

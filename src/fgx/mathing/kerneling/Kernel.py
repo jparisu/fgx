@@ -39,6 +39,9 @@ class Kernel(ABC):
         Args:
             bandwidth (Bandwidth | None): The bandwidth matrix of the kernel.
                 If None, it must be provided when applying the kernel.
+
+        Returns:
+            None
         """
         self._bandwidth: Bandwidth | None = bandwidth
 
@@ -48,6 +51,9 @@ class Kernel(ABC):
 
         Args:
             bandwidth (Bandwidth): The bandwidth matrix of the kernel.
+
+        Returns:
+            None
         """
         self._bandwidth = bandwidth
 
@@ -80,7 +86,7 @@ class Kernel(ABC):
         of stationary kernels.
 
         Args:
-            x (float): The Mahalanobis distance between two points.
+            x (float): Distance-like scalar transformed by bandwidth logic.
 
         Returns:
             float: The kernel value at the given distance.
@@ -128,6 +134,14 @@ class Kernel(ABC):
     def __call__(self, a: np.ndarray, b: np.ndarray, bandwidth: Bandwidth | None = None) -> float:
         """
         Alias for apply method to allow the kernel to be used as a callable.
+
+        Args:
+            a (np.ndarray): First point as a numpy array.
+            b (np.ndarray): Second point as a numpy array.
+            bandwidth (Bandwidth | None): Optional bandwidth override.
+
+        Returns:
+            float: Kernel value between points.
         """
         return self.apply(a, b, bandwidth=bandwidth)
 

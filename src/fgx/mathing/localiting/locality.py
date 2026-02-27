@@ -11,22 +11,55 @@ from fgx.mathing.localiting.MarginalDivision import MarginalDivision
 
 
 class Locality(ABC):
-    """Abstract locality metric for two points."""
+    """
+    Abstract locality metric for two points.
+
+    Locality functions map a pair of points into a scalar proximity score,
+    typically in ``[0, 1]``.
+    """
 
     @abstractmethod
     def __call__(self, x: np.ndarray, y: np.ndarray) -> float:
-        """Evaluate locality between ``x`` and ``y``."""
+        """
+        Evaluate locality between ``x`` and ``y``.
+
+        Args:
+            x (np.ndarray): First point.
+            y (np.ndarray): Second point.
+
+        Returns:
+            float: Locality score for the input pair.
+        """
 
     def dimension_supported(self) -> int:
-        """Return supported dimensionality, ``-1`` means any."""
+        """
+        Return supported dimensionality.
+
+        Returns:
+            int: Expected data dimension, or ``-1`` for unrestricted.
+        """
         return -1
 
     def max(self) -> float:
-        """Return theoretical maximum locality score."""
+        """
+        Return theoretical maximum locality score.
+
+        Returns:
+            float: Maximum possible locality value for this metric.
+        """
         return 1.0
 
     def reckon(self, x: np.ndarray, y: np.ndarray) -> float:
-        """Alias to call style."""
+        """
+        Alias to call style.
+
+        Args:
+            x (np.ndarray): First point.
+            y (np.ndarray): Second point.
+
+        Returns:
+            float: Locality score.
+        """
         return self(x, y)
 
 
