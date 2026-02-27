@@ -9,6 +9,7 @@ class A_Unhashable:
     def __eq__(self, other):
         return isinstance(other, A_Unhashable) and self.x == other.x
 
+
 class A_Hashable:
     def __init__(self, x=42):
         self.x = x

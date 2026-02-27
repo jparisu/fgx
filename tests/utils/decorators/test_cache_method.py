@@ -1,4 +1,3 @@
-
 from fgx.utilizing.decorating.cache import cache_method
 
 
@@ -121,7 +120,6 @@ def test_caching_by_args_and_kwargs_order():
     r2 = a.met3(x=2.0, y=3)
     assert r2 == r1
     assert a.calls["met3"] == 2  # no extra compute
-
 
 
 def test_per_instance_isolation():

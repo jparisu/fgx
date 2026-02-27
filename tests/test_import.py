@@ -8,9 +8,7 @@ import fgx
 
 def _iter_submodules(package):
     """Yield full module names for all submodules of a package."""
-    for module_info in pkgutil.walk_packages(
-        package.__path__, package.__name__ + "."
-    ):
+    for module_info in pkgutil.walk_packages(package.__path__, package.__name__ + "."):
         # module_info is (module_finder, name, ispkg)
         yield module_info.name
 

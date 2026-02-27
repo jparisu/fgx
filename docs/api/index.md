@@ -9,3 +9,4 @@ This section contains the technical API documentation for `fgx`.
 Current coverage:
 
 - [`utilizing` module](utilizing/core.md)
+- [`mathing` module](mathing/core.md)
