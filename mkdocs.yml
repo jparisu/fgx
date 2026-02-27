@@ -52,6 +52,10 @@ nav:
           - Kernels: api/mathing/kerneling.md
           - Locality: api/mathing/locality.md
           - Dataholding and Randoming: api/mathing/dataholding-randoming.md
+      - Resourcing:
+          - Core: api/resourcing/core.md
+          - Modeling: api/resourcing/modeling.md
+          - Datasets: api/resourcing/datasets.md
 
 extra:
   social:
