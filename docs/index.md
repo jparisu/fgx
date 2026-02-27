@@ -17,6 +17,7 @@ pip install git+https://github.com/jparisu/fgx.git
 ## Documentation Structure
 
 - [Getting Started](getting-started.md) - Installation and basic usage
+- [API Reference](api/index.md) - Technical API for modules and classes
 
 ## Contributing
 

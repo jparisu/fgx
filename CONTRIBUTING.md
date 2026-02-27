@@ -19,7 +19,7 @@ Thank you for your interest in contributing to `fgx`! This document provides gui
 
 ### Prerequisites
 
-- Python 3.9 or higher
+- Python 3.12 or higher
 - pip
 
 ### Installation

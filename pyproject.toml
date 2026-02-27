@@ -20,7 +20,7 @@ classifiers = [
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 keywords = ["machine-learning", "explainability", "feature-attribution", "pdp", "local-pdp", "fgx"]
-requires-python = ">=3.9"
+requires-python = ">=3.12"
 dependencies = [
     "numpy>=2.0.0",
     "pandas>=2.0.0",
@@ -130,7 +130,7 @@ select = [
 known-first-party = ["fgx"]
 
 [tool.mypy]
-python_version = "3.9"
+python_version = "3.12"
 warn_return_any = false
 warn_unused_configs = true
 disallow_untyped_defs = true
