@@ -190,7 +190,6 @@ def create_default_kernel(df: pd.DataFrame) -> Kernel:
 
     Args:
         df (pd.DataFrame): The data used to compute the optimal bandwidth.
-        factor (float): Scaling factor to apply to the Silverman bandwidth.
 
     Returns:
         Kernel: A GaussianKernel instance with bandwidth computed using Silverman's rule.

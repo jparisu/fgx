@@ -39,9 +39,6 @@ class Kernel(ABC):
         Args:
             bandwidth (Bandwidth | None): The bandwidth matrix of the kernel.
                 If None, it must be provided when applying the kernel.
-
-        Returns:
-            None
         """
         self._bandwidth: Bandwidth | None = bandwidth
 
