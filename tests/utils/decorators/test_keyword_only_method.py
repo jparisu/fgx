@@ -53,7 +53,7 @@ def test_missing_required_argument_raises():
     with pytest.raises(TypeError):
         a.add(x=2.0)  # missing y
     with pytest.raises(TypeError):
-        a.add(y=3)    # missing x
+        a.add(y=3)  # missing x
     assert a.calls["add"] == 0
 
 

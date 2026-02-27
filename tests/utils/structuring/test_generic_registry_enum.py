@@ -1,4 +1,3 @@
-
 import pytest
 
 from fgx.utilizing.structuring.GenericEnumRegistry import GenericEnumRegistry

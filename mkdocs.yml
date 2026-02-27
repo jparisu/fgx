@@ -46,6 +46,12 @@ nav:
           - Core Utilities: api/utilizing/core.md
           - Decorators: api/utilizing/decorators.md
           - Structuring: api/utilizing/structuring.md
+      - Mathing:
+          - Core: api/mathing/core.md
+          - Distributions: api/mathing/distributing.md
+          - Kernels: api/mathing/kerneling.md
+          - Locality: api/mathing/locality.md
+          - Dataholding and Randoming: api/mathing/dataholding-randoming.md
 
 extra:
   social:
