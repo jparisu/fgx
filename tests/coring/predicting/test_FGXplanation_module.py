@@ -3,7 +3,7 @@ from __future__ import annotations
 import numpy as np
 
 from fgx.coring.configuring.CoreConfiguration import CoreConfiguration
-from fgx.coring.ExplainerContext import ExplainerContext
+from fgx.coring.ExplanationContext import ExplanationContext
 from fgx.coring.FGXplanation import FGXplanation
 from fgx.coring.predicting.PredictionsContext import PredictionsContext
 
@@ -24,7 +24,7 @@ def test_fgxplanation_average_and_datapoint_helpers(numeric_core_configuration: 
 
 
 def test_fgxplanation_weighted_average_with_locality(numeric_core_configuration: CoreConfiguration) -> None:
-    explainer_context = ExplainerContext(numeric_core_configuration)
+    explainer_context = ExplanationContext(numeric_core_configuration)
     weighted = explainer_context.predictions(locality_technique="uniform", grade=0)
 
     assert weighted.has_locality()

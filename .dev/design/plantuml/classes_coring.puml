@@ -1,0 +1,21 @@
+' Auto-generated include fragment for module: coring
+package "coring" {
+  class "BaseConfiguration" as fgx.coring.configuring.basing.BaseConfiguration.BaseConfiguration
+  class "CategoricalFeatureConfiguration" as fgx.coring.configuring.featuring.CategoricalFeatureConfiguration.CategoricalFeatureConfiguration
+  class "ClassificationBaseConfiguration" as fgx.coring.configuring.basing.ClassificationBaseConfiguration.ClassificationBaseConfiguration
+  class "ContinuousFeatureConfiguration" as fgx.coring.configuring.featuring.ContinuousFeatureConfiguration.ContinuousFeatureConfiguration
+  class "CoreConfiguration" as fgx.coring.configuring.CoreConfiguration.CoreConfiguration
+  class "ExplanationContext" as fgx.coring.ExplanationContext.ExplanationContext
+  class "FeatureConfiguration" as fgx.coring.configuring.featuring.FeatureConfiguration.FeatureConfiguration
+  class "FGXplanation" as fgx.coring.FGXplanation.FGXplanation
+  class "LocalityContext" as fgx.coring.locality.LocalityContext.LocalityContext
+  class "LocalityRegistry" as fgx.coring.locality.LocalityContext.LocalityRegistry
+  class "PredictionsContext" as fgx.coring.predicting.PredictionsContext.PredictionsContext
+  class "RegressionBaseConfiguration" as fgx.coring.configuring.basing.RegressionBaseConfiguration.RegressionBaseConfiguration
+}
+
+fgx.coring.configuring.featuring.FeatureConfiguration.FeatureConfiguration <|-- fgx.coring.configuring.featuring.CategoricalFeatureConfiguration.CategoricalFeatureConfiguration
+fgx.coring.configuring.basing.BaseConfiguration.BaseConfiguration <|-- fgx.coring.configuring.basing.ClassificationBaseConfiguration.ClassificationBaseConfiguration
+fgx.coring.configuring.featuring.FeatureConfiguration.FeatureConfiguration <|-- fgx.coring.configuring.featuring.ContinuousFeatureConfiguration.ContinuousFeatureConfiguration
+fgx.utilizing.structuring.GenericRegistry.GenericRegistry <|-- fgx.coring.locality.LocalityContext.LocalityRegistry
+fgx.coring.configuring.basing.BaseConfiguration.BaseConfiguration <|-- fgx.coring.configuring.basing.RegressionBaseConfiguration.RegressionBaseConfiguration

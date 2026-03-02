@@ -2,19 +2,31 @@
 
 from fgx.visualizing.dataplotting.d2.derivating.AccumulatedAreaDP import AccumulatedArea_DP2
 from fgx.visualizing.dataplotting.d2.derivating.AxisLineDP import HorizontalLine_DP2, VerticalLine_DP2
+from fgx.visualizing.dataplotting.d2.derivating.CategoricalBoxPlotDP import CategoricalBoxPlot_DP2
 from fgx.visualizing.dataplotting.d2.derivating.LineWithBelowAreaDP import LineWithBelowArea_DP2
+from fgx.visualizing.dataplotting.d2.derivating.OverlapHistogramDP import OverlapHistogram_DP2
 from fgx.visualizing.dataplotting.d2.derivating.StackHistogramDP import StackHistogram_DP2
 from fgx.visualizing.dataplotting.d2.derivating.WeightedLineDP import (
+    WeightedColorOpacityLine_DP2,
+    WeightedColorWidthLine_DP2,
     WeightedOpacityLine_DP2,
     WeightedWidthLine_DP2,
 )
+from fgx.visualizing.dataplotting.d2.derivating.WeightedScatterDP import WeightedScatter_DP2
+from fgx.visualizing.dataplotting.d2.derivating.WeightedStackHistogramDP import WeightedStackHistogram_DP2
 
 __all__ = [
     "AccumulatedArea_DP2",
+    "CategoricalBoxPlot_DP2",
     "HorizontalLine_DP2",
     "LineWithBelowArea_DP2",
+    "OverlapHistogram_DP2",
     "StackHistogram_DP2",
     "VerticalLine_DP2",
+    "WeightedColorOpacityLine_DP2",
+    "WeightedColorWidthLine_DP2",
     "WeightedOpacityLine_DP2",
+    "WeightedScatter_DP2",
+    "WeightedStackHistogram_DP2",
     "WeightedWidthLine_DP2",
 ]

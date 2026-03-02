@@ -1,0 +1,61 @@
+' Auto-generated include fragment for module: mathing
+package "mathing" {
+  class "Bandwidth" as fgx.mathing.kerneling.Bandwidth.Bandwidth
+  class "CategoricalLocality" as fgx.mathing.localiting.locality.CategoricalLocality
+  class "DataHolder" as fgx.mathing.dataholding.DataHolder.DataHolder
+  class "DeltaKernel" as fgx.mathing.kerneling.kerneling.DeltaKernel
+  class "DeltaLocality" as fgx.mathing.localiting.locality.DeltaLocality
+  class "DeltaWeightedSamplingDistribution" as fgx.mathing.distributing.sampling.DeltaWeightedSamplingDistribution.DeltaWeightedSamplingDistribution
+  class "Distribution" as fgx.mathing.distributing.Distribution.Distribution
+  class "EpanechnikovKernel" as fgx.mathing.kerneling.kerneling.EpanechnikovKernel
+  class "GaussianKernel" as fgx.mathing.kerneling.kerneling.GaussianKernel
+  class "Grid" as fgx.mathing.dataholding.Grid.Grid
+  class "HyperPlane" as fgx.mathing.dataholding.HyperPlane.HyperPlane
+  class "InfiniteKernel" as fgx.mathing.kerneling.kerneling.InfiniteKernel
+  class "Kernel" as fgx.mathing.kerneling.Kernel.Kernel
+  class "KernelDensityDistribution" as fgx.mathing.distributing.parametric.KernelDistribution.KernelDensityDistribution
+  class "KernelLocality" as fgx.mathing.localiting.locality.KernelLocality
+  class "KernelWeightedSamplingDistribution" as fgx.mathing.distributing.sampling.KernelWeightedSamplingDistribution.KernelWeightedSamplingDistribution
+  class "Locality" as fgx.mathing.localiting.locality.Locality
+  class "MarginalDivision" as fgx.mathing.localiting.MarginalDivision.MarginalDivision
+  class "MarginalLocality" as fgx.mathing.localiting.locality.MarginalLocality
+  class "MarginalWeightedSamplingDistribution" as fgx.mathing.distributing.sampling.MarginalWeightedSamplingDistribution.MarginalWeightedSamplingDistribution
+  class "MultidimensionalLocality" as fgx.mathing.localiting.locality.MultidimensionalLocality
+  class "NonLocality" as fgx.mathing.localiting.locality.NonLocality
+  class "NormalDistribution" as fgx.mathing.distributing.parametric.NormalDistribution.NormalDistribution
+  class "RandomGenerator" as fgx.mathing.randoming.RandomGenerator.RandomGenerator
+  class "SamplingDistribution" as fgx.mathing.distributing.sampling.SamplingDistribution.SamplingDistribution
+  class "StackedHyperPlanes" as fgx.mathing.dataholding.StackedHyperPlanes.StackedHyperPlanes
+  class "TriangularKernel" as fgx.mathing.kerneling.kerneling.TriangularKernel
+  class "UniformDistribution" as fgx.mathing.distributing.parametric.UniformDistribution.UniformDistribution
+  class "UniformKernel" as fgx.mathing.kerneling.kerneling.UniformKernel
+  class "UniformLocality" as fgx.mathing.localiting.locality.UniformLocality
+  class "UnivariateKernel" as fgx.mathing.kerneling.kerneling.UnivariateKernel
+  class "WeightedSamplingDistribution" as fgx.mathing.distributing.sampling.WeightedSamplingDistribution.WeightedSamplingDistribution
+}
+
+fgx.mathing.localiting.locality.Locality <|-- fgx.mathing.localiting.locality.CategoricalLocality
+fgx.mathing.kerneling.kerneling.UniformKernel <|-- fgx.mathing.kerneling.kerneling.DeltaKernel
+fgx.mathing.localiting.locality.Locality <|-- fgx.mathing.localiting.locality.DeltaLocality
+fgx.mathing.distributing.sampling.WeightedSamplingDistribution.WeightedSamplingDistribution <|-- fgx.mathing.distributing.sampling.DeltaWeightedSamplingDistribution.DeltaWeightedSamplingDistribution
+fgx.mathing.kerneling.Kernel.Kernel <|-- fgx.mathing.kerneling.kerneling.EpanechnikovKernel
+fgx.mathing.kerneling.Kernel.Kernel <|-- fgx.mathing.kerneling.kerneling.GaussianKernel
+fgx.mathing.dataholding.DataHolder.DataHolder <|-- fgx.mathing.dataholding.Grid.Grid
+fgx.mathing.dataholding.DataHolder.DataHolder <|-- fgx.mathing.dataholding.HyperPlane.HyperPlane
+fgx.mathing.kerneling.kerneling.UniformKernel <|-- fgx.mathing.kerneling.kerneling.InfiniteKernel
+fgx.mathing.distributing.Distribution.Distribution <|-- fgx.mathing.distributing.parametric.KernelDistribution.KernelDensityDistribution
+fgx.mathing.localiting.locality.Locality <|-- fgx.mathing.localiting.locality.KernelLocality
+fgx.mathing.distributing.sampling.WeightedSamplingDistribution.WeightedSamplingDistribution <|-- fgx.mathing.distributing.sampling.KernelWeightedSamplingDistribution.KernelWeightedSamplingDistribution
+fgx.mathing.localiting.locality.Locality <|-- fgx.mathing.localiting.locality.MarginalLocality
+fgx.mathing.distributing.sampling.WeightedSamplingDistribution.WeightedSamplingDistribution <|-- fgx.mathing.distributing.sampling.MarginalWeightedSamplingDistribution.MarginalWeightedSamplingDistribution
+fgx.mathing.localiting.locality.Locality <|-- fgx.mathing.localiting.locality.MultidimensionalLocality
+fgx.mathing.localiting.locality.Locality <|-- fgx.mathing.localiting.locality.NonLocality
+fgx.mathing.distributing.Distribution.Distribution <|-- fgx.mathing.distributing.parametric.NormalDistribution.NormalDistribution
+fgx.mathing.distributing.Distribution.Distribution <|-- fgx.mathing.distributing.sampling.SamplingDistribution.SamplingDistribution
+fgx.mathing.dataholding.DataHolder.DataHolder <|-- fgx.mathing.dataholding.StackedHyperPlanes.StackedHyperPlanes
+fgx.mathing.kerneling.Kernel.Kernel <|-- fgx.mathing.kerneling.kerneling.TriangularKernel
+fgx.mathing.distributing.Distribution.Distribution <|-- fgx.mathing.distributing.parametric.UniformDistribution.UniformDistribution
+fgx.mathing.kerneling.Kernel.Kernel <|-- fgx.mathing.kerneling.kerneling.UniformKernel
+fgx.mathing.localiting.locality.Locality <|-- fgx.mathing.localiting.locality.UniformLocality
+fgx.mathing.kerneling.Kernel.Kernel <|-- fgx.mathing.kerneling.kerneling.UnivariateKernel
+fgx.mathing.distributing.sampling.SamplingDistribution.SamplingDistribution <|-- fgx.mathing.distributing.sampling.WeightedSamplingDistribution.WeightedSamplingDistribution

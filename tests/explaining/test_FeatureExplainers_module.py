@@ -8,7 +8,7 @@ from fgx.coring.configuring.basing.RegressionBaseConfiguration import Regression
 from fgx.coring.configuring.CoreConfiguration import CoreConfiguration
 from fgx.coring.configuring.featuring.CategoricalFeatureConfiguration import CategoricalFeatureConfiguration
 from fgx.coring.configuring.featuring.ContinuousFeatureConfiguration import ContinuousFeatureConfiguration
-from fgx.coring.ExplainerContext import ExplainerContext
+from fgx.coring.ExplanationContext import ExplanationContext
 from fgx.explaining import (
     ClassificationCategoricalExplainer,
     ClassificationNumericExplainer,
@@ -27,7 +27,7 @@ from fgx.resourcing.modeling.DummyRegressionModel import DummyRegressionModel
 from fgx.visualizing.dataplotting.d2.primitiving import Line_DP2, LineSet_DP2, Scatter_DP2
 
 
-def _build_regression_numeric_context() -> ExplainerContext:
+def _build_regression_numeric_context() -> ExplanationContext:
     df_x = pd.DataFrame(
         {
             "x": np.array([0.0, 1.0, 2.0, 3.0]),
@@ -39,10 +39,10 @@ def _build_regression_numeric_context() -> ExplainerContext:
     feature = ContinuousFeatureConfiguration(study_feature="x", feature_values=np.linspace(0.0, 3.0, 5))
     configuration = CoreConfiguration(base=base, study_features=[feature])
     configuration.check(throw=True)
-    return ExplainerContext(configuration=configuration)
+    return ExplanationContext(configuration=configuration)
 
 
-def _build_regression_categorical_context() -> ExplainerContext:
+def _build_regression_categorical_context() -> ExplanationContext:
     df_x = pd.DataFrame(
         {
             "cat": np.array(["a", "b", "c", "a"]),
@@ -59,10 +59,10 @@ def _build_regression_categorical_context() -> ExplainerContext:
     feature = CategoricalFeatureConfiguration(study_feature="cat", feature_values=np.array(["a", "b", "c"]))
     configuration = CoreConfiguration(base=base, study_features=[feature])
     configuration.check(throw=True)
-    return ExplainerContext(configuration=configuration)
+    return ExplanationContext(configuration=configuration)
 
 
-def _build_classification_numeric_context() -> ExplainerContext:
+def _build_classification_numeric_context() -> ExplanationContext:
     df_x = pd.DataFrame(
         {
             "x": np.array([0.0, 1.0, 2.0, 3.0]),
@@ -79,10 +79,10 @@ def _build_classification_numeric_context() -> ExplainerContext:
     feature = ContinuousFeatureConfiguration(study_feature="x", feature_values=np.linspace(0.0, 3.0, 6))
     configuration = CoreConfiguration(base=base, study_features=[feature])
     configuration.check(throw=True)
-    return ExplainerContext(configuration=configuration)
+    return ExplanationContext(configuration=configuration)
 
 
-def _build_classification_categorical_context() -> ExplainerContext:
+def _build_classification_categorical_context() -> ExplanationContext:
     df_x = pd.DataFrame(
         {
             "cat": np.array(["a", "b", "c", "a", "b"]),
@@ -99,7 +99,7 @@ def _build_classification_categorical_context() -> ExplainerContext:
     feature = CategoricalFeatureConfiguration(study_feature="cat", feature_values=np.array(["a", "b", "c"]))
     configuration = CoreConfiguration(base=base, study_features=[feature])
     configuration.check(throw=True)
-    return ExplainerContext(configuration=configuration)
+    return ExplanationContext(configuration=configuration)
 
 
 def test_factory_creates_specialized_explainers() -> None:

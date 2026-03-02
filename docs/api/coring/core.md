@@ -8,13 +8,13 @@
 
 ::: fgx.coring
 
-## `fgx.coring.ExplainerContext`
+## `fgx.coring.ExplanationContext`
 
 - Arguments: `configuration`, optional `predictions_context`, optional `locality_context`, optional `default_locality_configurations`
 - Returns: composed explainability context
 - Behavior: combines prediction grades and locality techniques and returns `FGXplanation` objects.
 
-::: fgx.coring.ExplainerContext.ExplainerContext
+::: fgx.coring.ExplanationContext.ExplanationContext
 
 ## `fgx.coring.FGXplanation`
 

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
@@ -65,7 +65,7 @@ class Scatter_DP2(DataPlotter):
         if isinstance(params, dict):
             self.params = ScatterParams.from_dict(params)
         else:
-            self.params = replace(params)
+            self.params = params.copy()
 
     def _matplotlib_plot(self, axis: MatplotlibAxes) -> None:
         """Render this scatter to Matplotlib."""

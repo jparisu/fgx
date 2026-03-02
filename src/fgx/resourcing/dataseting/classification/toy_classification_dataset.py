@@ -21,7 +21,9 @@ def toy_classification_dataset(
     uniformity_x1: float = 1.0,
     uniformity_x2: float = 1.0,
     correlation: float = 0.0,
-    target_function: Callable[[np.ndarray, np.ndarray], np.ndarray] = lambda x1, x2: np.sin(x1) + x2,
+    x3_balance: float = 0.5,
+    x3_correlation: float = 0.0,
+    target_function: Callable[..., np.ndarray] = (lambda x1, x2, x3: np.sin(x1) + x2 + np.where(x3 > 0.5, 1.0, -1.0)),
     threshold_proportion: float = 0.5,
 ) -> tuple[pd.DataFrame, pd.Series]:
     """Create a binary classification toy dataset from toy regression output.
@@ -35,7 +37,11 @@ def toy_classification_dataset(
         uniformity_x1: Marginal spread control for ``x1`` in ``[0, 1]``.
         uniformity_x2: Marginal spread control for ``x2`` in ``[0, 1]``.
         correlation: Approximate latent correlation in ``[-1, 1]``.
-        target_function: Regression signal used before thresholding.
+        x3_balance: Probability of ``x3=1`` in ``[0, 1]``.
+        x3_correlation: Approximate latent correlation strength in ``[-1, 1]``
+            between ``x3`` and ``x1``.
+        target_function: Regression signal used before thresholding. It can
+            accept either ``(x1, x2)`` or ``(x1, x2, x3)``.
         threshold_proportion: Quantile in ``[0, 1]`` to split classes.
 
     Returns:
@@ -56,6 +62,8 @@ def toy_classification_dataset(
         uniformity_x1=uniformity_x1,
         uniformity_x2=uniformity_x2,
         correlation=correlation,
+        x3_balance=x3_balance,
+        x3_correlation=x3_correlation,
         target_function=target_function,
     )
 

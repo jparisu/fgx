@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
@@ -69,7 +69,7 @@ class Line_DP2(DataPlotter):
         if isinstance(params, dict):
             self.params = LineParams.from_dict(params)
         else:
-            self.params = replace(params)
+            self.params = params.copy()
 
     def _matplotlib_plot(self, axis: MatplotlibAxes) -> None:
         """Render this line to Matplotlib.

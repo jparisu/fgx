@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 import logging
+import types
 from collections.abc import Mapping
 from dataclasses import asdict, fields, is_dataclass
-from typing import Any, TypeVar, Union, cast, get_args, get_origin
+from typing import Any, TypeVar, Union, cast, get_args, get_origin, get_type_hints
 
 from fgx.utilizing.structuring.GenericEnumRegistry import GenericEnumRegistry
 
@@ -26,7 +27,12 @@ class GenericParameter:
         """Update dataclass fields from key/value input, applying alias resolution."""
         if not is_dataclass(self):
             raise TypeError(f"{type(self).__name__} must be a dataclass to use GenericParameter.")
-        field_map = {f.name: f.type for f in fields(cast(Any, self))}
+        try:
+            type_hints = get_type_hints(type(self))
+        except Exception:  # pragma: no cover - defensive fallback for unresolved annotations
+            type_hints = {}
+
+        field_map = {f.name: type_hints.get(f.name, f.type) for f in fields(cast(Any, self))}
 
         aliases = self.aliases()
 
@@ -47,13 +53,17 @@ class GenericParameter:
 
         # Handle Optional/Union types
         origin = get_origin(target_type)
-        if origin is Union:
+        if origin in (Union, types.UnionType):
             args = get_args(target_type)
             potential_types = [a for a in args if a is not type(None)]
             target_type = potential_types[0] if potential_types else target_type
 
         # Auto-convert Registry Enums
         if isinstance(target_type, type) and issubclass(target_type, GenericEnumRegistry):
+            if isinstance(value, target_type):
+                return value
+            if isinstance(value, GenericEnumRegistry):
+                value = value.value
             return target_type.find(value)
 
         return value
@@ -90,3 +100,7 @@ class GenericParameter:
     def aliases(cls) -> dict[str, str]:
         """Return a map from input aliases to target field names."""
         return {}
+
+    def copy(self: T) -> T:
+        """Return a copy of this parameter instance."""
+        return self.__class__.from_dict(self.to_dict())

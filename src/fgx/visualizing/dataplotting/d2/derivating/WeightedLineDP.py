@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections import OrderedDict
-from dataclasses import replace
 from typing import Any
 
 import matplotlib.colors as mcolors
@@ -51,7 +50,7 @@ class _WeightedLineBase_DP2(LineSet_DP2):
         if isinstance(params, dict):
             return LineSetParams.from_dict(params)
         if isinstance(params, LineSetParams):
-            return replace(params)
+            return params.copy()
         return LineSetParams.from_dict(params.to_dict())
 
     @staticmethod
@@ -109,6 +108,42 @@ class _WeightedLineBase_DP2(LineSet_DP2):
             grouped.setdefault(key, []).append(segment)
 
         return list(grouped.items())
+
+    @staticmethod
+    def _segment_values(values: NDArray[np.floating], point_count: int, cls_name: str) -> NDArray[np.floating]:
+        """Normalize point/segment scalar values to one value per segment."""
+        arr = as_1d(values).astype(float, copy=False)
+        if arr.size == point_count - 1:
+            return arr
+        if arr.size == point_count:
+            return 0.5 * (arr[:-1] + arr[1:])
+        raise ValueError(
+            f"{cls_name}: scalar values must have shape {(point_count - 1,)} or {(point_count,)}, got {arr.shape}"
+        )
+
+    @staticmethod
+    def _normalize_values(values: NDArray[np.floating], min_value: float, max_value: float) -> NDArray[np.floating]:
+        """Normalize arbitrary scalar values into ``[0, 1]``."""
+        if max_value < min_value:
+            raise ValueError(f"{_WeightedLineBase_DP2.__name__}: value_max must be >= value_min")
+        if np.isclose(max_value, min_value):
+            return np.zeros_like(values, dtype=float)
+        normalized = (values - min_value) / (max_value - min_value)
+        return np.clip(normalized, 0.0, 1.0)
+
+    @staticmethod
+    def _interp_rgba(
+        low_rgba: tuple[float, float, float, float],
+        high_rgba: tuple[float, float, float, float],
+        t: float,
+    ) -> tuple[float, float, float, float]:
+        """Linearly interpolate between two RGBA colors."""
+        return (
+            (1.0 - t) * low_rgba[0] + t * high_rgba[0],
+            (1.0 - t) * low_rgba[1] + t * high_rgba[1],
+            (1.0 - t) * low_rgba[2] + t * high_rgba[2],
+            (1.0 - t) * low_rgba[3] + t * high_rgba[3],
+        )
 
     @staticmethod
     def _has_visible_label(label_active: bool, label: str | None) -> bool:
@@ -276,3 +311,198 @@ class WeightedOpacityLine_DP2(_WeightedLineBase_DP2):
             marker_kwargs["marker"] = marker_cfg
             marker_kwargs["showlegend"] = False
             axis.add_trace(go.Scatter(x=self.x, y=self.y, **marker_kwargs))
+
+
+class WeightedColorOpacityLine_DP2(_WeightedLineBase_DP2):
+    """Line with per-segment color from scalar values and opacity from weights."""
+
+    def __init__(
+        self,
+        x: NDArray[np.floating],
+        y: NDArray[np.floating],
+        weights: NDArray[np.floating],
+        params: LineParams | LineSetParams | dict[str, Any],
+        *,
+        color_values: NDArray[np.floating] | None = None,
+        low_color: str = "blue",
+        high_color: str = "red",
+        value_min: float = 0.0,
+        value_max: float = 1.0,
+        min_weight: float | None = None,
+        max_weight: float | None = None,
+    ):
+        """Create a weighted-opacity line with value-based colors."""
+        super().__init__(
+            x=x,
+            y=y,
+            weights=weights,
+            params=params,
+            min_weight=min_weight,
+            max_weight=max_weight,
+        )
+        max_opacity = 1.0 if self.params.alpha is None else float(self.params.alpha)
+        self.segment_opacities = np.clip(self.normalized_weights * max_opacity, 0.0, 1.0)
+
+        segment_values = self._segment_values(
+            self.y if color_values is None else np.asarray(color_values, dtype=float),
+            point_count=self.x.size,
+            cls_name=type(self).__name__,
+        )
+        normalized_values = self._normalize_values(segment_values, min_value=value_min, max_value=value_max)
+
+        low_rgba = mcolors.to_rgba(low_color, alpha=1.0)
+        high_rgba = mcolors.to_rgba(high_color, alpha=1.0)
+        self.segment_rgba = [
+            self._interp_rgba(low_rgba=low_rgba, high_rgba=high_rgba, t=float(t)) for t in normalized_values
+        ]
+
+    def _matplotlib_plot(self, axis: MatplotlibAxes) -> None:
+        """Render weighted opacities with value-mapped segment colors."""
+        kwargs = self.mpl_collection_kwargs(self.params, include_label=self._label_active)
+        kwargs.pop("alpha", None)
+        kwargs.pop("colors", None)
+
+        colors = [
+            (rgba[0], rgba[1], rgba[2], float(alpha)) for rgba, alpha in zip(self.segment_rgba, self.segment_opacities)
+        ]
+        collection = LineCollection(self.segments, colors=colors, **kwargs)
+        axis.ax.add_collection(collection)
+        axis.ax.autoscale_view()
+
+        if self.params.marker is not None:
+            marker_kwargs = self.mpl_marker_kwargs(self.params)
+            axis.ax.plot(self.x, self.y, **marker_kwargs)
+
+    def _plotly_plot(self, axis: PlotlyAxes) -> None:
+        """Render weighted opacities with value-mapped segment colors in Plotly."""
+        base_kwargs = Line_DP2.plotly_line_kwargs(self.params, include_label=False)
+        base_kwargs["mode"] = "lines"
+        base_kwargs.pop("opacity", None)
+        base_line = dict(base_kwargs.get("line", {}))
+
+        style_groups: OrderedDict[tuple[int, int, int, int], list[NDArray[np.floating]]] = OrderedDict()
+        for segment, rgba, opacity in zip(self.segments, self.segment_rgba, self.segment_opacities):
+            key = (
+                int(round(rgba[0] * 255.0)),
+                int(round(rgba[1] * 255.0)),
+                int(round(rgba[2] * 255.0)),
+                int(round(float(opacity) * 100.0)),
+            )
+            style_groups.setdefault(key, []).append(segment)
+
+        show_label = self._has_visible_label(self._label_active, self.params.label)
+        for idx, (key, segments) in enumerate(style_groups.items()):
+            kwargs = dict(base_kwargs)
+            line_cfg = dict(base_line)
+            red, green, blue, alpha_int = key
+            alpha = float(alpha_int) / 100.0
+            line_cfg["color"] = f"rgba({red}, {green}, {blue}, {alpha:.4f})"
+            kwargs["line"] = line_cfg
+
+            if show_label and idx == 0:
+                kwargs["name"] = self.params.label
+            else:
+                kwargs["showlegend"] = False
+
+            x_values, y_values = self._flatten_segments(segments)
+            axis.add_trace(go.Scatter(x=x_values, y=y_values, **kwargs))
+
+
+class WeightedColorWidthLine_DP2(_WeightedLineBase_DP2):
+    """Line with per-segment color from scalar values and linewidth from weights."""
+
+    def __init__(
+        self,
+        x: NDArray[np.floating],
+        y: NDArray[np.floating],
+        weights: NDArray[np.floating],
+        params: LineParams | LineSetParams | dict[str, Any],
+        *,
+        color_values: NDArray[np.floating] | None = None,
+        low_color: str = "blue",
+        high_color: str = "red",
+        value_min: float = 0.0,
+        value_max: float = 1.0,
+        min_weight: float | None = None,
+        max_weight: float | None = None,
+    ):
+        """Create a weighted-width line with value-based colors."""
+        super().__init__(
+            x=x,
+            y=y,
+            weights=weights,
+            params=params,
+            min_weight=min_weight,
+            max_weight=max_weight,
+        )
+        max_width = 1.0 if self.params.linewidth is None else float(self.params.linewidth)
+        if max_width < 0.0:
+            raise ValueError("WeightedColorWidthLine_DP2: params.linewidth must be non-negative")
+        self.segment_widths = self.normalized_weights * max_width
+        self.base_alpha = 1.0 if self.params.alpha is None else float(self.params.alpha)
+
+        segment_values = self._segment_values(
+            self.y if color_values is None else np.asarray(color_values, dtype=float),
+            point_count=self.x.size,
+            cls_name=type(self).__name__,
+        )
+        normalized_values = self._normalize_values(segment_values, min_value=value_min, max_value=value_max)
+
+        low_rgba = mcolors.to_rgba(low_color, alpha=1.0)
+        high_rgba = mcolors.to_rgba(high_color, alpha=1.0)
+        self.segment_rgba = [
+            self._interp_rgba(low_rgba=low_rgba, high_rgba=high_rgba, t=float(t)) for t in normalized_values
+        ]
+
+    def _matplotlib_plot(self, axis: MatplotlibAxes) -> None:
+        """Render weighted widths with value-mapped segment colors."""
+        kwargs = self.mpl_collection_kwargs(self.params, include_label=self._label_active)
+        kwargs.pop("alpha", None)
+        kwargs.pop("colors", None)
+        kwargs.pop("linewidths", None)
+
+        colors = [(rgba[0], rgba[1], rgba[2], self.base_alpha) for rgba in self.segment_rgba]
+        collection = LineCollection(self.segments, colors=colors, linewidths=self.segment_widths, **kwargs)
+        axis.ax.add_collection(collection)
+        axis.ax.autoscale_view()
+
+        if self.params.marker is not None:
+            marker_kwargs = self.mpl_marker_kwargs(self.params)
+            axis.ax.plot(self.x, self.y, **marker_kwargs)
+
+    def _plotly_plot(self, axis: PlotlyAxes) -> None:
+        """Render weighted widths with value-mapped segment colors in Plotly."""
+        base_kwargs = Line_DP2.plotly_line_kwargs(self.params, include_label=False)
+        base_kwargs["mode"] = "lines"
+        base_kwargs.pop("opacity", None)
+        base_line = dict(base_kwargs.get("line", {}))
+
+        style_groups: OrderedDict[tuple[int, int, int, int, int], list[NDArray[np.floating]]] = OrderedDict()
+        for segment, rgba, width in zip(self.segments, self.segment_rgba, self.segment_widths):
+            key = (
+                int(round(rgba[0] * 255.0)),
+                int(round(rgba[1] * 255.0)),
+                int(round(rgba[2] * 255.0)),
+                int(round(self.base_alpha * 100.0)),
+                int(round(float(width) * 100.0)),
+            )
+            style_groups.setdefault(key, []).append(segment)
+
+        show_label = self._has_visible_label(self._label_active, self.params.label)
+        for idx, (key, segments) in enumerate(style_groups.items()):
+            kwargs = dict(base_kwargs)
+            line_cfg = dict(base_line)
+            red, green, blue, alpha_int, width_int = key
+            alpha = float(alpha_int) / 100.0
+            width = float(width_int) / 100.0
+            line_cfg["color"] = f"rgba({red}, {green}, {blue}, {alpha:.4f})"
+            line_cfg["width"] = width
+            kwargs["line"] = line_cfg
+
+            if show_label and idx == 0:
+                kwargs["name"] = self.params.label
+            else:
+                kwargs["showlegend"] = False
+
+            x_values, y_values = self._flatten_segments(segments)
+            axis.add_trace(go.Scatter(x=x_values, y=y_values, **kwargs))

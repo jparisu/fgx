@@ -1,4 +1,4 @@
-"""Reusable context and feature validators for visual explainers."""
+"""Reusable context and feature validators for visualization helpers."""
 
 from __future__ import annotations
 
@@ -32,3 +32,17 @@ def ensure_categorical_feature(context: ExplanationContext, feature: str) -> Non
     """Validate that the selected feature is categorical."""
     if context.study_feature_configuration(feature).is_numeric():
         raise ValueError(f"Feature '{feature}' is numeric, categorical feature required.")
+
+
+def ensure_single_feature_context(context: ExplanationContext, feature: str) -> None:
+    """Validate one-feature context and ensure ``feature`` is configured."""
+    configuration = context.get_configuration()
+    if configuration.features_to_study_length() != 1:
+        raise ValueError(
+            "2D feature visualizations require exactly one configured study feature; "
+            f"found {configuration.features_to_study_length()}."
+        )
+
+    configured = configuration.features_to_study()
+    if feature not in configured:
+        raise KeyError(f"Feature '{feature}' is not configured as study feature. Known features: {configured}.")

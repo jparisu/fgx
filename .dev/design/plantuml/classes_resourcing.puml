@@ -1,0 +1,5 @@
+' Auto-generated include fragment for module: resourcing
+package "resourcing" {
+  class "DummyClassificationModel" as fgx.resourcing.modeling.DummyClassificationModel.DummyClassificationModel
+  class "DummyRegressionModel" as fgx.resourcing.modeling.DummyRegressionModel.DummyRegressionModel
+}

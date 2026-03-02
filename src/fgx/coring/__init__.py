@@ -9,13 +9,13 @@ from fgx.coring.configuring import (
     FeatureConfiguration,
     RegressionBaseConfiguration,
 )
-from fgx.coring.ExplainerContext import ExplainerContext
+from fgx.coring.ExplanationContext import ExplanationContext
 from fgx.coring.FGXplanation import FGXplanation
 from fgx.coring.locality import LocalityContext
 from fgx.coring.predicting import PredictionsContext
 
 __all__ = [
-    "ExplainerContext",
+    "ExplanationContext",
     "FGXplanation",
     "CoreConfiguration",
     "BaseConfiguration",

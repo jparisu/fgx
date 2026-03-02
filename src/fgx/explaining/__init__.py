@@ -1,6 +1,6 @@
 """Explanation module split into statistical and visual subpackages."""
 
-from fgx.coring.ExplainerContext import ExplainerContext as ExplanationContext
+from fgx.coring.ExplanationContext import ExplanationContext
 
 from . import statizing, visualing
 

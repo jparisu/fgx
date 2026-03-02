@@ -1,0 +1,14 @@
+@startuml
+' Master class diagram by top-level module (not submodule)
+hide empty members
+skinparam packageStyle rectangle
+
+!include classes_coring.puml
+!include classes_explaining.puml
+!include classes_interfacing.puml
+!include classes_mathing.puml
+!include classes_resourcing.puml
+!include classes_utilizing.puml
+!include classes_visualizing.puml
+
+@enduml

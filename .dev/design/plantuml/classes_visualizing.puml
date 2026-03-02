@@ -1,0 +1,63 @@
+' Auto-generated include fragment for module: visualizing
+package "visualizing" {
+  class "_WeightedLineBase_DP2" as fgx.visualizing.dataplotting.d2.derivating.WeightedLineDP._WeightedLineBase_DP2
+  class "AccumulatedArea_DP2" as fgx.visualizing.dataplotting.d2.derivating.AccumulatedAreaDP.AccumulatedArea_DP2
+  class "Area_DP2" as fgx.visualizing.dataplotting.d2.primitiving.AreaDP.Area_DP2
+  class "AreaParams" as fgx.visualizing.dataplotting.d2.primitiving.AreaDP.AreaParams
+  class "BoxPlot_DP2" as fgx.visualizing.dataplotting.d2.primitiving.BoxPlotDP.BoxPlot_DP2
+  class "BoxPlotParams" as fgx.visualizing.dataplotting.d2.primitiving.BoxPlotDP.BoxPlotParams
+  class "Color" as fgx.visualizing.dataplotting.DataPlotterParams.Color
+  class "DataPlotter" as fgx.visualizing.dataplotting.DataPlotter.DataPlotter
+  class "DataPlotterParams" as fgx.visualizing.dataplotting.DataPlotterParams.DataPlotterParams
+  class "DP_Collection" as fgx.visualizing.dataplotting.primitiving.Collection.DP_Collection
+  class "DP_Empty" as fgx.visualizing.dataplotting.primitiving.Empty.DP_Empty
+  class "ErrorBar_DP2" as fgx.visualizing.dataplotting.d2.primitiving.ErrorBarDP.ErrorBar_DP2
+  class "ErrorBarParams" as fgx.visualizing.dataplotting.d2.primitiving.ErrorBarDP.ErrorBarParams
+  class "Histogram_DP2" as fgx.visualizing.dataplotting.d2.primitiving.HistogramDP.Histogram_DP2
+  class "HistogramParams" as fgx.visualizing.dataplotting.d2.primitiving.HistogramDP.HistogramParams
+  class "HorizontalLine_DP2" as fgx.visualizing.dataplotting.d2.derivating.AxisLineDP.HorizontalLine_DP2
+  class "Line_DP2" as fgx.visualizing.dataplotting.d2.primitiving.LineDP.Line_DP2
+  class "LineParams" as fgx.visualizing.dataplotting.d2.primitiving.LineDP.LineParams
+  class "LineSet_DP2" as fgx.visualizing.dataplotting.d2.primitiving.LineSetDP.LineSet_DP2
+  class "LineSetParams" as fgx.visualizing.dataplotting.d2.primitiving.LineSetDP.LineSetParams
+  class "LineStyle" as fgx.visualizing.dataplotting.DataPlotterParams.LineStyle
+  class "LineWithBelowArea_DP2" as fgx.visualizing.dataplotting.d2.derivating.LineWithBelowAreaDP.LineWithBelowArea_DP2
+  class "MatplotlibAxes" as fgx.visualizing.dataplotting.DataPlotter.MatplotlibAxes
+  class "PlotlyAxes" as fgx.visualizing.dataplotting.DataPlotter.PlotlyAxes
+  class "Scatter_DP2" as fgx.visualizing.dataplotting.d2.primitiving.ScatterDP.Scatter_DP2
+  class "ScatterParams" as fgx.visualizing.dataplotting.d2.primitiving.ScatterDP.ScatterParams
+  class "ScatterSymbol" as fgx.visualizing.dataplotting.DataPlotterParams.ScatterSymbol
+  class "StackHistogram_DP2" as fgx.visualizing.dataplotting.d2.derivating.StackHistogramDP.StackHistogram_DP2
+  class "VerticalLine_DP2" as fgx.visualizing.dataplotting.d2.derivating.AxisLineDP.VerticalLine_DP2
+  class "WeightedOpacityLine_DP2" as fgx.visualizing.dataplotting.d2.derivating.WeightedLineDP.WeightedOpacityLine_DP2
+  class "WeightedWidthLine_DP2" as fgx.visualizing.dataplotting.d2.derivating.WeightedLineDP.WeightedWidthLine_DP2
+}
+
+fgx.visualizing.dataplotting.d2.primitiving.LineSetDP.LineSet_DP2 <|-- fgx.visualizing.dataplotting.d2.derivating.WeightedLineDP._WeightedLineBase_DP2
+fgx.visualizing.dataplotting.DataPlotter.DataPlotter <|-- fgx.visualizing.dataplotting.d2.derivating.AccumulatedAreaDP.AccumulatedArea_DP2
+fgx.visualizing.dataplotting.DataPlotter.DataPlotter <|-- fgx.visualizing.dataplotting.d2.primitiving.AreaDP.Area_DP2
+fgx.visualizing.dataplotting.d2.primitiving.LineDP.LineParams <|-- fgx.visualizing.dataplotting.d2.primitiving.AreaDP.AreaParams
+fgx.visualizing.dataplotting.DataPlotter.DataPlotter <|-- fgx.visualizing.dataplotting.d2.primitiving.BoxPlotDP.BoxPlot_DP2
+fgx.visualizing.dataplotting.DataPlotterParams.DataPlotterParams <|-- fgx.visualizing.dataplotting.d2.primitiving.BoxPlotDP.BoxPlotParams
+fgx.utilizing.structuring.GenericEnumRegistry.GenericEnumRegistry <|-- fgx.visualizing.dataplotting.DataPlotterParams.Color
+fgx.utilizing.structuring.GenericParameter.GenericParameter <|-- fgx.visualizing.dataplotting.DataPlotterParams.DataPlotterParams
+fgx.visualizing.dataplotting.DataPlotter.DataPlotter <|-- fgx.visualizing.dataplotting.primitiving.Collection.DP_Collection
+fgx.visualizing.dataplotting.DataPlotter.DataPlotter <|-- fgx.visualizing.dataplotting.primitiving.Empty.DP_Empty
+fgx.visualizing.dataplotting.DataPlotter.DataPlotter <|-- fgx.visualizing.dataplotting.d2.primitiving.ErrorBarDP.ErrorBar_DP2
+fgx.visualizing.dataplotting.d2.primitiving.LineDP.LineParams <|-- fgx.visualizing.dataplotting.d2.primitiving.ErrorBarDP.ErrorBarParams
+fgx.visualizing.dataplotting.DataPlotter.DataPlotter <|-- fgx.visualizing.dataplotting.d2.primitiving.HistogramDP.Histogram_DP2
+fgx.visualizing.dataplotting.DataPlotterParams.DataPlotterParams <|-- fgx.visualizing.dataplotting.d2.primitiving.HistogramDP.HistogramParams
+fgx.visualizing.dataplotting.d2.primitiving.LineDP.Line_DP2 <|-- fgx.visualizing.dataplotting.d2.derivating.AxisLineDP.HorizontalLine_DP2
+fgx.visualizing.dataplotting.DataPlotter.DataPlotter <|-- fgx.visualizing.dataplotting.d2.primitiving.LineDP.Line_DP2
+fgx.visualizing.dataplotting.DataPlotterParams.DataPlotterParams <|-- fgx.visualizing.dataplotting.d2.primitiving.LineDP.LineParams
+fgx.visualizing.dataplotting.DataPlotter.DataPlotter <|-- fgx.visualizing.dataplotting.d2.primitiving.LineSetDP.LineSet_DP2
+fgx.visualizing.dataplotting.d2.primitiving.LineDP.LineParams <|-- fgx.visualizing.dataplotting.d2.primitiving.LineSetDP.LineSetParams
+fgx.utilizing.structuring.GenericEnumRegistry.GenericEnumRegistry <|-- fgx.visualizing.dataplotting.DataPlotterParams.LineStyle
+fgx.visualizing.dataplotting.d2.primitiving.LineDP.Line_DP2 <|-- fgx.visualizing.dataplotting.d2.derivating.LineWithBelowAreaDP.LineWithBelowArea_DP2
+fgx.visualizing.dataplotting.DataPlotter.DataPlotter <|-- fgx.visualizing.dataplotting.d2.primitiving.ScatterDP.Scatter_DP2
+fgx.visualizing.dataplotting.DataPlotterParams.DataPlotterParams <|-- fgx.visualizing.dataplotting.d2.primitiving.ScatterDP.ScatterParams
+fgx.utilizing.structuring.GenericEnumRegistry.GenericEnumRegistry <|-- fgx.visualizing.dataplotting.DataPlotterParams.ScatterSymbol
+fgx.visualizing.dataplotting.DataPlotter.DataPlotter <|-- fgx.visualizing.dataplotting.d2.derivating.StackHistogramDP.StackHistogram_DP2
+fgx.visualizing.dataplotting.d2.primitiving.LineDP.Line_DP2 <|-- fgx.visualizing.dataplotting.d2.derivating.AxisLineDP.VerticalLine_DP2
+fgx.visualizing.dataplotting.d2.derivating.WeightedLineDP._WeightedLineBase_DP2 <|-- fgx.visualizing.dataplotting.d2.derivating.WeightedLineDP.WeightedOpacityLine_DP2
+fgx.visualizing.dataplotting.d2.derivating.WeightedLineDP._WeightedLineBase_DP2 <|-- fgx.visualizing.dataplotting.d2.derivating.WeightedLineDP.WeightedWidthLine_DP2

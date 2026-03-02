@@ -12,6 +12,11 @@ class Backend(GenericEnumRegistry):
         return "plotly" if self is Backend.PLOTLY else "matplotlib"
 
 
+class Palette(GenericEnumRegistry):
+    RED = "red"
+    GREEN = "green"
+
+
 @dataclass
 class PlotParams(GenericParameter):
     backend: Backend = Backend.MPL
@@ -48,3 +53,21 @@ def test_set_default_value_only_when_none() -> None:
 
     assert params.alpha == 0.5
     assert params.title == "default"
+
+
+@dataclass
+class EnumParams(GenericParameter):
+    color: Palette | None = None
+
+
+def test_from_dict_converts_pep604_optional_enum_field() -> None:
+    params = EnumParams.from_dict({"color": "green"})
+    assert params.color is Palette.GREEN
+    assert isinstance(params.color, Palette)
+
+
+def test_copy_preserves_enum_member_type() -> None:
+    params = EnumParams(color=Palette.GREEN)
+    copied = params.copy()
+    assert copied.color is Palette.GREEN
+    assert isinstance(copied.color, Palette)

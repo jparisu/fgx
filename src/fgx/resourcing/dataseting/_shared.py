@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import inspect
 import math
 from collections.abc import Callable, Sequence
 
 import numpy as np
 from numpy.typing import NDArray
+from scipy.stats import norm
 
 from fgx.mathing.randoming.RandomGenerator import RandomGenerator
 
@@ -95,24 +97,46 @@ def sample_1d(
     if uniformity == 0.0:
         return np.full(n, center, dtype=float)
 
-    if uniformity == 1.0:
-        return np.asarray(rng.uniform(low, high, n=n), dtype=float)
+    def _rank_uniform(values: NDArray[np.floating]) -> NDArray[np.floating]:
+        arr = np.asarray(values, dtype=float).reshape(-1)
+        if arr.size == 1:
+            return np.asarray([0.5], dtype=float)
+        order = np.argsort(arr, kind="mergesort")
+        ranks = np.empty(arr.size, dtype=float)
+        ranks[order] = np.arange(arr.size, dtype=float)
+        return (ranks + 0.5) / float(arr.size)
 
     latent = np.asarray(rng.gauss(n=n), dtype=float) if z is None else np.asarray(z, dtype=float)
+    latent = latent.reshape(-1)
+    if latent.size != n:
+        raise ValueError(f"Latent input size must match n={n}. Got latent size {latent.size}.")
 
-    # Use a monotonic standard deviation schedule from concentrated to diffuse.
-    base_std = span / 6.0
-    std_multiplier = uniformity / max(1e-12, 1.0 - uniformity)
-    samples = center + base_std * std_multiplier * latent
-    samples = np.clip(samples, low, high)
-
-    min_value = float(np.min(samples))
-    max_value = float(np.max(samples))
-    if max_value == min_value:
+    if np.allclose(latent, latent[0]):
         return np.full(n, center, dtype=float)
 
-    normalized = (samples - min_value) / (max_value - min_value)
-    return (low + normalized * (high - low)).astype(float)
+    if uniformity == 1.0:
+        if z is None:
+            return np.asarray(rng.uniform(low, high, n=n), dtype=float)
+        return (low + _rank_uniform(latent) * span).astype(float)
+
+    # Use truncated-normal quantiles without clipping: smaller uniformity means
+    # tighter concentration, and values remain bounded by limits.
+    base_std = span / 6.0
+    spread_multiplier = uniformity / max(1e-6, 1.0 - uniformity)
+    spread_multiplier = min(spread_multiplier, 50.0)
+    sigma = float(max(base_std * spread_multiplier, float(np.finfo(float).eps)))
+
+    lower_z = (low - center) / sigma
+    upper_z = (high - center) / sigma
+    cdf_low = float(norm.cdf(lower_z))
+    cdf_high = float(norm.cdf(upper_z))
+    if np.isclose(cdf_high, cdf_low):
+        return np.full(n, center, dtype=float)
+
+    quantiles = cdf_low + _rank_uniform(latent) * (cdf_high - cdf_low)
+    eps = float(np.finfo(float).eps)
+    quantiles = np.clip(quantiles, eps, 1.0 - eps)
+    return (center + sigma * np.asarray(norm.ppf(quantiles), dtype=float)).astype(float)
 
 
 def rescale_to_limits(values: NDArray[np.floating], limits: tuple[float, float]) -> NDArray[np.floating]:
@@ -132,4 +156,40 @@ def normal_cdf(values: NDArray[np.floating]) -> NDArray[np.floating]:
     return 0.5 * (1.0 + erf(values / math.sqrt(2.0)))
 
 
-ToyTargetFunction = Callable[[NDArray[np.floating], NDArray[np.floating]], NDArray[np.floating]]
+ToyTargetFunction2 = Callable[[NDArray[np.floating], NDArray[np.floating]], NDArray[np.floating]]
+ToyTargetFunction3 = Callable[
+    [NDArray[np.floating], NDArray[np.floating], NDArray[np.floating]],
+    NDArray[np.floating],
+]
+ToyTargetFunction = Callable[..., NDArray[np.floating]]
+
+
+def call_toy_target_function(
+    target_function: ToyTargetFunction,
+    x1: NDArray[np.floating],
+    x2: NDArray[np.floating],
+    x3: NDArray[np.floating],
+) -> NDArray[np.floating]:
+    """Call a toy target function supporting both 2-arg and 3-arg signatures."""
+    try:
+        signature = inspect.signature(target_function)
+    except (TypeError, ValueError):
+        signature = None
+
+    if signature is not None:
+        parameters = list(signature.parameters.values())
+        has_varargs = any(parameter.kind == inspect.Parameter.VAR_POSITIONAL for parameter in parameters)
+        positional = [
+            parameter
+            for parameter in parameters
+            if parameter.kind in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)
+        ]
+        if has_varargs or len(positional) >= 3:
+            return np.asarray(target_function(x1, x2, x3), dtype=float)
+        if len(positional) == 2:
+            return np.asarray(target_function(x1, x2), dtype=float)
+
+    try:
+        return np.asarray(target_function(x1, x2, x3), dtype=float)
+    except TypeError:
+        return np.asarray(target_function(x1, x2), dtype=float)

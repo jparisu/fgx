@@ -1,4 +1,4 @@
-"""Regression visualization submodules."""
+"""Regression visualization helpers grouped by feature type."""
 
 from fgx.explaining.visualing.regressing import categorical, numeric
 

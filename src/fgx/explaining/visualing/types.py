@@ -1,5 +1,5 @@
 """Typing aliases for explanation-visualization APIs."""
 
-from fgx.coring.ExplainerContext import ExplainerContext as ExplanationContext
+from fgx.coring.ExplanationContext import ExplanationContext
 
 __all__ = ["ExplanationContext"]

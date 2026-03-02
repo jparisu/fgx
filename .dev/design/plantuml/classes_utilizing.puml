@@ -1,0 +1,11 @@
+' Auto-generated include fragment for module: utilizing
+package "utilizing" {
+  class "GenericEnumRegistry" as fgx.utilizing.structuring.GenericEnumRegistry.GenericEnumRegistry
+  class "GenericFactory" as fgx.utilizing.structuring.GenericFactory.GenericFactory
+  class "GenericParameter" as fgx.utilizing.structuring.GenericParameter.GenericParameter
+  class "GenericRegistry" as fgx.utilizing.structuring.GenericRegistry.GenericRegistry
+  class "GenericSingleton" as fgx.utilizing.structuring.GenericSingleton.GenericSingleton
+  class "ThisShouldNotHappen" as fgx.utilizing.exceptions.ThisShouldNotHappen
+}
+
+fgx.utilizing.structuring.GenericRegistry.GenericRegistry <|-- fgx.utilizing.structuring.GenericFactory.GenericFactory

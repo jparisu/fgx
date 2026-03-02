@@ -1,0 +1,14 @@
+@startuml
+' Entry point for the full class design by top-level module
+hide empty members
+skinparam packageStyle rectangle
+
+!include plantuml/classes_coring.puml
+!include plantuml/classes_explaining.puml
+!include plantuml/classes_interfacing.puml
+!include plantuml/classes_mathing.puml
+!include plantuml/classes_resourcing.puml
+!include plantuml/classes_utilizing.puml
+!include plantuml/classes_visualizing.puml
+
+@enduml

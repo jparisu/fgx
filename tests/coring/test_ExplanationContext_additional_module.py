@@ -4,12 +4,12 @@ import numpy as np
 import pytest
 
 from fgx.coring.configuring.CoreConfiguration import CoreConfiguration
-from fgx.coring.ExplainerContext import ExplainerContext
+from fgx.coring.ExplanationContext import ExplanationContext
 from fgx.mathing.localiting.locality import UniformLocality
 
 
 def test_explainer_context_getters_and_locality_helpers(numeric_core_configuration: CoreConfiguration) -> None:
-    context = ExplainerContext(numeric_core_configuration)
+    context = ExplanationContext(numeric_core_configuration)
 
     assert context.get_configuration() is numeric_core_configuration
     assert context.get_predictions_context() is not None
@@ -25,7 +25,10 @@ def test_explainer_context_getters_and_locality_helpers(numeric_core_configurati
 def test_explainer_context_classification_output_names(
     classification_core_configuration: CoreConfiguration,
 ) -> None:
-    context = ExplainerContext(classification_core_configuration)
+    context = ExplanationContext(classification_core_configuration)
+    assert context.is_classification_context() is True
+    assert context.is_regression_context() is False
+    assert context.classes() == ["neg", "pos"]
     assert context._default_output_names() == ["neg", "pos"]
     raw = context.raw_prediction_result(grade=0)
     assert raw.output_names() == ["neg", "pos"]
@@ -34,7 +37,11 @@ def test_explainer_context_classification_output_names(
 def test_explainer_context_register_locality_and_accumulated_validation(
     numeric_core_configuration: CoreConfiguration,
 ) -> None:
-    context = ExplainerContext(numeric_core_configuration)
+    context = ExplanationContext(numeric_core_configuration)
+    assert context.is_classification_context() is False
+    assert context.is_regression_context() is True
+    with pytest.raises(ValueError, match="only available for classification"):
+        _ = context.classes()
 
     context.register_locality(locality=UniformLocality(), name="my_uniform", aliases=["mu"])  # cache invalidation path
     preds = context.predictions(locality_technique="mu")

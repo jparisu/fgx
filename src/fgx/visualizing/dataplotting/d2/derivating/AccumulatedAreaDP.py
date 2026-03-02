@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import replace
 from typing import Any
 
 import numpy as np
@@ -86,17 +85,17 @@ class AccumulatedArea_DP2(DataPlotter):
         """Normalize parameter input to one ``AreaParams`` per area layer."""
         if isinstance(params, dict):
             shared = AreaParams.from_dict(params)
-            return [replace(shared) for _ in range(count)]
+            return [shared.copy() for _ in range(count)]
 
         if isinstance(params, AreaParams):
-            return [replace(params) for _ in range(count)]
+            return [params.copy() for _ in range(count)]
 
         normalized: list[AreaParams] = []
         for item in params:
             if isinstance(item, dict):
                 normalized.append(AreaParams.from_dict(item))
             else:
-                normalized.append(replace(item))
+                normalized.append(item.copy())
 
         if len(normalized) != count:
             raise ValueError(f"AccumulatedArea_DP2: expected {count} params entries, got {len(normalized)}")

@@ -1,0 +1,4 @@
+' Auto-generated include fragment for module: interfacing
+package "interfacing" {
+  note "No class definitions found" as fgx_interfacing_no_classes
+}

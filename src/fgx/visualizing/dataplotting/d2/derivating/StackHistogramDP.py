@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import replace
 from typing import Any
 
 import numpy as np
@@ -118,17 +117,17 @@ class StackHistogram_DP2(DataPlotter):
         """Normalize parameter input to one ``HistogramParams`` per series."""
         if isinstance(params, dict):
             shared = HistogramParams.from_dict(params)
-            return [replace(shared) for _ in range(count)]
+            return [shared.copy() for _ in range(count)]
 
         if isinstance(params, HistogramParams):
-            return [replace(params) for _ in range(count)]
+            return [params.copy() for _ in range(count)]
 
         normalized: list[HistogramParams] = []
         for item in params:
             if isinstance(item, dict):
                 normalized.append(HistogramParams.from_dict(item))
             else:
-                normalized.append(replace(item))
+                normalized.append(item.copy())
 
         if len(normalized) != count:
             raise ValueError(f"StackHistogram_DP2: expected {count} params entries, got {len(normalized)}")

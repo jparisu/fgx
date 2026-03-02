@@ -15,7 +15,7 @@ from fgx.mathing.localiting.MarginalDivision import MarginalDivision
 from fgx.utilizing.decorating.cache import cache_method
 
 
-class ExplainerContext:
+class ExplanationContext:
     """Facade combining prediction grades and locality techniques.
 
     Args:
@@ -143,6 +143,38 @@ class ExplainerContext:
         if n_outputs == 1:
             return ["prediction"]
         return [f"output_{idx}" for idx in range(n_outputs)]
+
+    def is_classification_context(self) -> bool:
+        """Return whether this context is backed by a classification base configuration.
+
+        Returns:
+            bool: ``True`` when the base configuration exposes class labels.
+        """
+        return callable(getattr(self._configuration.base, "classes", None))
+
+    def is_regression_context(self) -> bool:
+        """Return whether this context is backed by a regression base configuration.
+
+        Returns:
+            bool: ``True`` when the context is not classification-oriented.
+        """
+        return not self.is_classification_context()
+
+    def classes(self) -> list[str]:
+        """Return ordered class labels for classification contexts.
+
+        Class order matches explanation output order.
+
+        Returns:
+            list[str]: Class labels in explanation/output order.
+
+        Raises:
+            ValueError: If the context is regression-oriented.
+        """
+        names = self._default_output_names()
+        if names is None:
+            raise ValueError("classes() is only available for classification contexts.")
+        return list(names)
 
     def study_feature_configuration(self, feature: str) -> FeatureConfiguration:
         """Return configuration for one configured study feature.

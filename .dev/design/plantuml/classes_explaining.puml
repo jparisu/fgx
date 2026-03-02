@@ -1,0 +1,17 @@
+' Auto-generated include fragment for module: explaining
+package "explaining" {
+  class "AveragingPredictionsVisualization" as fgx.explaining.visualing.techniques.AveragingPredictionsVisualization.AveragingPredictionsVisualization
+  class "BaseFeatureVisualizationTechnique" as fgx.explaining.visualing.basing.BaseFeatureVisualizationTechnique.BaseFeatureVisualizationTechnique
+  class "DistributionVisualization" as fgx.explaining.visualing.techniques.DistributionVisualization.DistributionVisualization
+  class "HistogramVisualization" as fgx.explaining.visualing.techniques.HistogramVisualization.HistogramVisualization
+  class "IndividualPredictionsVisualization" as fgx.explaining.visualing.techniques.IndividualPredictionsVisualization.IndividualPredictionsVisualization
+  class "PredictionFeatureVisualizationTechnique" as fgx.explaining.visualing.basing.PredictionFeatureVisualizationTechnique.PredictionFeatureVisualizationTechnique
+  class "RealPredictionsVisualization" as fgx.explaining.visualing.techniques.RealPredictionsVisualization.RealPredictionsVisualization
+}
+
+fgx.explaining.visualing.basing.PredictionFeatureVisualizationTechnique.PredictionFeatureVisualizationTechnique <|-- fgx.explaining.visualing.techniques.AveragingPredictionsVisualization.AveragingPredictionsVisualization
+fgx.explaining.visualing.basing.BaseFeatureVisualizationTechnique.BaseFeatureVisualizationTechnique <|-- fgx.explaining.visualing.techniques.DistributionVisualization.DistributionVisualization
+fgx.explaining.visualing.basing.BaseFeatureVisualizationTechnique.BaseFeatureVisualizationTechnique <|-- fgx.explaining.visualing.techniques.HistogramVisualization.HistogramVisualization
+fgx.explaining.visualing.basing.PredictionFeatureVisualizationTechnique.PredictionFeatureVisualizationTechnique <|-- fgx.explaining.visualing.techniques.IndividualPredictionsVisualization.IndividualPredictionsVisualization
+fgx.explaining.visualing.basing.BaseFeatureVisualizationTechnique.BaseFeatureVisualizationTechnique <|-- fgx.explaining.visualing.basing.PredictionFeatureVisualizationTechnique.PredictionFeatureVisualizationTechnique
+fgx.explaining.visualing.basing.PredictionFeatureVisualizationTechnique.PredictionFeatureVisualizationTechnique <|-- fgx.explaining.visualing.techniques.RealPredictionsVisualization.RealPredictionsVisualization
