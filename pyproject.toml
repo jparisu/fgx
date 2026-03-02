@@ -148,5 +148,12 @@ module = [
 ]
 ignore_missing_imports = true
 
+[[tool.mypy.overrides]]
+module = [
+    "plotly",
+    "plotly.*",
+]
+ignore_missing_imports = true
+
 [tool.codespell]
 skip = '*.lock,.git,*.egg-info,build,dist'

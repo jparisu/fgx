@@ -9,6 +9,7 @@ from typing import Any
 import matplotlib.colors as mcolors
 import numpy as np
 import plotly.graph_objects as go
+from matplotlib import rcParams
 from matplotlib.collections import LineCollection
 from numpy.typing import NDArray
 
@@ -228,7 +229,7 @@ class WeightedOpacityLine_DP2(_WeightedLineBase_DP2):
         if self.params.color is not None:
             base_color = self.params.color.to_matplotlib()
         else:
-            base_color = axis.ax._get_lines.get_next_color()
+            base_color = rcParams["axes.prop_cycle"].by_key()["color"][0]
         colors = [mcolors.to_rgba(base_color, alpha=float(alpha)) for alpha in self.segment_opacities]
 
         collection = LineCollection(self.segments, colors=colors, **kwargs)
