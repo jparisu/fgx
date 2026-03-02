@@ -5,11 +5,13 @@ from __future__ import annotations
 import numpy as np
 
 from fgx.coring.configuring.CoreConfiguration import CoreConfiguration
+from fgx.coring.configuring.featuring.FeatureConfiguration import FeatureConfiguration
 from fgx.coring.FGXplanation import FGXplanation
 from fgx.coring.locality.LocalityContext import LocalityContext
 from fgx.coring.predicting.PredictionsContext import PredictionsContext
 from fgx.mathing.dataholding.StackedHyperPlanes import StackedHyperPlanes
-from fgx.mathing.localiting.locality import Locality
+from fgx.mathing.localiting.locality import Locality, MarginalLocality, MultidimensionalLocality
+from fgx.mathing.localiting.MarginalDivision import MarginalDivision
 from fgx.utilizing.decorating.cache import cache_method
 
 
@@ -126,6 +128,104 @@ class ExplainerContext:
             Locality: Resolved locality object.
         """
         return self._locality_context.get_locality(locality_technique)
+
+    def output_names(self) -> list[str]:
+        """Return output names inferred from the backing base configuration.
+
+        Returns:
+            list[str]: Output names aligned with prediction output order.
+        """
+        names = self._default_output_names()
+        if names is not None:
+            return names
+
+        n_outputs = len(self._predictions_context.get_predictions(grade=0))
+        if n_outputs == 1:
+            return ["prediction"]
+        return [f"output_{idx}" for idx in range(n_outputs)]
+
+    def study_feature_configuration(self, feature: str) -> FeatureConfiguration:
+        """Return configuration for one configured study feature.
+
+        Args:
+            feature: Study-feature name.
+
+        Returns:
+            FeatureConfiguration: Matching study-feature configuration.
+
+        Raises:
+            KeyError: If the feature is not configured as study feature.
+        """
+        for configured_feature in self._configuration.study_features:
+            if configured_feature.study_feature == feature:
+                return configured_feature
+        raise KeyError(f"Study feature '{feature}' is not configured in this context.")
+
+    def study_feature_values(self, feature: str, source: str = "grid") -> np.ndarray:
+        """Return study-feature values from grid definition or real dataset.
+
+        Args:
+            feature: Study-feature name.
+            source: ``\"grid\"`` to return configured grid values, ``\"data\"`` for dataset values.
+
+        Returns:
+            np.ndarray: Feature values from the requested source.
+
+        Raises:
+            ValueError: If ``source`` is not one of ``\"grid\"`` or ``\"data\"``.
+        """
+        if source == "grid":
+            return np.asarray(self.study_feature_configuration(feature).feature_values)
+        if source == "data":
+            return np.asarray(self._configuration.base.df_X[feature].to_numpy())
+        raise ValueError("source must be either 'grid' or 'data'.")
+
+    def marginal_division(self, feature: str, locality_technique: str = "marginal") -> MarginalDivision | None:
+        """Return marginal-division object for a numeric study feature when available.
+
+        Args:
+            feature: Study-feature name.
+            locality_technique: Locality name or alias, defaults to ``\"marginal\"``.
+
+        Returns:
+            MarginalDivision | None: Marginal division for ``feature`` or ``None`` if unavailable.
+        """
+        feature_configuration = self.study_feature_configuration(feature)
+        if feature_configuration.is_categorical():
+            return None
+
+        feature_names = self._configuration.features_to_study()
+        feature_index = feature_names.index(feature)
+        locality = self.get_locality(locality_technique)
+
+        if isinstance(locality, MarginalLocality):
+            if feature_index != 0:
+                return None
+            return locality.marginal_division
+
+        if isinstance(locality, MultidimensionalLocality):
+            if feature_index >= len(locality.localities):
+                return None
+            feature_locality = locality.localities[feature_index]
+            if isinstance(feature_locality, MarginalLocality):
+                return feature_locality.marginal_division
+
+        return None
+
+    def marginal_bin_count(self, feature: str, locality_technique: str = "marginal") -> int | None:
+        """Return default marginal bin count for a feature when available.
+
+        Args:
+            feature: Study-feature name.
+            locality_technique: Locality name or alias, defaults to ``\"marginal\"``.
+
+        Returns:
+            int | None: Number of marginal bins or ``None`` if unavailable.
+        """
+        division = self.marginal_division(feature=feature, locality_technique=locality_technique)
+        if division is None:
+            return None
+        return int(division.n_bins())
 
     def locality_weights(self, locality_technique: str = "uniform") -> StackedHyperPlanes:
         """Return sample-level locality weights over the study grid.
