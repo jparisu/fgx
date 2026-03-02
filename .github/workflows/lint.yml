@@ -55,7 +55,7 @@ jobs:
 
     - name: Type check with mypy
       run: |
-        mypy src/fgx
+        mypy --config-file=pyproject.toml src/fgx
 
 
   spell-checker:
