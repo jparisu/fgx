@@ -22,6 +22,7 @@ from fgx.explaining.visualing.common import (
     stacked_targets_matrix,
     weighted_average,
 )
+from fgx.explaining.visualing.prediction_distributions import build_prediction_distribution_plotter
 from fgx.explaining.visualing.proportions import (
     distribution,
     feature_values,
@@ -265,6 +266,41 @@ def averaging_predictions(
     return Scatter_DP2(x=categories, y=y_values, params=merged_params)
 
 
+def prediction_distributions(
+    context: ExplanationContext,
+    feature: str,
+    *,
+    locality_technique: str = "uniform",
+    params: Mapping[str, Any] | None = None,
+) -> DP_Collection:
+    """Return one vertical KDE profile per category over prediction values."""
+    ensure_regression_context(context)
+    ensure_single_feature_context(context, feature)
+    ensure_categorical_feature(context, feature)
+
+    categories = np.asarray(grid_feature_values(context, feature))
+    x_values = np.arange(categories.shape[0], dtype=float)
+    stacked_predictions, stacked_weights, _ = output_stacked_prediction(
+        context=context,
+        output=0,
+        locality_technique=locality_technique,
+        grade=0,
+    )
+    pred_matrix = stacked_targets_matrix(stacked_predictions)
+    weight_matrix = stacked_targets_matrix(stacked_weights)
+    real_predictions, _ = output_real_predictions(context=context, output=0)
+
+    return build_prediction_distribution_plotter(
+        x_values=x_values,
+        prediction_matrix=pred_matrix,
+        weight_matrix=weight_matrix,
+        real_prediction_values=real_predictions,
+        label="prediction distributions",
+        curve_params=params,
+        area_params=params,
+    )
+
+
 __all__ = [
     "averaging_explanation",
     "averaging_predictions",
@@ -275,6 +311,7 @@ __all__ = [
     "individual_predictions",
     "line_individual_explanations",
     "locality_accumulation",
+    "prediction_distributions",
     "real_predictions",
     "real_predictions_boxplot",
     "scatter_individual_explanations",

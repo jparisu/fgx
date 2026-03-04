@@ -24,6 +24,7 @@ from fgx.explaining.visualing.common import (
     stacked_targets_matrix,
     weighted_average,
 )
+from fgx.explaining.visualing.prediction_distributions import build_prediction_distribution_plotter
 from fgx.explaining.visualing.proportions import (
     distribution,
     feature_values,
@@ -269,6 +270,44 @@ def averaging_predictions(
     return Scatter_DP2(x=categories, y=y_values, params=merged_params)
 
 
+def prediction_distributions(
+    context: ExplanationContext,
+    feature: str,
+    *,
+    output: str | int | None = None,
+    locality_technique: str = "uniform",
+    grade: int = 0,
+    params: Mapping[str, Any] | None = None,
+) -> DP_Collection:
+    """Return one vertical KDE profile per category for the selected class output."""
+    ensure_classification_context(context)
+    ensure_single_feature_context(context, feature)
+    ensure_categorical_feature(context, feature)
+
+    categories = np.asarray(grid_feature_values(context, feature))
+    x_values = np.arange(categories.shape[0], dtype=float)
+
+    stacked_predictions, stacked_weights, output_name = output_stacked_prediction(
+        context=context,
+        output=output,
+        locality_technique=locality_technique,
+        grade=grade,
+    )
+    pred_matrix = stacked_targets_matrix(stacked_predictions)
+    weight_matrix = stacked_targets_matrix(stacked_weights)
+    real_predictions, _ = output_real_predictions(context=context, output=output)
+
+    return build_prediction_distribution_plotter(
+        x_values=x_values,
+        prediction_matrix=pred_matrix,
+        weight_matrix=weight_matrix,
+        real_prediction_values=real_predictions,
+        label=f"prediction distributions ({output_name})",
+        curve_params=params,
+        area_params=params,
+    )
+
+
 __all__ = [
     "averaging_explanation",
     "averaging_predictions",
@@ -277,6 +316,7 @@ __all__ = [
     "histogram",
     "individual_predictions",
     "locality_accumulation",
+    "prediction_distributions",
     "real_predictions",
     "real_predictions_stacked",
 ]

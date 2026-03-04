@@ -26,6 +26,7 @@ def bikes(use_columns: Sequence[str] | None = None) -> tuple[pd.DataFrame, pd.Se
     dataframe = pd.read_csv(url)
     dataframe = dataframe[selected_columns].copy()
 
+    # Convert months to numbers
     month_map = {
         "JAN": 1,
         "FEB": 2,

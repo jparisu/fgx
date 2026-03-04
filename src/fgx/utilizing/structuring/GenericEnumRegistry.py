@@ -70,6 +70,11 @@ class GenericEnumRegistry(Enum):
         return cls.default()
 
     @classmethod
+    def from_string(cls: type[T], value: str, throw: bool = True) -> T | None:
+        """Build a member from a string key/value representation."""
+        return cls.find(value, throw=throw)
+
+    @classmethod
     def name_convention(cls, name: str) -> str:
         """
         Converts any string to a standardized naming convention (lowercase, no punctuation).

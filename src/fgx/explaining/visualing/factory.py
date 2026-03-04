@@ -12,7 +12,7 @@ from fgx.explaining.visualing.proportions import distribution, feature_values, h
 from fgx.explaining.visualing.regressing import categorical as regressing_categorical
 from fgx.explaining.visualing.regressing import numeric as regressing_numeric
 from fgx.explaining.visualing.types import ExplanationContext
-from fgx.visualizing.dataplotting import DataPlotter
+from fgx.visualizing.dataplotting import DataPlotter, DataPlotter3D
 
 
 def _is_numeric_feature(context: ExplanationContext, feature: str) -> bool:
@@ -224,6 +224,129 @@ def averaging_explanation(
     )
 
 
+def prediction_distributions(
+    context: ExplanationContext,
+    feature: str,
+    *,
+    output: str | int | None = None,
+    locality_technique: str = "uniform",
+    grade: int = 0,
+    params: Mapping[str, Any] | None = None,
+) -> DataPlotter:
+    """Return one vertical prediction-distribution profile per study-feature value."""
+    if is_classification_context(context):
+        if _is_numeric_feature(context, feature):
+            return classifying_numeric.prediction_distributions(
+                context=context,
+                feature=feature,
+                output=output,
+                locality_technique=locality_technique,
+                grade=grade,
+                params=params,
+            )
+        return classifying_categorical.prediction_distributions(
+            context=context,
+            feature=feature,
+            output=output,
+            locality_technique=locality_technique,
+            grade=grade,
+            params=params,
+        )
+
+    if _is_numeric_feature(context, feature):
+        return regressing_numeric.prediction_distributions(
+            context=context,
+            feature=feature,
+            locality_technique=locality_technique,
+            grade=grade,
+            params=params,
+        )
+    return regressing_categorical.prediction_distributions(
+        context=context,
+        feature=feature,
+        locality_technique=locality_technique,
+        params=params,
+    )
+
+
+def prediction_distributions_3d(
+    context: ExplanationContext,
+    feature: str,
+    *,
+    locality_technique: str = "uniform",
+    grade: int = 0,
+    theme: str = "cool",
+    density_points: int = 140,
+    azimuth: float = 45.0,
+    elevation: float = 25.0,
+    show_average_prediction: bool = True,
+    show_real_predictions: bool = True,
+    curve_params: Mapping[str, Any] | None = None,
+    area_params: Mapping[str, Any] | None = None,
+    average_params: Mapping[str, Any] | None = None,
+    real_params: Mapping[str, Any] | None = None,
+) -> DataPlotter3D:
+    """Return a 3D prediction-distribution plotter for regression numeric features."""
+    if is_classification_context(context):
+        raise ValueError("prediction_distributions_3d is only supported for regression contexts.")
+    if not _is_numeric_feature(context, feature):
+        raise ValueError("prediction_distributions_3d is only supported for numeric features.")
+
+    return regressing_numeric.prediction_distributions_3d(
+        context=context,
+        feature=feature,
+        locality_technique=locality_technique,
+        grade=grade,
+        theme=theme,
+        density_points=density_points,
+        azimuth=azimuth,
+        elevation=elevation,
+        show_average_prediction=show_average_prediction,
+        show_real_predictions=show_real_predictions,
+        curve_params=curve_params,
+        area_params=area_params,
+        average_params=average_params,
+        real_params=real_params,
+    )
+
+
+def prediction_sigma_bands(
+    context: ExplanationContext,
+    feature: str,
+    *,
+    locality_technique: str = "uniform",
+    grade: int = 0,
+    n_areas: int = 3,
+    sigma_step: float = 1.0,
+    opacity_start: float = 0.45,
+    opacity_decay: float = 0.65,
+    min_opacity: float = 0.05,
+    params: Mapping[str, Any] | None = None,
+    plot_boundary_lines: bool = False,
+    boundary_line_params: Mapping[str, Any] | None = None,
+) -> DataPlotter:
+    """Return multi-sigma bands from per-x weighted prediction distributions."""
+    if is_classification_context(context):
+        raise ValueError("prediction_sigma_bands is only supported for regression contexts.")
+    if not _is_numeric_feature(context, feature):
+        raise ValueError("prediction_sigma_bands is only supported for numeric features.")
+
+    return regressing_numeric.prediction_sigma_bands(
+        context=context,
+        feature=feature,
+        locality_technique=locality_technique,
+        grade=grade,
+        n_areas=n_areas,
+        sigma_step=sigma_step,
+        opacity_start=opacity_start,
+        opacity_decay=opacity_decay,
+        min_opacity=min_opacity,
+        params=params,
+        plot_boundary_lines=plot_boundary_lines,
+        boundary_line_params=boundary_line_params,
+    )
+
+
 __all__ = [
     "averaging_explanation",
     "averaging_predictions",
@@ -232,6 +355,9 @@ __all__ = [
     "histogram",
     "individual_predictions",
     "locality_accumulation",
+    "prediction_distributions",
+    "prediction_distributions_3d",
+    "prediction_sigma_bands",
     "real_predictions",
     "real_predictions_overlap",
     "real_predictions_stacked",

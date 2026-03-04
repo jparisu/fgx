@@ -74,3 +74,7 @@ class DummyClassificationModel:
         proba = self.predict_proba(x)
         predicted_indexes = np.argmax(proba, axis=1)
         return self.classes_[predicted_indexes]
+
+    def __call__(self, *args, **kwds):
+        """Alias for predict."""
+        return self.predict(*args, **kwds)

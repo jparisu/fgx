@@ -10,6 +10,7 @@ import numpy as np
 import pandas as pd
 
 from fgx.mathing.limits import EXTREME_BANDWIDTH_VALUE
+from fgx.mathing.maths import reckon_silverman_bandwidth
 from fgx.utilizing.decorating.cache import cache_method
 
 """Logger for the module."""
@@ -215,8 +216,7 @@ class Bandwidth:
         matrix = np.zeros((dimension, dimension))
 
         for i in range(dimension):
-            sqrt_h = samples ** (-1 / (dimension + 4)) * sigma[i]
-            matrix[i, i] = sqrt_h**2
+            matrix[i, i] = reckon_silverman_bandwidth(samples, sigma[i])
 
         logger.debug(f"Silverman bandwidth matrix computed from {samples} samples with std {sigma}: \n{matrix}")
 

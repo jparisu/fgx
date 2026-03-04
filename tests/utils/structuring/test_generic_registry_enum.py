@@ -104,3 +104,7 @@ def test_find_only_keys_true_does_not_match_values():
 def test_find_uses_aliases():
     assert _StringEnum.find("rouge") is _StringEnum.RED
     assert _StringEnum.find("azure") is _StringEnum.BLUE
+
+
+def test_from_string_delegates_to_find():
+    assert _StringEnum.from_string("rouge") is _StringEnum.RED

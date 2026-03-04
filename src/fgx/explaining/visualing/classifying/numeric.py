@@ -28,6 +28,7 @@ from fgx.explaining.visualing.common import (
     weighted_average,
     weighted_sum,
 )
+from fgx.explaining.visualing.prediction_distributions import build_prediction_distribution_plotter
 from fgx.explaining.visualing.proportions import (
     distribution,
     feature_values,
@@ -373,6 +374,43 @@ def averaging_explanation(
     return AccumulatedArea_DP2(x=x_values, ys=ys, params=area_params)
 
 
+def prediction_distributions(
+    context: ExplanationContext,
+    feature: str,
+    *,
+    output: str | int | None = None,
+    locality_technique: str = "uniform",
+    grade: int = 0,
+    params: Mapping[str, Any] | None = None,
+) -> DP_Collection:
+    """Return one vertical KDE profile per feature value for the selected class output."""
+    ensure_classification_context(context)
+    ensure_single_feature_context(context, feature)
+    ensure_numeric_feature(context, feature)
+
+    stacked_predictions, stacked_weights, output_name = output_stacked_prediction(
+        context=context,
+        output=output,
+        locality_technique=locality_technique,
+        grade=grade,
+    )
+    pred_matrix = stacked_targets_matrix(stacked_predictions)
+    weight_matrix = stacked_targets_matrix(stacked_weights)
+
+    x_values = np.asarray(grid_feature_values(context, feature), dtype=float)
+    real_predictions, _ = output_real_predictions(context=context, output=output)
+
+    return build_prediction_distribution_plotter(
+        x_values=x_values,
+        prediction_matrix=pred_matrix,
+        weight_matrix=weight_matrix,
+        real_prediction_values=real_predictions,
+        label=f"prediction distributions ({output_name})",
+        curve_params=params,
+        area_params=params,
+    )
+
+
 __all__ = [
     "averaging_explanation",
     "averaging_predictions",
@@ -381,6 +419,7 @@ __all__ = [
     "histogram",
     "individual_predictions",
     "locality_accumulation",
+    "prediction_distributions",
     "real_predictions",
     "real_predictions_overlap",
     "real_predictions_stacked",

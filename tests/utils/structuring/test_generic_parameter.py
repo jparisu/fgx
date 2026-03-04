@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 
+from fgx.utilizing.colors import Color
 from fgx.utilizing.structuring.GenericEnumRegistry import GenericEnumRegistry
 from fgx.utilizing.structuring.GenericParameter import GenericParameter
 
@@ -71,3 +72,30 @@ def test_copy_preserves_enum_member_type() -> None:
     copied = params.copy()
     assert copied.color is Palette.GREEN
     assert isinstance(copied.color, Palette)
+
+
+class Token:
+    def __init__(self, value: str) -> None:
+        self.value = value
+
+    @classmethod
+    def from_string(cls, value: str) -> "Token":
+        return cls(value.upper())
+
+
+@dataclass
+class CustomParams(GenericParameter):
+    token: Token | None = None
+    color: Color | None = None
+
+
+def test_from_dict_converts_fields_with_from_string() -> None:
+    params = CustomParams.from_dict({"token": "abc"})
+    assert params.token is not None
+    assert params.token.value == "ABC"
+
+
+def test_from_dict_converts_color_from_rgb_tuple() -> None:
+    params = CustomParams.from_dict({"color": (255, 0, 128)})
+    assert params.color == "#ff0080"
+    assert isinstance(params.color, Color)

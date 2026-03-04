@@ -66,6 +66,20 @@ class GenericParameter:
                 value = value.value
             return target_type.find(value)
 
+        # Support generic classes exposing ``from_value`` / ``from_string``.
+        if isinstance(target_type, type):
+            if isinstance(value, target_type):
+                return value
+
+            from_value = getattr(target_type, "from_value", None)
+            if callable(from_value):
+                return from_value(value)
+
+            if isinstance(value, str):
+                from_string = getattr(target_type, "from_string", None)
+                if callable(from_string):
+                    return from_string(value)
+
         return value
 
     def to_dict(self, target_format: str | None = None) -> dict[str, Any]:
@@ -81,13 +95,13 @@ class GenericParameter:
 
         processed = {}
         for key, value in raw.items():
-            # If the value is one of our special enums, call the translation method
+            # If the field exposes a target serializer, use it.
             actual_member = getattr(self, key)
-            if isinstance(actual_member, GenericEnumRegistry):
-                method_name = f"to_{target_format}"
-                if hasattr(actual_member, method_name):
-                    processed[key] = getattr(actual_member, method_name)()
-                    continue
+            method_name = f"to_{target_format}"
+            serializer = getattr(actual_member, method_name, None)
+            if callable(serializer):
+                processed[key] = serializer()
+                continue
             processed[key] = value
         return processed
 

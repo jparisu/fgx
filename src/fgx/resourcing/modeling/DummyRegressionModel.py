@@ -46,3 +46,7 @@ class DummyRegressionModel:
                 f"Got {y_pred.shape[0]} predictions for {len(x)} rows."
             )
         return y_pred
+
+    def __call__(self, *args, **kwds):
+        """Alias for predict."""
+        return self.predict(*args, **kwds)

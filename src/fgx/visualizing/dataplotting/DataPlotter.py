@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 import matplotlib.pyplot as plt
@@ -37,6 +38,18 @@ class PlotlyAxes:
         """Display the wrapped Plotly figure."""
         self.fig.show()
 
+    def save(self, path: str | Path, **kwargs: Any) -> None:
+        """Save the wrapped Plotly figure.
+
+        Uses ``write_html`` for ``.html`` paths and ``write_image`` otherwise.
+        """
+        target = Path(path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if target.suffix.lower() in {".html", ".htm"}:
+            self.fig.write_html(str(target), **kwargs)
+            return
+        self.fig.write_image(str(target), **kwargs)
+
 
 @dataclass
 class MatplotlibAxes:
@@ -53,6 +66,12 @@ class MatplotlibAxes:
     def show(self) -> None:
         """Display the wrapped Matplotlib figure."""
         self.fig.show()
+
+    def save(self, path: str | Path, **kwargs: Any) -> None:
+        """Save the wrapped Matplotlib figure."""
+        target = Path(path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        self.fig.savefig(str(target), **kwargs)
 
 
 class DataPlotter(ABC):

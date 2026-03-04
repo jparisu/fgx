@@ -13,6 +13,7 @@ DEFAULT_PENGUINS_COLUMNS: tuple[str, ...] = (
     "bill_depth_mm",
     "flipper_length_mm",
     "body_mass_g",
+    "island",
     "species",
 )
 
