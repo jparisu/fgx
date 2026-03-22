@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from typing import Literal
 from typing import Any
 
 import numpy as np
@@ -15,8 +16,8 @@ from fgx.mathing.kerneling.Bandwidth import Bandwidth
 from fgx.mathing.kerneling.Kernel import Kernel
 from fgx.mathing.kerneling.kerneling import GaussianKernel, create_default_kernel
 from fgx.mathing.vectors import as_1d
-from fgx.visualizing.dataplotting.DataPlotter import DataPlotter, MatplotlibAxes, PlotlyAxes
 from fgx.visualizing.dataplotting.d2.primitiving.LineDP import Line_DP2, LineParams
+from fgx.visualizing.dataplotting.DataPlotter import DataPlotter, MatplotlibAxes, PlotlyAxes
 
 
 class OverlapKernelDensity_DP2(DataPlotter):
@@ -33,6 +34,8 @@ class OverlapKernelDensity_DP2(DataPlotter):
         x_values: Optional support grid shared by all curves.
         points: Number of support points when ``x_values`` is omitted.
         padding_sigmas: Support padding in kernel-std units when auto-building support.
+        series_mass_mode: ``"unit"`` keeps each density area at 1. ``"relative"``
+            scales each density area by that series share of the total input weight.
     """
 
     def __init__(
@@ -45,6 +48,7 @@ class OverlapKernelDensity_DP2(DataPlotter):
         x_values: NDArray[np.floating] | None = None,
         points: int = 180,
         padding_sigmas: float = 4.0,
+        series_mass_mode: Literal["unit", "relative"] = "unit",
     ) -> None:
         if points < 2:
             raise ValueError("OverlapKernelDensity_DP2: points must be >= 2")
@@ -54,6 +58,8 @@ class OverlapKernelDensity_DP2(DataPlotter):
         self.values, self.weights = self._normalize_values_and_weights(values=values, weights=weights)
         self.params = self._normalize_params(params=params, count=len(self.values))
         self.kernels = self._normalize_kernels(kernels=kernels, values=self.values)
+        self.series_mass_mode = self._normalize_series_mass_mode(series_mass_mode)
+        self.series_weight_totals = np.asarray([float(np.sum(series_weights)) for series_weights in self.weights], dtype=float)
         self.x_values = self._resolve_support(
             values=self.values,
             kernels=self.kernels,
@@ -66,6 +72,8 @@ class OverlapKernelDensity_DP2(DataPlotter):
             weights=self.weights,
             kernels=self.kernels,
             x_values=self.x_values,
+            series_weight_totals=self.series_weight_totals,
+            series_mass_mode=self.series_mass_mode,
         )
 
     def _matplotlib_plot(self, axis: MatplotlibAxes) -> None:
@@ -168,6 +176,14 @@ class OverlapKernelDensity_DP2(DataPlotter):
             normalized.append(cls._ensure_valid_univariate_kernel(kernel, series))
         return normalized
 
+    @staticmethod
+    def _normalize_series_mass_mode(series_mass_mode: str) -> Literal["unit", "relative"]:
+        if series_mass_mode not in {"unit", "relative"}:
+            raise ValueError(
+                "OverlapKernelDensity_DP2: series_mass_mode must be either 'unit' or 'relative'"
+            )
+        return series_mass_mode
+
     @classmethod
     def _build_default_kernel(cls, values: NDArray[np.floating]) -> Kernel:
         try:
@@ -185,8 +201,7 @@ class OverlapKernelDensity_DP2(DataPlotter):
         matrix = np.asarray(bandwidth.matrix(), dtype=float)
         if matrix.shape != (1, 1):
             raise ValueError(
-                "OverlapKernelDensity_DP2: kernels must be univariate with a 1x1 bandwidth matrix; "
-                f"got {matrix.shape}"
+                f"OverlapKernelDensity_DP2: kernels must be univariate with a 1x1 bandwidth matrix; got {matrix.shape}"
             )
 
         variance = float(matrix[0, 0])
@@ -259,12 +274,29 @@ class OverlapKernelDensity_DP2(DataPlotter):
         weights: Sequence[NDArray[np.floating]],
         kernels: Sequence[Kernel],
         x_values: NDArray[np.floating],
+        series_weight_totals: NDArray[np.floating],
+        series_mass_mode: Literal["unit", "relative"],
     ) -> list[NDArray[np.floating]]:
+        if series_mass_mode == "relative":
+            total_weight = float(np.sum(series_weight_totals))
+            density_scales = (
+                np.divide(
+                    series_weight_totals,
+                    total_weight,
+                    out=np.zeros_like(series_weight_totals, dtype=float),
+                    where=total_weight > 0.0,
+                )
+            ).tolist()
+        else:
+            density_scales = [1.0 for _ in values]
+
         densities: list[NDArray[np.floating]] = []
-        for series, series_weights, kernel in zip(values, weights, kernels):
+        for series, series_weights, kernel, density_scale in zip(values, weights, kernels, density_scales):
             kde = KernelWeightedSamplingDistribution(samples=series, weights=series_weights, kernel=kernel)
             pdf = np.asarray(kde.pdf(x_values), dtype=float)
             pdf = np.nan_to_num(pdf, nan=0.0, posinf=0.0, neginf=0.0)
             pdf = np.clip(pdf, 0.0, None)
+            if density_scale != 1.0:
+                pdf = pdf * float(density_scale)
             densities.append(pdf)
         return densities

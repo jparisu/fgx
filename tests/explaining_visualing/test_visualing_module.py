@@ -31,6 +31,7 @@ from fgx.visualizing.dataplotting.d2.derivating import (
     StdSigmaBands_DP2,
     VerticalLineWithDensity_DP2,
     WeightedColorWidthLine_DP2,
+    WeightedOpacityAccumulatedArea_DP2,
     WeightedOpacityLine_DP2,
     WeightedStackHistogram_DP2,
     WeightedWidthLine_DP2,
@@ -393,6 +394,11 @@ def test_classification_numeric_visual_functions_support_output_selection() -> N
         feature="x",
         locality_technique="marginal",
     )
+    faded_average_area_plotter = classification_numeric.faded_averaging_explanation(
+        context=context,
+        feature="x",
+        locality_technique="marginal",
+    )
     prediction_distributions_plotter = classification_numeric.prediction_distributions(
         context=context,
         feature="x",
@@ -423,6 +429,10 @@ def test_classification_numeric_visual_functions_support_output_selection() -> N
     max_total_weight = float(np.max(total_weights))
     expected_total = total_weights / max_total_weight if max_total_weight > 0.0 else np.zeros_like(total_weights)
     np.testing.assert_allclose(np.sum(area_matrix, axis=0), expected_total, atol=1e-7)
+    assert isinstance(faded_average_area_plotter, WeightedOpacityAccumulatedArea_DP2)
+    faded_area_matrix = np.asarray(faded_average_area_plotter.ys, dtype=float)
+    np.testing.assert_allclose(np.sum(faded_area_matrix, axis=0), np.ones_like(expected_total), atol=1e-7)
+    np.testing.assert_allclose(faded_average_area_plotter.point_opacities, expected_total, atol=1e-7)
     assert isinstance(prediction_distributions_plotter, DP_Collection)
     assert len(prediction_distributions_plotter.plotters) == len(context.study_feature_values("x", source="grid"))
     assert isinstance(prediction_distributions_plotter.plotters[0], VerticalLineWithDensity_DP2)

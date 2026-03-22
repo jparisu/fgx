@@ -415,8 +415,7 @@ def prediction_sigma_bands_from_fgxplanation(
         grid = stacked_predictions.base
         if len(grid.shape()) != 1:
             raise ValueError(
-                "feature_values must be provided when FGXplanation output grid is not 1D. "
-                f"Got shape {grid.shape()}."
+                f"feature_values must be provided when FGXplanation output grid is not 1D. Got shape {grid.shape()}."
             )
         x_values = np.asarray(grid[0], dtype=float).reshape(-1)
     else:
@@ -424,8 +423,7 @@ def prediction_sigma_bands_from_fgxplanation(
 
     if pred_matrix.shape[1] != x_values.shape[0]:
         raise ValueError(
-            "feature_values length must match output target width; "
-            f"got {x_values.shape[0]} and {pred_matrix.shape[1]}."
+            f"feature_values length must match output target width; got {x_values.shape[0]} and {pred_matrix.shape[1]}."
         )
     if weight_matrix.shape != pred_matrix.shape:
         raise ValueError(

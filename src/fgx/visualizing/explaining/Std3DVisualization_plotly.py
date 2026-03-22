@@ -47,9 +47,7 @@ def generate_default_figure_3d_plotly(
     padding: float = 0.02,
 ) -> PlotlyAxes3D:
     """Generate one 3D Plotly figure with configured labels and camera."""
-    logger.debug(
-        "Generating default 3D Plotly figure with x=%s y=%s z=%s", x_limits, y_limits, z_limits
-    )
+    logger.debug("Generating default 3D Plotly figure with x=%s y=%s z=%s", x_limits, y_limits, z_limits)
 
     x_min, x_max = _pad_limits(x_limits, padding)
     y_min, y_max = _pad_limits(y_limits, padding)

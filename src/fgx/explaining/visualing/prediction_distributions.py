@@ -98,15 +98,13 @@ def build_prediction_distribution_plotter(
 
     if preds.shape != weights.shape:
         raise ValueError(
-            "prediction_matrix and weight_matrix must have matching shapes; "
-            f"got {preds.shape} and {weights.shape}."
+            f"prediction_matrix and weight_matrix must have matching shapes; got {preds.shape} and {weights.shape}."
         )
     if preds.ndim != 2:
         raise ValueError(f"prediction_matrix must be 2D; got shape {preds.shape}.")
     if preds.shape[1] != x_axis.shape[0]:
         raise ValueError(
-            "x_values length must match prediction_matrix columns; "
-            f"got {x_axis.shape[0]} and {preds.shape[1]}."
+            f"x_values length must match prediction_matrix columns; got {x_axis.shape[0]} and {preds.shape[1]}."
         )
 
     kernel = _silverman_univariate_kernel(real_preds)

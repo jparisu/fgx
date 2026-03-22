@@ -42,6 +42,7 @@ from fgx.visualizing.dataplotting.d2.derivating import (
     OverlapHistogram_DP2,
     WeightedColorOpacityLine_DP2,
     WeightedColorWidthLine_DP2,
+    WeightedOpacityAccumulatedArea_DP2,
     WeightedStackHistogram_DP2,
 )
 from fgx.visualizing.dataplotting.d2.primitiving import LineSet_DP2, Scatter_DP2
@@ -67,6 +68,32 @@ def _hist_layer_params(
         }
         layer_params.append(merge_params(defaults, shared))
     return layer_params
+
+
+def _probability_layer_matrix(
+    *,
+    explanation: Any,
+    output_names: list[str],
+    weight_matrix: np.ndarray,
+) -> np.ndarray:
+    """Return class-probability layers that remain normalized across x-values."""
+    total_weights = accumulated_weights(weight_matrix)
+    zero_support = total_weights <= 0.0
+
+    layers: list[np.ndarray] = []
+    for output_name in output_names:
+        pred_matrix = stacked_targets_matrix(explanation.get_output(output_name))
+        layer = weighted_average(values=pred_matrix, weights=weight_matrix)
+        if bool(np.any(zero_support)):
+            layer = layer.copy()
+            layer[zero_support] = np.mean(pred_matrix, axis=0)[zero_support]
+        layers.append(layer)
+
+    layer_matrix = np.asarray(layers, dtype=float)
+    totals = np.sum(layer_matrix, axis=0)
+    positive_mask = totals > 0.0
+    layer_matrix[:, positive_mask] = layer_matrix[:, positive_mask] / totals[positive_mask]
+    return layer_matrix
 
 
 def real_predictions(
@@ -346,7 +373,6 @@ def averaging_explanation(
     weight_matrix = stacked_targets_matrix(stacked_weights)
 
     x_values = np.asarray(grid_feature_values(context, feature), dtype=float)
-
     class_weighted_sums: list[np.ndarray] = []
     for output_name in output_names:
         pred_matrix = stacked_targets_matrix(explanation.get_output(output_name))
@@ -365,13 +391,69 @@ def averaging_explanation(
         defaults = {
             "color": color,
             "fillcolor": color,
-            "fill_alpha": 0.35,
+            "fill_alpha": 1.0,
             "linewidth": 1.0,
             "label": output_name,
         }
         area_params.append(merge_params(defaults, local_params))
 
     return AccumulatedArea_DP2(x=x_values, ys=ys, params=area_params)
+
+
+def faded_averaging_explanation(
+    context: ExplanationContext,
+    feature: str,
+    *,
+    locality_technique: str = "uniform",
+    grade: int = 0,
+    colors_by_output: Mapping[str, str] | None = None,
+    params: Mapping[str, Any] | None = None,
+) -> WeightedOpacityAccumulatedArea_DP2:
+    """Return stacked class probabilities with opacity driven by locality mass."""
+    ensure_classification_context(context)
+    ensure_single_feature_context(context, feature)
+    ensure_numeric_feature(context, feature)
+
+    local_params = dict(params) if params is not None else {}
+    if colors_by_output is None and "colors_by_output" in local_params:
+        raw_colors = local_params.pop("colors_by_output")
+        if isinstance(raw_colors, Mapping):
+            colors_by_output = {str(k): str(v) for k, v in raw_colors.items()}
+
+    explanation = prediction_explanation(context=context, locality_technique=locality_technique, grade=grade)
+    output_names = explanation.output_names()
+
+    stacked_weights = explanation.get_locality_weights()
+    if stacked_weights is None:
+        stacked_weights = context.locality_weights(locality_technique)
+    weight_matrix = stacked_targets_matrix(stacked_weights)
+
+    x_values = np.asarray(grid_feature_values(context, feature), dtype=float)
+    ys = _probability_layer_matrix(
+        explanation=explanation,
+        output_names=output_names,
+        weight_matrix=weight_matrix,
+    )
+    total_weights = accumulated_weights(weight_matrix)
+
+    colors = layer_colors(output_names, colors_by_output)
+    area_params: list[dict[str, Any]] = []
+    for output_name, color in zip(output_names, colors):
+        defaults = {
+            "color": color,
+            "fillcolor": color,
+            "fill_alpha": 0.7,
+            "linewidth": 1.0,
+            "label": output_name,
+        }
+        area_params.append(merge_params(defaults, local_params))
+
+    return WeightedOpacityAccumulatedArea_DP2(
+        x=x_values,
+        ys=[layer for layer in ys],
+        weights=total_weights,
+        params=area_params,
+    )
 
 
 def prediction_distributions(
@@ -415,6 +497,7 @@ __all__ = [
     "averaging_explanation",
     "averaging_predictions",
     "distribution",
+    "faded_averaging_explanation",
     "feature_values",
     "histogram",
     "individual_predictions",

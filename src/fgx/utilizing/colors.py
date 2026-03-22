@@ -33,8 +33,7 @@ class Color(str):
         if isinstance(value, Sequence) and not isinstance(value, (str, bytes, bytearray)):
             return cls.from_rgb(value)
         raise TypeError(
-            "Color.from_value expects a color string (name/hex) or an RGB(A) sequence; "
-            f"got {type(value).__name__}."
+            f"Color.from_value expects a color string (name/hex) or an RGB(A) sequence; got {type(value).__name__}."
         )
 
     @classmethod
@@ -140,9 +139,7 @@ class Color(str):
                 return int(round(numeric * 255.0))
             if 0.0 <= numeric <= 255.0:
                 return int(round(numeric))
-            raise ValueError(
-                f"RGB(A) float components must be in [0, 1] or [0, 255], got {value!r}."
-            )
+            raise ValueError(f"RGB(A) float components must be in [0, 1] or [0, 255], got {value!r}.")
         else:
             raise TypeError(f"RGB(A) components must be numeric, got {type(value).__name__}.")
 
@@ -182,4 +179,3 @@ _NAMED_COLOR_TOKENS = (
 
 for _token in _NAMED_COLOR_TOKENS:
     setattr(Color, _token.upper(), Color(_token))
-

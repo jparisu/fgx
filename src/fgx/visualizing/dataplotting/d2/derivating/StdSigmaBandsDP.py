@@ -42,8 +42,7 @@ class StdSigmaBands_DP2(DataPlotter):
 
         if self.distributions.ndim != 2:
             raise ValueError(
-                "StdSigmaBands_DP2 expects distributions shape (n_samples, n_x); "
-                f"got {self.distributions.shape}."
+                f"StdSigmaBands_DP2 expects distributions shape (n_samples, n_x); got {self.distributions.shape}."
             )
         if self.distributions.shape[1] != self.x.shape[0]:
             raise ValueError(
@@ -67,8 +66,7 @@ class StdSigmaBands_DP2(DataPlotter):
             self.weights = np.asarray(weights, dtype=float)
         if self.weights.shape != self.distributions.shape:
             raise ValueError(
-                "weights must match distributions shape; "
-                f"got {self.weights.shape} and {self.distributions.shape}."
+                f"weights must match distributions shape; got {self.weights.shape} and {self.distributions.shape}."
             )
         if np.any(self.weights < 0.0):
             raise ValueError("weights must be non-negative.")

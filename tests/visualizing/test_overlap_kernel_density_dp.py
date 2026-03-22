@@ -24,6 +24,29 @@ def test_overlap_kernel_density_builds_density_per_series() -> None:
     assert all(d.shape == plotter.x_values.shape for d in plotter.densities)
     assert all(np.all(np.isfinite(d)) for d in plotter.densities)
     assert all(np.all(d >= 0.0) for d in plotter.densities)
+    areas = [float(np.trapezoid(density, plotter.x_values)) for density in plotter.densities]
+    np.testing.assert_allclose(areas, [areas[0], areas[0]], atol=5e-2)
+
+
+def test_overlap_kernel_density_can_scale_series_area_by_relative_weight() -> None:
+    values = [
+        np.asarray([-2.0, -1.0, -0.5], dtype=float),
+        np.asarray([1.0], dtype=float),
+    ]
+    plotter = OverlapKernelDensity_DP2(
+        values=values,
+        params=[
+            {"color": "#1f77b4", "label": "major"},
+            {"color": "#ff7f0e", "label": "minor"},
+        ],
+        points=256,
+        padding_sigmas=8.0,
+        series_mass_mode="relative",
+    )
+
+    areas = np.asarray([float(np.trapezoid(density, plotter.x_values)) for density in plotter.densities], dtype=float)
+    normalized_areas = areas / float(np.sum(areas))
+    np.testing.assert_allclose(normalized_areas, np.asarray([0.75, 0.25], dtype=float), atol=5e-2)
 
 
 def test_overlap_kernel_density_renders_in_matplotlib_and_plotly() -> None:
@@ -53,4 +76,13 @@ def test_overlap_kernel_density_rejects_mismatched_weights() -> None:
             values=[np.asarray([0.0, 1.0], dtype=float)],
             weights=[np.asarray([1.0], dtype=float)],
             params={"color": "gray"},
+        )
+
+
+def test_overlap_kernel_density_rejects_unknown_series_mass_mode() -> None:
+    with pytest.raises(ValueError, match="series_mass_mode"):
+        OverlapKernelDensity_DP2(
+            values=[np.asarray([0.0, 1.0], dtype=float)],
+            params={"color": "gray"},
+            series_mass_mode="unknown",
         )

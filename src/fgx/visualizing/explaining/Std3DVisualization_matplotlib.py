@@ -34,9 +34,7 @@ def generate_default_figure_3d_matplotlib(
     padding: float = 0.02,
 ) -> MatplotlibAxes3D:
     """Generate one 3D Matplotlib figure with configured labels and camera."""
-    logger.debug(
-        "Generating default 3D Matplotlib figure with x=%s y=%s z=%s", x_limits, y_limits, z_limits
-    )
+    logger.debug("Generating default 3D Matplotlib figure with x=%s y=%s z=%s", x_limits, y_limits, z_limits)
 
     fig = plt.figure(figsize=(11, 7))
     ax = fig.add_subplot(111, projection="3d")

@@ -159,7 +159,9 @@ class _WeightedLineBase_DP2(LineSet_DP2):
 class WeightedWidthLine_DP2(_WeightedLineBase_DP2):
     """Line with segment linewidth controlled by weights.
 
-    ``params.linewidth`` acts as the maximum width.
+    ``params.linewidth`` acts as the maximum width. By default, weight ``0`` maps
+    to linewidth ``0`` and positive weights are normalized against the observed
+    maximum weight.
     """
 
     def __init__(
@@ -168,7 +170,7 @@ class WeightedWidthLine_DP2(_WeightedLineBase_DP2):
         y: NDArray[np.floating],
         weights: NDArray[np.floating],
         params: LineParams | LineSetParams | dict[str, Any],
-        min_weight: float | None = None,
+        min_weight: float | None = 0.0,
         max_weight: float | None = None,
     ):
         """Create a weighted-width line plotter."""
@@ -423,7 +425,7 @@ class WeightedColorWidthLine_DP2(_WeightedLineBase_DP2):
         high_color: str = "red",
         value_min: float = 0.0,
         value_max: float = 1.0,
-        min_weight: float | None = None,
+        min_weight: float | None = 0.0,
         max_weight: float | None = None,
     ):
         """Create a weighted-width line with value-based colors."""
