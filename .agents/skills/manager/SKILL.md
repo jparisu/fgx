@@ -12,7 +12,7 @@ Favor structural consistency, naming alignment, and complete propagation of repo
 
 1. Read `AGENTS.md`.
 2. Read `CONTRIBUTING.md`.
-3. Check whether `tasks/current-feature.md` exists. If it does, read it and keep it concise and up to date during longer tasks. If only a legacy `CURRENT_TASK.md` exists, reconcile it into the task ledger before continuing. If no ledger exists, continue without creating one unless the task grows into a long-running shared effort.
+3. Check `tasks/` for the relevant feature ledger, typically `tasks/<feature-slug>.md`. If it exists, read it and keep it concise and up to date during longer tasks. If no ledger exists, continue without creating one unless the task grows into a long-running shared effort.
 4. Read [references/repository.md](references/repository.md) for the repository map and conventions summarized for this skill.
 5. Inspect the impacted paths before editing. Prefer `rg`, `find`, and focused file reads over assumptions.
 

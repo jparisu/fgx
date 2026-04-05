@@ -28,7 +28,8 @@ This repository contains a Python library developed through long-running Codex-a
 - Use repository-relative paths in repo files
 
 ## Long Tasks
-- Use `tasks/current-feature.md` as the active task ledger
+- Use a feature-specific ledger at `tasks/<feature-slug>.md` as the active task ledger
+- Start new ledgers from `tasks/feature-template.md` or the repo's equivalent template
 - Keep the ledger brief and current
 - Track what is next, in progress, blocked, done, and validated
 - Archive completed ledgers under `devs/tasks/`

@@ -1,6 +1,6 @@
 ---
 name: architect
-description: Orchestrate long-running Python library development in `fgx`. Use when Codex must analyze the current library, plan a feature or submodule into `tasks/current-feature.md`, scaffold files and signatures, write tests, implement logic, run validation gates, and update docs or changelog one phase or queue item at a time. Use for multi-file or multi-class work, repo-aligned feature development, or smaller changes that still need a lightweight task plan.
+description: Orchestrate long-running Python library development in `fgx`. Use when Codex must analyze the current library, plan a feature or submodule into `tasks/<feature-slug>.md`, scaffold files and signatures, write tests, implement logic, run validation gates, and update docs or changelog one phase or queue item at a time. Use for multi-file or multi-class work, repo-aligned feature development, or smaller changes that still need a lightweight task plan.
 ---
 
 # Architect
@@ -12,8 +12,7 @@ Keep `SKILL.md` lean: load only the reference for the current phase or queue ite
 
 1. Read `AGENTS.md`.
 2. Read `CONTRIBUTING.md` when it exists.
-3. Read `tasks/current-feature.md` when it exists.
-4. If only a legacy `CURRENT_TASK.md` exists, reconcile its active state into `tasks/current-feature.md`.
+3. Read the relevant `tasks/<feature-slug>.md` ledger when it exists.
 5. Inspect `git status --short` before trusting the worktree.
 6. Read the touched modules under `src/`, `tests/`, `docs/`, `devs/`, `Makefile`, and `pyproject.toml` before planning edits.
 7. Load [references/repository-guidance.md](references/repository-guidance.md) for repo conventions, validation commands, and ledger rules.
@@ -22,7 +21,7 @@ Keep `SKILL.md` lean: load only the reference for the current phase or queue ite
 
 - Use a lightweight plan for small, contained changes.
 - Use the full phased flow for multi-file, multi-class, or long-running work.
-- Always keep the active task in `tasks/current-feature.md`, even when the plan is lightweight.
+- Always keep the active task in a feature-specific ledger under `tasks/`, typically `tasks/<feature-slug>.md`, even when the plan is lightweight.
 - Execute one phase or one queue item at a time, then update the ledger before moving on.
 
 ## Phase Map
@@ -46,7 +45,7 @@ Keep `SKILL.md` lean: load only the reference for the current phase or queue ite
 
 ## Ledger Discipline
 
-- Keep `tasks/current-feature.md` brief, current, and resumable by another agent.
+- Keep the active `tasks/<feature-slug>.md` ledger brief, current, and resumable by another agent.
 - Track `Next`, `In Progress`, `Queue`, `Done`, `Blocked`, validation results, and follow-up docs.
 - Decompose large features into small executable tasks before scaffolding or implementation.
 - Archive the completed ledger into `devs/tasks/` only after validation is clean and the user approves closure.

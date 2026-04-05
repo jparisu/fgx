@@ -1,4 +1,4 @@
 interface:
   display_name: "Architect"
   short_description: "Plan, build, validate, and close repo features"
-  default_prompt: "Use $architect to analyze this repository, plan work in tasks/current-feature.md, execute one feature phase or queue item at a time, validate it, and close the task cleanly."
+  default_prompt: "Use $architect to analyze this repository, plan work in tasks/<feature-slug>.md, execute one feature phase or queue item at a time, validate it, and close the task cleanly."

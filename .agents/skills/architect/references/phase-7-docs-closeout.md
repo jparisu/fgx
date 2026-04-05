@@ -11,7 +11,7 @@ Use this phase once implementation and validation are stable.
 
 ## Close The Ledger
 
-- Confirm `tasks/current-feature.md` reflects the final state.
+- Confirm `tasks/<feature-slug>.md` reflects the final state.
 - Summarize design artifacts, docs changes, and validation status.
 - Keep unresolved follow-ups explicit instead of silently dropping them.
 - Archive the ledger into `devs/tasks/` only after validation is clean and the user approves closure.

@@ -56,7 +56,7 @@ repos:
     hooks:
       - id: pylint-size-and-complexity
         name: pylint size and complexity limits
-        entry: pylint --recursive=y --disable=all --enable=line-too-long,too-many-lines,too-many-statements,too-complex --score=n src/fgx
+        entry: pylint --recursive=y --disable=all --enable=line-too-long,too-many-lines,too-many-statements,too-many-branches --max-line-length=120 --score=n src/fgx
         language: python
         additional_dependencies: ["pylint>=3.3.0"]
         pass_filenames: false
@@ -73,7 +73,7 @@ repos:
     hooks:
     -   id: pylint
         name: pylint
-        entry: pylint
+        args: ["--module-naming-style=any", "--max-line-length=120"]
         language: system
         types: [python]
         # This tells pre-commit to check your specific source folder

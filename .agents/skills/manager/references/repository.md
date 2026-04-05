@@ -74,8 +74,8 @@ Typical manager validation targets:
 
 ## Long-Task Guidance
 
-- Check `tasks/current-feature.md` before starting large shared work.
-- If a legacy `CURRENT_TASK.md` exists, reconcile it into the task ledger before continuing.
+- Check `tasks/` for the relevant `tasks/<feature-slug>.md` ledger before starting large shared work.
+- Start new ledgers from `tasks/feature-template.md` when one is needed.
 - Keep the ledger brief and updated only when the task is truly long-running or multi-agent.
 - Move completed long-task notes to `devs/tasks/` when that process is being used.
 

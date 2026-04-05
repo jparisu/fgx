@@ -1,6 +1,7 @@
-# Current Feature Ledger
+# Feature Task Ledger
 
 ## Goal
+- Feature slug:
 - Feature:
 - Requested outcome:
 - Scope mode: `lightweight` or `full`

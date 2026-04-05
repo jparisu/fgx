@@ -179,3 +179,9 @@ ignore_missing_imports = true
 
 [tool.codespell]
 skip = '*.lock,.git,*.egg-info,build,dist'
+
+[tool.pylint.format]
+max-line-length = 120
+
+[tool.pylint.basic]
+module-naming-style = "any"

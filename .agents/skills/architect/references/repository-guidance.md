@@ -44,8 +44,8 @@ Useful scoped forms:
 
 ## Task Ledger Rules
 
-- Preferred active ledger: `tasks/current-feature.md`
-- Legacy compatibility: if `CURRENT_TASK.md` exists, read it first and merge the active state into the task ledger before continuing.
+- Preferred active ledger: `tasks/<feature-slug>.md`
+- Start new ledgers from `tasks/feature-template.md` when the repository provides that template.
 - Keep the ledger concise and current enough for another agent to resume safely.
 - Track:
   - goal and scope
@@ -63,7 +63,7 @@ Useful scoped forms:
 
 Use these only when needed:
 
-- `assets/templates/current-feature.md`
+- `assets/templates/feature-template.md`
 - `assets/templates/AGENTS.md`
 
 Prefer adapting the current repo guidance over replacing it.

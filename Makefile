@@ -101,11 +101,11 @@ spell:
 
 # Run the strict pylint size and complexity policy checks.
 pylint-complexity:
-	$(RUN_PYLINT) --recursive=y --disable=all --enable=line-too-long,too-many-lines,too-many-statements,too-complex --score=n $(PACKAGE_DIR)
+	$(RUN_PYLINT) --recursive=y --disable=all --enable=line-too-long,too-many-lines,too-many-statements,too-many-branches --max-line-length=120 --score=n $(PACKAGE_DIR)
 
 # Run the default pylint analysis on the package.
 pylint:
-	$(RUN_PYLINT) $(PACKAGE_DIR)
+	$(RUN_PYLINT) --module-naming-style=any --max-line-length=120 $(PACKAGE_DIR)
 
 # Run the full static quality suite used for local validation.
 lint: ruff format-check typecheck spell pylint-complexity pylint

@@ -13,7 +13,7 @@ Use this phase when the request introduces a new feature, submodule, class famil
 
 - `AGENTS.md`
 - `CONTRIBUTING.md` when present
-- `tasks/current-feature.md` when present
+- The relevant `tasks/<feature-slug>.md` ledger when present
 - The touched areas under `src/`, `tests/`, `docs/`, and `devs/`
 
 ## Analyze
@@ -26,7 +26,7 @@ Use this phase when the request introduces a new feature, submodule, class famil
 
 ## Design Output
 
-Record in `tasks/current-feature.md`:
+Record in `tasks/<feature-slug>.md`:
 
 - problem statement
 - public behavior to preserve or add

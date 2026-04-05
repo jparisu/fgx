@@ -1,7 +1,7 @@
 # Phase 2: Plan The Ledger
 
 Use this phase after analysis and before scaffolding or implementation.
-The output is a small executable queue in `tasks/current-feature.md`.
+The output is a small executable queue in `tasks/<feature-slug>.md`.
 
 ## Planning Rules
 
@@ -43,4 +43,5 @@ Each queue item should be:
 - narrow enough for one focused implementation pass
 - traceable to the files or methods it touches
 
-Use `assets/templates/current-feature.md` when the ledger does not exist yet.
+Use `tasks/feature-template.md` when the repository already provides it.
+Use `assets/templates/feature-template.md` only as a fallback when the repository has no task-ledger template.
