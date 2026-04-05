@@ -1,0 +1,4 @@
+interface:
+  display_name: "Debugger"
+  short_description: "Reproduce, explain, and fix hard bugs"
+  default_prompt: "Use  to reproduce this bug with a failing test, explain the cause briefly, and fix it with minimal changes."

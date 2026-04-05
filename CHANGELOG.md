@@ -9,7 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Initial project structure
-- Documentation
-- CI/CD workflows with GitHub Actions
+    - Documentation
+    - CI/CD workflows with GitHub Actions
+    - Pre-commit hooks for code quality
 
-[Unreleased]: https://github.com/jparisu/fgx/compare/v0.1.0...HEAD
+### Changed
+- Aligned repository guidance so `docs/` is public documentation and `devs/` is internal design material
+- Cleaned stale project references from pre-commit configuration
+- Standardized Python version references to `>=3.12`
+- Aligned GitHub Actions with local Makefile targets and the pre-commit quality suite
+- Documented the Makefile inline and added internal developer guidance for its targets and arguments
+
+[Unreleased]: https://github.com/jparisu/fgx/compare/jparisu/v0.2.0...HEAD

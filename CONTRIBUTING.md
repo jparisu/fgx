@@ -15,12 +15,36 @@ Thank you for your interest in contributing to `fgx`! This document provides gui
    git checkout -b feature/your-feature-name
    ```
 
+## Project structure and guidelines
+
+- `src/`: library source code
+    - Python library code
+    - Submodules are calling by gerunds (e.g. `utilizing/`)
+    - One class per file by default
+    - Every file, class and function must have a docstring with a description explaining its purpose, inputs, outputs and any important details. Use Google style docstrings.
+    - Every function must be fully typed with type hints for all parameters and return values.
+    - Submodules shared or helper functions live in under `shared/`
+- `tests/`: library tests
+    - Unittest follows same directory structure as `src/`
+    - In `tests/manual` live manual tests which must be checked by a human: visualizations, user interactions, etc.
+    - Every test function must contain a description of what it is testing and the expected behavior.
+- `docs/`: Mkdocs public documentation
+    - Public API docs are generated from docstrings in `src/`
+    - User guides and other public-facing documentation are written in markdown in `docs/`
+- `devs/`: designs and developers internal documentation
+    - Internal design docs live in markdown files and diagrams should use plantuml
+- `apps/`: applications and runnables
+- `resources/`: user helpers and examples
+- `pyproject.toml`: project configuration
+- `.github/workflows/`: CI workflows
+
 ## Development Setup
 
 ### Prerequisites
 
 - Python 3.12 or higher
 - pip
+- pre-commit
 
 ### Installation
 
@@ -43,37 +67,8 @@ We use several tools to maintain code quality:
 - **ruff**: For linting and formatting
 - **mypy**: For type checking
 - **pytest**: For testing
-
-Run these checks before committing:
-
-```bash
-# Format code
-ruff format src/ tests/
-
-# Lint code
-ruff check src/ tests/
-
-# Type check
-mypy src/fgx
-
-# Run tests
-pytest tests/
-```
-
-### Testing
-
-All contributions should include tests:
-
-1. Write tests in the `tests/` directory
-2. Follow existing test patterns
-3. Ensure all tests pass:
-   ```bash
-   pytest tests/ -v
-   ```
-4. Check test coverage:
-   ```bash
-   pytest tests/ --cov=fgx --cov-report=term
-   ```
+- **codespell**: For spell checking
+- **pylint**: For code analysis
 
 ### Documentation
 
@@ -87,18 +82,7 @@ Update documentation when adding or changing features:
    ```
 4. View at http://127.0.0.1:8000/
 
-## Pull Request Process
-
-1. Update CHANGELOG.md with your changes
-2. Ensure all tests pass
-3. Ensure code meets style guidelines
-4. Update documentation as needed
-5. Submit a pull request with:
-   - Clear description of changes
-   - Reference to related issues
-   - Screenshots for UI changes (if applicable)
-
-### Pull Request Checklist
+## Pull Request Checklist
 
 - [ ] Code follows style guidelines
 - [ ] Tests added/updated and passing
@@ -155,8 +139,4 @@ Feel free to open an issue for questions or reach out to the maintainers.
 
 ## License
 
-By contributing, you agree that your contributions will be licensed under the same license as the project (see LICENSE file).
-
-## Attribution
-
-This Contributing Guide is adapted from open source best practices.
+By contributing, you agree that your contributions will be licensed under the same license as the project (see [LICENSE](LICENSE) file).

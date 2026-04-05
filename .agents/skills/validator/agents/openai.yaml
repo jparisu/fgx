@@ -1,0 +1,4 @@
+interface:
+  display_name: "Validator"
+  short_description: "Run repo validation and finish tasks"
+  default_prompt: "Use $validator to run the repository validation flow, classify any required fixes by change level, update CURRENT_TASK.md, and close the task record when appropriate."

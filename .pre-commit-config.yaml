@@ -44,7 +44,6 @@ repos:
         args: ["--config-file=pyproject.toml", "src/fgx"]
         exclude: (^tests/)|(^\.dev/)|(^docs/)
 
-
   # codespell
   - repo: https://github.com/codespell-project/codespell
     rev: v2.4.1
@@ -52,11 +51,30 @@ repos:
       - id: codespell
         args: ["--config", ".spelling/.codespellrc"]
 
-  # mkdocs build check
+  # policy and docs checks
   - repo: local
     hooks:
+      - id: pylint-size-and-complexity
+        name: pylint size and complexity limits
+        entry: pylint --recursive=y --disable=all --enable=line-too-long,too-many-lines,too-many-statements,too-complex --score=n src/fgx
+        language: python
+        additional_dependencies: ["pylint>=3.3.0"]
+        pass_filenames: false
+        exclude: (^tests/)|(^\.dev/)|(^docs/)
       - id: mkdocs
         name: mkdocs build (docs must compile)
         entry: mkdocs build --strict --quiet
         language: system
         pass_filenames: false
+
+  # pylint
+  - repo: https://github.com/pylint-dev/pylint
+    rev: v3.1.0  # Use the latest version
+    hooks:
+    -   id: pylint
+        name: pylint
+        entry: pylint
+        language: system
+        types: [python]
+        # This tells pre-commit to check your specific source folder
+        files: ^src/fgx/

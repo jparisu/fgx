@@ -5,8 +5,8 @@ authors:
     given-names: "Javier"
     orcid: "https://orcid.org/0000-0001-6489-0530"
 title: "fgx"
-version: 0.1.0
-date-released: 2025-10-22
+version: 0.2.0
+date-released: 2026-04-03
 url: "https://github.com/jparisu/fgx"
 repository-code: "https://github.com/jparisu/fgx"
 keywords:

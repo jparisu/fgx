@@ -1,0 +1,4 @@
+interface:
+  display_name: "Manager"
+  short_description: "Repo-wide coordination and structure changes"
+  default_prompt: "Use $manager to coordinate a repo-wide structural or configuration change in this repository without redesigning internal logic."
