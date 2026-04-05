@@ -29,11 +29,11 @@ Rules for code agents to follow. If a rule must be broken, ask for explicit perm
 - Do not write absolute filesystem paths in repository files; use paths relative to the repository root
 
 ## Long Tasks
-To work with long multi-agent tasks, the file `CURRENT_TASK.md` contains the current task description and instructions, and the updates from different agents.
-This file must be kept up to date, brief and concise.
+To work with long multi-agent tasks, use `tasks/current-feature.md` as the active task ledger.
+The task ledger must be kept up to date, brief and concise.
 Before starting a new task, check the state of the current task, because the project may be in an unstable state.
 
-Once finished, the task may be moved to `devs/tasks/` as a design doc, with the name of the finished task and a time update to keep track of the project history.
+Once finished, the task ledger may be moved to `devs/tasks/` as a design doc, with the name of the finished task and a time update to keep track of the project history.
 
 ## New Feature Development policy
 1. understand the affected public and internal interfaces

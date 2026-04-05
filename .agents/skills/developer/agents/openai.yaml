@@ -1,4 +1,0 @@
-interface:
-  display_name: "Developer"
-  short_description: "Implement repo-planned features safely"
-  default_prompt: "Use $developer to implement a planned feature or small change in this repository, follow the staged workflow, and keep CURRENT_TASK.md updated at each checkpoint."

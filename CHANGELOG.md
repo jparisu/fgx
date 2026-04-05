@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     - Documentation
     - CI/CD workflows with GitHub Actions
     - Pre-commit hooks for code quality
+- Added `fgx.mathing.randoming.RandomGenerator` as the first library class with
+  deterministic seeding, explicit pure-random seeding, convenience aliases, and
+  sequence selection helpers
 
 ### Changed
 - Aligned repository guidance so `docs/` is public documentation and `devs/` is internal design material
