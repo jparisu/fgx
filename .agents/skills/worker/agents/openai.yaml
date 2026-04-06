@@ -1,0 +1,4 @@
+interface:
+  display_name: "Worker"
+  short_description: "Execute queued dev todos safely"
+  default_prompt: "Use $worker to pick the next unfinished todo from devs/, complete one small item, update the markdown file, and pause for approval before continuing."
