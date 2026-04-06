@@ -20,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   margin-based locality utilities (`MarginalLocality`, `Marginal`)
 - Added the shared `fgx.mathing.locating.Locality` abstraction and Silverman
   rule-of-thumb default bandwidth support on `Bandwidth`
+- Added `fgx.mathing.distributing` with a shared `Distribution` API,
+  parametric continuous distributions (`NormalDistribution`,
+  `UniformDistribution`, `ExponentialDistribution`), and sampling-based
+  histogram/KDE distributions including weighted variants
 
 ### Changed
 - Aligned repository guidance so `docs/` is public documentation and `devs/` is internal design material

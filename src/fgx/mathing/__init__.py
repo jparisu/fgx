@@ -1,5 +1,20 @@
 """Mathematical utilities for the fgx library."""
 
+from fgx.mathing.distributing import (
+    Distribution,
+    ExponentialDistribution,
+    HistogramDistribution,
+    KDEDistribution,
+    NormalDistribution,
+    ParametricDistribution,
+    SamplingDistribution,
+    UniformDistribution,
+    WeightedHistogramDistribution,
+    WeightedKDEDistribution,
+)
+from fgx.mathing.distributing import (
+    __all__ as distributing_public_api,
+)
 from fgx.mathing.locating import (
     Bandwidth,
     EpanechnikovKernel,
@@ -14,4 +29,4 @@ from fgx.mathing.locating import (
 )
 from fgx.mathing.randoming.RandomGenerator import RandomGenerator
 
-__all__ = ["RandomGenerator", *locating_public_api]
+__all__ = ["RandomGenerator", *locating_public_api, *distributing_public_api]

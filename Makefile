@@ -9,6 +9,8 @@ PYTHON ?= python3
 PRE_COMMIT_ARGS ?= --all-files
 # Hook ids skipped when running pre-commit.
 PRE_COMMIT_SKIP ?=
+# Writable pylint cache directory used in sandboxed environments.
+PYLINTHOME ?= .pylint.d
 # Extra arguments forwarded to pytest in `make test`.
 TEST_ARGS ?= -v
 # Coverage arguments forwarded to pytest in `make test-cov`.
@@ -43,7 +45,7 @@ RUN_TWINE = $(RUN_PYTHON) -m twine
 # Codespell command bound to the active Python executable.
 RUN_CODESPELL = $(RUN_PYTHON) -m codespell
 # Pylint command bound to the active Python executable.
-RUN_PYLINT = $(RUN_PYTHON) -m pylint
+RUN_PYLINT = PYLINTHOME=$(PYLINTHOME) $(RUN_PYTHON) -m pylint
 
 # Print a short summary of the supported Make targets.
 help:
@@ -97,7 +99,11 @@ typecheck:
 
 # Run codespell across the repository using the configured spelling file.
 spell:
-	$(RUN_CODESPELL) --config .spelling/.codespellrc .
+	@if $(RUN_PYTHON) -m codespell --version >/dev/null 2>&1; then \
+		$(RUN_CODESPELL) --config .spelling/.codespellrc .; \
+	else \
+		$(RUN_PRE_COMMIT) run codespell --all-files; \
+	fi
 
 # Run the strict pylint size and complexity policy checks.
 pylint-complexity:
@@ -145,4 +151,4 @@ check: lint test docs build-check
 
 # Remove local build artifacts and common tool caches.
 clean:
-	rm -rf build dist .coverage .pytest_cache .mypy_cache .ruff_cache site coverage.xml
+	rm -rf build dist .coverage .pytest_cache .mypy_cache .ruff_cache .pylint.d site coverage.xml

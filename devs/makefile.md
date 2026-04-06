@@ -88,6 +88,17 @@ Example:
 make precommit PRE_COMMIT_SKIP=mkdocs
 ```
 
+### `PYLINTHOME`
+
+Writable directory used by pylint to store its local cache.
+This keeps pylint working in sandboxed or read-only home-directory setups.
+
+Default:
+
+```bash
+PYLINTHOME=.pylint.d
+```
+
 ### `TEST_ARGS`
 
 Extra pytest arguments used by `make test`.
@@ -190,6 +201,9 @@ Run `mypy --config-file=pyproject.toml src/fgx`.
 ### `make spell`
 
 Run `codespell` across the repository using `.spelling/.codespellrc`.
+When the standalone `codespell` module is not installed in the active Python
+environment, this target falls back to the configured pre-commit `codespell`
+hook.
 
 ### `make pylint-complexity`
 

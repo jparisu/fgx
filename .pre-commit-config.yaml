@@ -1,13 +1,16 @@
 exclude: |
   (^tests/)|
-  (^.dev/)
+  (^\.dev/)|
+  (^\.agents/)
 
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:
       - id: trailing-whitespace
+        exclude: (^\.agents/)
       - id: end-of-file-fixer
+        exclude: (^\.agents/)
       - id: check-yaml
       - id: check-added-large-files
       - id: check-toml
@@ -25,24 +28,14 @@ repos:
         exclude: (^\.dev/)
 
   # mypy
-  - repo: https://github.com/pre-commit/mirrors-mypy
-    rev: v1.18.2
+  - repo: local
     hooks:
       - id: mypy
+        name: mypy
+        entry: python3 -m mypy --config-file=pyproject.toml src/fgx
+        language: system
         pass_filenames: false
-        additional_dependencies:
-        - numpy>=2.0.0
-        - pandas>=2.0.0
-        - scikit-learn>=1.0.0
-        - matplotlib>=3.0.0
-        - plotly>=5.0.0
-        - scipy>=1.0.0
-        - pandas-stubs>=2.0.0
-        - scipy-stubs>=1.10.0
-        - types-setuptools
-        - types-PyYAML
-        args: ["--config-file=pyproject.toml", "src/fgx"]
-        exclude: (^tests/)|(^\.dev/)|(^docs/)
+        exclude: (^tests/)|(^\.dev/)|(^docs/)|(^\.agents/)
 
   # codespell
   - repo: https://github.com/codespell-project/codespell
@@ -56,9 +49,19 @@ repos:
     hooks:
       - id: pylint-size-and-complexity
         name: pylint size and complexity limits
-        entry: pylint --recursive=y --disable=all --enable=line-too-long,too-many-lines,too-many-statements,too-many-branches --max-line-length=120 --score=n src/fgx
-        language: python
-        additional_dependencies: ["pylint>=3.3.0"]
+        entry: env
+        args:
+          - PYLINTHOME=.pylint.d
+          - python3
+          - -m
+          - pylint
+          - --recursive=y
+          - --disable=all
+          - --enable=line-too-long,too-many-lines,too-many-statements,too-many-branches
+          - --max-line-length=120
+          - --score=n
+          - src/fgx
+        language: system
         pass_filenames: false
         exclude: (^tests/)|(^\.dev/)|(^docs/)
       - id: mkdocs
@@ -73,7 +76,14 @@ repos:
     hooks:
     -   id: pylint
         name: pylint
-        args: ["--module-naming-style=any", "--max-line-length=120"]
+        entry: env
+        args:
+          - PYLINTHOME=.pylint.d
+          - python3
+          - -m
+          - pylint
+          - --module-naming-style=any
+          - --max-line-length=120
         language: system
         types: [python]
         # This tells pre-commit to check your specific source folder

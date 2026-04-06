@@ -31,6 +31,16 @@ class MarginalLocality:
         self._edges = self._build_edges(bins=bins, ranges=ranges, edges=edges)
         self._dimension = len(self._edges)
 
+    @property
+    def edges(self) -> tuple[NDArray[np.float64], ...]:
+        """Return the validated edge arrays for each partition dimension."""
+        return tuple(dimension_edges.copy() for dimension_edges in self._edges)
+
+    @property
+    def dimension(self) -> int:
+        """Return the number of partition dimensions."""
+        return self._dimension
+
     def locate(self, points: ArrayLike) -> NDArray[np.int64]:
         """Return the bin index per feature for each provided point.
 

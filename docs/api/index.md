@@ -46,3 +46,49 @@ membership into binary locality weights.
 ::: fgx.mathing.locating.margining.MarginalLocality
 
 ::: fgx.mathing.locating.margining.Marginal
+
+## Distribution Utilities
+
+The `distributing` submodule provides one-dimensional statistical
+distributions with shared helpers for descriptive statistics, density and
+cumulative queries, percentile inversion, sampling, and approximate confidence
+intervals.
+
+### Shared Distribution API
+
+`Distribution` defines the common interface, `ParametricDistribution` is the
+base class for analytic distributions, and `SamplingDistribution` is the base
+class for distributions derived from observed scalar samples.
+
+::: fgx.mathing.distributing.Distribution
+
+::: fgx.mathing.distributing.parametrizing.ParametricDistribution
+
+::: fgx.mathing.distributing.sampling.SamplingDistribution
+
+### Parametric Distributions
+
+The first parametric family includes the common continuous distributions
+`NormalDistribution`, `UniformDistribution`, and `ExponentialDistribution`.
+
+::: fgx.mathing.distributing.parametrizing.NormalDistribution
+
+::: fgx.mathing.distributing.parametrizing.UniformDistribution
+
+::: fgx.mathing.distributing.parametrizing.ExponentialDistribution
+
+### Sampling Distributions
+
+Sampling distributions model a scalar population from observed points.
+`HistogramDistribution` reuses `MarginalLocality` bins as uniform components,
+while `KDEDistribution` uses the existing Gaussian or Epanechnikov kernels with
+one-dimensional bandwidths. Weighted variants keep a `max_weight` comparison
+scale so multiple distributions can share the same external weighting range.
+
+::: fgx.mathing.distributing.sampling.HistogramDistribution
+
+::: fgx.mathing.distributing.sampling.WeightedHistogramDistribution
+
+::: fgx.mathing.distributing.sampling.KDEDistribution
+
+::: fgx.mathing.distributing.sampling.WeightedKDEDistribution
