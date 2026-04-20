@@ -30,3 +30,68 @@ delta = DeltaLocality(0.2)
 assert uniform(point1, point2) == 0.5
 assert delta(point1, point2) == 1.0
 ```
+
+## Kernel Locality
+
+The `fgx.mathing.localiting.kerneling` package adds distance-aware locality
+functions driven by an immutable bandwidth matrix:
+
+```python
+import numpy as np
+
+from fgx.mathing.localiting.kerneling import Bandwidth, GaussianKernel, UniformKernel
+
+point1 = np.array([0.0, 0.0])
+point2 = np.array([1.0, 2.0])
+bandwidth = Bandwidth.from_diagonal(np.array([1.0, 4.0]))
+
+gaussian = GaussianKernel(bandwidth)
+box = UniformKernel(bandwidth)
+
+assert gaussian(point1, point2) > 0.0
+assert box(point1, point2) == 0.0
+```
+
+`Kernel.locality()` also accepts an explicit `bandwidth=` override when a
+single comparison should use a different scaling matrix than the kernel's
+default. Both `locality()` and `max_locality()` are normalized by the active
+bandwidth through the factor `|H|^(-1/2)`.
+
+## Marginal Locality
+
+The `fgx.mathing.localiting.marginalizing` package discretizes each feature
+dimension into bins and compares points through bin co-location:
+
+```python
+import numpy as np
+
+from fgx.mathing.localiting.marginalizing import (
+    DimensionIndependence,
+    Limits,
+    MarginalLocality,
+)
+
+data = np.array(
+    [
+        [0.0, 0.0],
+        [1.0, 2.0],
+        [2.0, 4.0],
+        [3.0, 6.0],
+    ]
+)
+
+locality = MarginalLocality.from_distance(
+    data=data,
+    distance=np.array([1.0, 2.0]),
+    smoothness=0.3,
+    dimension_independence=DimensionIndependence.ADDITION,
+    limits=Limits.EXTENDED,
+)
+
+score = locality(np.array([-0.5, 0.8]), np.array([0.2, 3.0]))
+assert 0.0 <= score <= 1.0
+```
+
+- `smoothness` sets the value returned when points are in different bins.
+- `dimension_independence` controls whether dimensions combine by average or product.
+- `limits` controls out-of-range behavior (`zero`, `last`, `extended`).

@@ -3,51 +3,51 @@
 
 ## Build
 
-[] Implement `MarginalLocality` storing per-dimension bin limits as a list of breakpoint arrays
-[] Implement constructor accepting bin limits, `smoothness`, `dimension_independence`, and `limits` parameters
-[] Validate constructor parameters: `smoothness` in [0, 1], valid enum values for `dimension_independence` and `limits`
-[] Implement `MarginalLocality.from_bins(data: ndarray, n_bins: int)` class method
-[] Implement `MarginalLocality.from_nbins(data: ndarray, bins_per_dim: array[int])` class method
-[] Implement `MarginalLocality.from_distance(data: ndarray, distance: ndarray)` class method
-[] Implement per-dimension bin assignment logic
-[] Implement `smoothness` locality value: 1 for same bin, `smoothness` for different bins
-[] Implement `dimension_independence=addition` mode: mean of per-dimension localities
-[] Implement `dimension_independence=multiplication` mode: product of per-dimension localities
-[] Implement `limits=zero` mode: return 0 locality for any out-of-range point
-[] Implement `limits=last` mode: clamp out-of-range points to the nearest boundary bin
-[] Implement `limits=extended` mode: project virtual bin indices beyond limits for comparison
-[] Implement `max_locality` returning 1.0 and `min_locality` returning `smoothness` (or 0 for multiplication mode)
+[x] Implement `MarginalLocality` storing per-dimension bin limits as a list of breakpoint arrays
+[x] Implement constructor accepting bin limits, `smoothness`, `dimension_independence`, and `limits` parameters
+[x] Validate constructor parameters: `smoothness` in [0, 1], valid enum values for `dimension_independence` and `limits`
+[x] Implement `MarginalLocality.from_bins(data: ndarray, n_bins: int)` class method
+[x] Implement `MarginalLocality.from_nbins(data: ndarray, bins_per_dim: array[int])` class method
+[x] Implement `MarginalLocality.from_distance(data: ndarray, distance: ndarray)` class method
+[x] Implement per-dimension bin assignment logic
+[x] Implement `smoothness` locality value: 1 for same bin, `smoothness` for different bins
+[x] Implement `dimension_independence=addition` mode: mean of per-dimension localities
+[x] Implement `dimension_independence=multiplication` mode: product of per-dimension localities
+[x] Implement `limits=zero` mode: return 0 locality for any out-of-range point
+[x] Implement `limits=last` mode: clamp out-of-range points to the nearest boundary bin
+[x] Implement `limits=extended` mode: project virtual bin indices beyond limits for comparison
+[x] Implement `max_locality` returning 1.0 and `min_locality` returning `smoothness` (or 0 for multiplication mode)
 
 ## Test
 
-[] Test `from_bins`: bin count matches `n_bins` per dimension, bins cover data range
-[] Test `from_bins`: edge case with `n_bins=1`
-[] Test `from_bins`: error case with non-positive `n_bins`
-[] Test `from_nbins`: each dimension gets the specified bin count
-[] Test `from_nbins`: error case with mismatched dimension count
-[] Test `from_distance`: resulting bin widths are approximately equal to the requested distance
-[] Test `from_distance`: edge case where distance is larger than the data range
-[] Test `smoothness`: same-bin pair returns 1.0; different-bin pair returns `smoothness`
-[] Test `dimension_independence=addition`: result is the mean of per-dimension values
-[] Test `dimension_independence=multiplication`: result is the product of per-dimension values
-[] Test `limits=zero`: point outside range paired with any other returns 0
-[] Test `limits=last`: point outside range is treated as the boundary bin point
-[] Test `limits=extended`: two out-of-range points in the same virtual bin return 1.0
-[] Test `limits=extended`: two out-of-range points in different virtual bins return `smoothness`
-[] Test `apply` and `__call__` aliases match `locality` results
-[] Test multi-dimensional inputs for all combinations of parameters
+[x] Test `from_bins`: bin count matches `n_bins` per dimension, bins cover data range
+[x] Test `from_bins`: edge case with `n_bins=1`
+[x] Test `from_bins`: error case with non-positive `n_bins`
+[x] Test `from_nbins`: each dimension gets the specified bin count
+[x] Test `from_nbins`: error case with mismatched dimension count
+[x] Test `from_distance`: resulting bin widths are approximately equal to the requested distance
+[x] Test `from_distance`: edge case where distance is larger than the data range
+[x] Test `smoothness`: same-bin pair returns 1.0; different-bin pair returns `smoothness`
+[x] Test `dimension_independence=addition`: result is the mean of per-dimension values
+[x] Test `dimension_independence=multiplication`: result is the product of per-dimension values
+[x] Test `limits=zero`: point outside range paired with any other returns 0
+[x] Test `limits=last`: point outside range is treated as the boundary bin point
+[x] Test `limits=extended`: two out-of-range points in the same virtual bin return 1.0
+[x] Test `limits=extended`: two out-of-range points in different virtual bins return `smoothness`
+[x] Test `apply` and `__call__` aliases match `locality` results
+[x] Test multi-dimensional inputs for all combinations of parameters
 
 ## Source
 
-[] Create `marginalizing/__init__.py` exposing `MarginalLocality`
-[] Place `MarginalLocality` in `marginalizing/MarginalLocality.py`
-[] Define `DimensionIndependence` and `Limits` in `marginalizing/_shared.py` as enums or string literals matching the design
-[] Verify all public symbols are importable from `fgx.mathing.localiting.marginalizing`
+[x] Create `marginalizing/__init__.py` exposing `MarginalLocality`
+[x] Place `MarginalLocality` in `marginalizing/MarginalLocality.py`
+[x] Define `DimensionIndependence` and `Limits` in `marginalizing/_shared.py` as enums or string literals matching the design
+[x] Verify all public symbols are importable from `fgx.mathing.localiting.marginalizing`
 
 ## Docs
 
-[] Write class-level and constructor docstrings for `MarginalLocality`
-[] Document all three class methods with parameter descriptions and examples
-[] Document `smoothness`, `dimension_independence`, and `limits` parameters with their valid values and effects
-[] Write docstrings for `locality`, `max_locality`, and `min_locality`
-[] Update module docstring in `marginalizing/__init__.py`
+[x] Write class-level and constructor docstrings for `MarginalLocality`
+[x] Document all three class methods with parameter descriptions and examples
+[x] Document `smoothness`, `dimension_independence`, and `limits` parameters with their valid values and effects
+[x] Write docstrings for `locality`, `max_locality`, and `min_locality`
+[x] Update module docstring in `marginalizing/__init__.py`

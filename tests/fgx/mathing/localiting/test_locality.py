@@ -5,7 +5,14 @@ from abc import ABC
 import numpy as np
 import pytest
 
-from fgx.mathing.localiting import Locality
+from fgx.mathing.localiting import DeltaLocality, Locality, UniformLocality
+from fgx.mathing.localiting.kerneling import (
+    Bandwidth,
+    EpanechnikovKernel,
+    GaussianKernel,
+    TriangularKernel,
+    UniformKernel,
+)
 
 
 class ConcreteLocality(Locality):
@@ -52,3 +59,33 @@ def test_apply_supports_multidimensional_points() -> None:
 
     assert locality.apply(point1, point2) == 36.0
 
+
+@pytest.mark.parametrize(
+    "locality_factory",
+    [
+        lambda dimension: UniformLocality(0.25),
+        lambda dimension: DeltaLocality(0.1),
+        lambda dimension: GaussianKernel(_bandwidth_for_dimension(dimension)),
+        lambda dimension: EpanechnikovKernel(_bandwidth_for_dimension(dimension)),
+        lambda dimension: UniformKernel(_bandwidth_for_dimension(dimension)),
+        lambda dimension: TriangularKernel(_bandwidth_for_dimension(dimension)),
+    ],
+)
+def test_concrete_locality_subclasses_max_locality_matches_identical_points(
+    locality_factory: callable[[int], Locality],
+) -> None:
+    points = [
+        np.array([1.0]),
+        np.array([1.0, 2.0]),
+        np.array([1.0, 2.0, 3.0]),
+    ]
+
+    for point in points:
+        locality = locality_factory(point.size)
+
+        assert locality.max_locality() == pytest.approx(locality.locality(point, point))
+
+
+def _bandwidth_for_dimension(dimension: int) -> Bandwidth:
+    """Return a positive diagonal bandwidth matching the requested dimension."""
+    return Bandwidth.from_diagonal(np.arange(1.0, dimension + 1.0))
