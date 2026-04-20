@@ -1,0 +1,64 @@
+
+# GenericSingleton
+
+## Purpose
+
+`GenericSingleton[T]` manages a single `GenericRegistry[T]` instance and
+exposes it through a stable access point. It removes the need for callers to
+create, store, and pass around a registry object by providing a consistent way
+to reach the same registry from any location.
+
+## Responsibilities
+
+- Create a `GenericRegistry[T]` instance lazily on first access.
+- Return the same registry instance on every subsequent call.
+- Validate the element type at construction time, before the first access.
+- Provide an explicit `reset` operation so tests can start from a clean state.
+
+## Constructor
+
+`GenericSingleton(element_type: type[T])` where `element_type` is the Python
+class passed through to the internal `GenericRegistry`.
+
+- Raises `TypeError` if `element_type` is not a type.
+- Does **not** create the registry at construction time; creation is deferred
+  to the first call to `get_instance`.
+
+## Interfaces
+
+- `get_instance() -> GenericRegistry[T]`
+  - Return the singleton `GenericRegistry[T]`, creating it on first call.
+  - The same object is returned on every subsequent call.
+
+- `__call__() -> GenericRegistry[T]`
+  - Alias for `get_instance()`; allows the singleton to be used as a callable.
+
+- `reset() -> None`
+  - Discard the current registry instance.
+  - The next call to `get_instance` will create a fresh `GenericRegistry[T]`.
+  - Intended for use in tests; calling `reset` in production code is a design
+    smell.
+
+## Boundaries
+
+- `GenericSingleton` does not expose registry operations directly; callers must
+  call `get_instance()` and then use the returned `GenericRegistry`.
+- Sharing across threads is not supported; external locking is the caller's
+  responsibility.
+- Persistence and serialisation of the managed registry are out of scope.
+
+## Reuse
+
+- Delegates all registry operations to `GenericRegistry`; must not reimplement
+  any registry logic.
+- Implemented with `typing.Generic[T]` and the same `TypeVar` as
+  `GenericRegistry` so static checkers can infer the element type end-to-end.
+
+## Workflows
+
+Typical usage pattern:
+
+1. A module creates a `GenericSingleton(MyClass)` once, usually at module level.
+2. Any component that needs the registry calls `singleton.get_instance()` (or
+   `singleton()`) to obtain the shared `GenericRegistry[MyClass]`.
+3. Tests call `singleton.reset()` in teardown to clear state between runs.

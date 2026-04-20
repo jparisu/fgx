@@ -1,0 +1,11 @@
+[x] add GenericSingleton to structuring/__init__.py and re-export it from utilizing/__init__.py
+[x] implement GenericSingleton with element_type validation, lazy registry creation, and internal instance storage
+[x] implement GenericSingleton.get_instance to create the registry on first call and return the same instance thereafter
+[x] implement GenericSingleton.__call__ as an alias for get_instance
+[x] implement GenericSingleton.reset to discard the current registry instance
+[x] add unit tests: get_instance returns a GenericRegistry of the correct element type
+[x] add unit tests: repeated calls to get_instance return the same object
+[x] add unit tests: __call__ returns the same instance as get_instance
+[x] add unit tests: reset causes get_instance to return a fresh registry
+[x] add unit tests: TypeError on construction with a non-type element_type
+[x] add integration test: full workflow — get_instance, register entries, reset, verify clean state

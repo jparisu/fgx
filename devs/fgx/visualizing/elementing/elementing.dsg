@@ -1,0 +1,14 @@
+# elementing
+
+Contains the basic elements for visualization.
+Each element will be created as a dataclass with
+
+## Element types
+
+- Point
+- Line
+- Scatter
+- ErrorBar
+- Histogram
+- BoxPlot
+- Area

@@ -1,0 +1,15 @@
+[x] create utilizing/ package under src/fgx/ with __init__.py exporting GenericRegistry
+[x] implement GenericRegistry with TypeVar T, element_type storage, and dual internal dicts (canonical → value, alias → canonical key)
+[x] implement GenericRegistry.register with element-type validation and duplicate-key guard
+[x] implement GenericRegistry.get with per-call default, class-level default fallback, and KeyError on miss
+[x] implement GenericRegistry.set_default to register an entry and mark it as the class-level fallback
+[x] implement GenericRegistry.remove to delete a canonical entry and all its aliases
+[x] implement GenericRegistry.add_alias with existence and collision checks
+[x] implement GenericRegistry.contains and __contains__
+[x] implement GenericRegistry.__len__, __getitem__, __iter__, keys, values
+[x] implement GenericRegistry.aliases to return alias tuple for a canonical key
+[x] add unit tests: register, get by canonical name, get by alias, get with per-call default
+[x] add unit tests: get with class-level default, KeyError on miss with no default
+[x] add unit tests: set_default overrides previous default, remove clears aliases
+[x] add unit tests: add_alias, aliases(), contains, len, __iter__, keys, values
+[x] add unit tests: TypeError on register with wrong element type, KeyError on duplicate key or unknown alias target

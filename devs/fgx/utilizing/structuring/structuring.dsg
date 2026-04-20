@@ -1,0 +1,47 @@
+
+# structuring
+
+## Purpose
+
+`structuring` provides typed structural containers used across `fgx.utilizing`.
+It collects reusable object-management abstractions that avoid boilerplate when
+callers need a typed registry or a singleton-managed registry accessible without
+manually tracking the instance.
+
+## Scope
+
+The submodule is responsible for:
+
+- a typed, alias-aware registry keyed by strings (`GenericRegistry`)
+- a singleton wrapper that manages one `GenericRegistry` instance per element
+  type and exposes it through a stable global access point (`GenericSingleton`)
+
+## Structure
+
+```
+structuring/
+    __init__.py
+    GenericRegistry.py
+    GenericSingleton.py
+```
+
+The package root should export `GenericRegistry` and `GenericSingleton`.
+
+## Interfaces
+
+See `GenericRegistry.dsg` and `GenericSingleton.dsg` for per-class interface
+details.
+
+## Reuse
+
+- `GenericSingleton` depends on `GenericRegistry` and must delegate all
+  registry operations to the managed instance rather than reimplementing them.
+- No other `fgx` subpackage should import `structuring` at module load time in
+  a way that creates a circular dependency.
+
+## Constraints
+
+- Both classes are generic over a single `TypeVar T`; implementations must be
+  safe to use with `typing.Generic`.
+- Neither class is thread-safe; callers requiring concurrent access must
+  synchronise externally.

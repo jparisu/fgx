@@ -1,0 +1,6 @@
+# visualizing
+
+This module provides a simple and generic interface for both matplotlib and plotly backends to generate very different plots.
+
+There will be native classes (point, line, etc.) that holds the basic objects for visualization, and derivate classes (multi lines, distributions, etc.) that use them for complex visualizations.
+Also, different visualization features may be more efficient in one of the backends, and can have specific implementations, as, for instance LineCollection in matplotlib.
