@@ -1,13 +1,10 @@
-site_name: fgx Documentation
-site_description: Feature Attribution Model-Agnostic Python library for Machine Learning Explainability
+site_name: Feature Attribution Generic Explanation Framework
+site_description: Documentation for Feature Attribution Generic Explanation Framework
 site_author: jparisu
-site_url: https://fgx.readthedocs.io/
-
-repo_name: jparisu/fgx
 repo_url: https://github.com/jparisu/fgx
-edit_uri: edit/main/docs
+repo_name: fgx
+edit_uri: edit/main/docs/
 
-# Theme
 theme:
   name: readthedocs
 
@@ -24,40 +21,25 @@ plugins:
   - include-markdown
 
 markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - pymdownx.details
   - pymdownx.highlight:
       anchor_linenums: true
   - pymdownx.inlinehilite
   - pymdownx.snippets
   - pymdownx.superfences
-  - admonition
-  - pymdownx.details
   - pymdownx.tabbed:
       alternate_style: true
-  - attr_list
-  - md_in_html
 
 nav:
   - Home: index.md
   - Installation: installation.md
   - Getting Started: getting-started.md
-  - API:
-      - Overview: api/index.md
-      - Utilizing:
-          - Core Utilities: api/utilizing/core.md
-          - Decorators: api/utilizing/decorators.md
-          - Structuring: api/utilizing/structuring.md
-      - Mathing:
-          - Core: api/mathing/core.md
-          - Distributions: api/mathing/distributing.md
-          - Kernels: api/mathing/kerneling.md
-          - Locality: api/mathing/locality.md
-          - Dataholding and Randoming: api/mathing/dataholding-randoming.md
-      - Resourcing:
-          - Core: api/resourcing/core.md
-          - Modeling: api/resourcing/modeling.md
-          - Datasets: api/resourcing/datasets.md
-      - Coring:
-          - Core: api/coring/core.md
+  - Development: development.md
+  - Changelog: changelog.md
+  - API: api/index.md
 
 extra:
   social:

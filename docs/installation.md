@@ -1,24 +1,20 @@
-# Getting Started
+# Installation
 
-This guide will help you get started with `fgx`.
-
-## Installation
-
-### From PyPI
+## Install from Git
 
 ```bash
-pip install fgx
+python -m pip install "git+https://github.com/jparisu/fgx.git"
 ```
 
-### From Source
+## Install from a local checkout
 
 ```bash
-git clone https://github.com/jparisu/fgx.git
-cd fgx
-pip install -e .
+python -m pip install .
 ```
 
-## Requirements
+## Development install
 
-- Python 3.9 or higher
-- Dependencies as listed in `pyproject.toml`
+```bash
+python -m pip install -e ".[dev]"
+pre-commit install
+```

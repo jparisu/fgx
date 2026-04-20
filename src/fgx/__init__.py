@@ -1,8 +1,5 @@
-"""fgx package."""
+"""Top-level package for Feature Attribution Generic Explanation Framework."""
 
-from importlib.metadata import PackageNotFoundError, version
+from fgx._version import __version__
 
-try:
-    __version__ = version("fgx")
-except PackageNotFoundError:
-    __version__ = "0.0.0"
+__all__ = ["__version__"]

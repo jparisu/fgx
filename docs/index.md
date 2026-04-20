@@ -1,32 +1,18 @@
-# `fgx` Documentation
+# Feature Attribution Generic Explanation Framework
 
-Welcome to the `fgx` documentation!
-This library provides tools for Machine Learning Explainability using Feature Attribution Model-Agnostic techniques as ICE, PDP and l-PDP (Local Partial Dependence Plot) analysis.
+Welcome to the documentation for `Feature Attribution Generic Explanation Framework`.
 
-## Overview
+## What this project contains
 
-`fgx` is a Python library designed to help data scientists and machine learning practitioners understand and explain their models through advanced feature attribution techniques.
+- Python package: `fgx`
+- Minimum Python version: `3.12`
+- Maintainer: `jparisu <javier.paris.u@gmail.com>`
+
+- CLI command: `fgx`
 
 
-## Installation
+## Next steps
 
-```bash
-pip install git+https://github.com/jparisu/fgx.git
-```
-
-## Documentation Structure
-
-- [Getting Started](getting-started.md) - Installation and basic usage
-- [API Reference](api/index.md) - Technical API for modules and classes
-
-## Contributing
-
-We welcome contributions! Please check our [Contributing Guide](https://github.com/jparisu/fgx/blob/main/CONTRIBUTING.md).
-
-## License
-
-This project is licensed under the terms in the [LICENSE](https://github.com/jparisu/fgx/blob/main/LICENSE) file.
-
-## Citation
-
-If you use this library in your research, please cite it as described in [CITATION.cff](https://github.com/jparisu/fgx/blob/main/CITATION.cff).
+- Start with the [installation guide](installation.md)
+- Follow the [getting started guide](getting-started.md)
+- Check the [development guide](development.md)

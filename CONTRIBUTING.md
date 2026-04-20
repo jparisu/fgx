@@ -1,162 +1,70 @@
-# Contributing to fgx
+# Contributing to Feature Attribution Generic Explanation Framework
 
-Thank you for your interest in contributing to `fgx`! This document provides guidelines and instructions for contributing to this project.
+## Development setup
 
-## Getting Started
+1. Create and activate a virtual environment.
+2. Clone the repository:
 
-1. Fork the repository on GitHub
-2. Clone your fork locally
    ```bash
-   git clone https://github.com/YOUR_USERNAME/fgx.git
+   git clone https://github.com/jparisu/fgx.git
    cd fgx
    ```
-3. Create a new branch for your contribution
+
+3. Install the project in editable mode:
+
    ```bash
-   git checkout -b feature/your-feature-name
-   ```
-
-## Development Setup
-
-### Prerequisites
-
-- Python 3.12 or higher
-- pip
-
-### Installation
-
-1. Install the package in development mode with all dependencies:
-   ```bash
-   pip install -e ".[dev,test,docs]"
-   ```
-
-2. Install pre-commit hooks:
-   ```bash
+   python -m pip install -e ".[dev]"
    pre-commit install
    ```
 
-## Development Workflow
-
-### Code Style
-
-We use several tools to maintain code quality:
-
-- **ruff**: For linting and formatting
-- **mypy**: For type checking
-- **pytest**: For testing
-
-Run these checks before committing:
+## Useful commands
 
 ```bash
-# Format code
-ruff format src/ tests/
-
-# Lint code
-ruff check src/ tests/
-
-# Type check
-mypy src/fgx
-
-# Run tests
-pytest tests/
+make format
+make lint
+make test
+make docs
 ```
 
-### Testing
+## Pull requests
 
-All contributions should include tests:
+Please keep pull requests focused, add or update tests when behavior changes, and update the documentation when needed.
 
-1. Write tests in the `tests/` directory
-2. Follow existing test patterns
-3. Ensure all tests pass:
-   ```bash
-   pytest tests/ -v
-   ```
-4. Check test coverage:
-   ```bash
-   pytest tests/ --cov=fgx --cov-report=term
-   ```
+## Release notes
 
-### Documentation
+Add user-facing changes to `CHANGELOG.md`.
 
-Update documentation when adding or changing features:
+## Project structure
 
-1. Add/update docstrings in code (Google style)
-2. Update relevant documentation files in `docs/`
-3. Build documentation locally:
-   ```bash
-   mkdocs serve
-   ```
-4. View at http://127.0.0.1:8000/
+- `src/fgx/`: main source code for the project.
+- `tests/`: test suite for the project.
+- `docs/`: documentation for the project.
+- `apps/`: example applications and demos using the project.
 
-## Pull Request Process
+### Format conventions
 
-1. Update CHANGELOG.md with your changes
-2. Ensure all tests pass
-3. Ensure code meets style guidelines
-4. Update documentation as needed
-5. Submit a pull request with:
-   - Clear description of changes
-   - Reference to related issues
-   - Screenshots for UI changes (if applicable)
+#### Code
 
-### Pull Request Checklist
+- Classes would use `PascalCase`.
+- Functions and variables would use `snake_case`.
+- Constants would use `UPPER_SNAKE_CASE`.
 
-- [ ] Code follows style guidelines
-- [ ] Tests added/updated and passing
-- [ ] Documentation updated
-- [ ] CHANGELOG.md updated
-- [ ] Pre-commit hooks pass
-- [ ] All CI checks pass
+#### Tests
 
-## Code Review Process
+- Every class and function should have corresponding tests inside `tests` directory.
+- Test directories must follow the same structure as the `src` directory.
+- Apps, scripts or documentation do not require tests by default.
+- Inside `tests`, a `manual` directory can be used for manual test scripts that require human interaction.
 
-- Maintainers will review your PR
-- Address any requested changes
-- Once approved, maintainers will merge your PR
+#### Files and directories
 
-## Reporting Bugs
+- Directories would use gerund `.ing` form.
+- If a file contains a single class, it would be named after the class.
+- If a file contains multiple classes or functions, it would be named after the main functionality it provides.
+- Use single files for each class or closely related classes.
 
-Create an issue on GitHub with:
+#### Python
 
-- Clear, descriptive title
-- Steps to reproduce
-- Expected vs actual behavior
-- Python version and OS
-- Relevant code snippets or error messages
-
-## Suggesting Enhancements
-
-Create an issue with:
-
-- Clear description of the enhancement
-- Use cases and benefits
-- Possible implementation approach
-
-## Code of Conduct
-
-### Our Standards
-
-- Be respectful and inclusive
-- Welcome diverse perspectives
-- Accept constructive criticism
-- Focus on what's best for the community
-- Show empathy towards others
-
-### Unacceptable Behavior
-
-- Harassment or discriminatory language
-- Trolling or insulting comments
-- Personal or political attacks
-- Publishing others' private information
-- Other conduct inappropriate in a professional setting
-
-## Questions?
-
-Feel free to open an issue for questions or reach out to the maintainers.
-
-## License
-
-By contributing, you agree that your contributions will be licensed under the same license as the project (see LICENSE file).
-
-## Attribution
-
-This Contributing Guide is adapted from open source best practices.
+- Use typing annotations for all function signatures.
+- Use complete docstrings.
+- Use max line, max file and complexity checks to maintain readability and simplicity.

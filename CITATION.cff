@@ -1,22 +1,23 @@
 cff-version: 1.2.0
+
 message: "If you use this software, please cite it as below."
+
 authors:
   - family-names: "Paris"
     given-names: "Javier"
     orcid: "https://orcid.org/0000-0001-6489-0530"
-title: "fgx"
+
+title: "Feature Attribution Generic Explanation Framework"
+
 version: 0.1.0
-date-released: 2025-10-22
+
 url: "https://github.com/jparisu/fgx"
+
 repository-code: "https://github.com/jparisu/fgx"
-keywords:
-  - machine-learning
-  - explainability
-  - feature-attribution
-  - pdp
-  - local-pdp
-  - fgx
-  - AI
-  - xai
+
 license: Apache-2.0
-abstract: "FGX is a Python library for machine learning explainability using feature attribution model-agnostic techniques."
+
+# TODO: future repos
+# date-released: 2026-03-15
+# abstract: "Feature Attribution Generic Explanation Framework is a Python project generated from this Copier template."
+# keywords:

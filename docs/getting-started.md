@@ -1,6 +1,12 @@
 # Getting Started
 
-This guide will help you get started with `fgx`.
-First, make sure to install the library: [Installation](installation.md)
+```python
+import fgx
 
-> Work in Progress: ToDo
+print(fgx.__version__)
+```
+
+
+```bash
+fgx --version
+```
