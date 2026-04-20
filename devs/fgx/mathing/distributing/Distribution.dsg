@@ -1,36 +1,56 @@
 
 # Distribution
 
-`Distribution` class is an abstract base class that defines the interface for probability distributions.
+## Purpose
 
-## Methods
+`Distribution` is the abstract probability-distribution contract shared by all
+concrete implementations in `distributing/`.
+It exists to give the rest of the library a single interface for statistics,
+evaluation, and reproducible sample generation, regardless of whether a
+distribution is parameter-driven or sample-driven.
 
-- `mean() -> ndarray`: returns the mean of the distribution.
-- `variance() -> ndarray`: returns the variance of the distribution.
-- `median() -> ndarray`: returns the median of the distribution.
-- `mode() -> ndarray`: returns the mode of the distribution.
-- `percentiles(percentiles: List[float]) -> ndarray`: returns the specified percentiles of the distribution.
-- `pdf(x: ndarray) -> ndarray`: returns the probability density function evaluated at `x`.
-- `cdf(x: ndarray) -> ndarray`: returns the cumulative distribution function evaluated at `x`.
-- `sample(n: int, rng: RandomGenerator) -> ndarray`: returns `n` samples drawn from the distribution.
-- `max_pdf() -> float`: returns the maximum value of the probability density function, used for normalization or comparison.
+## Responsibilities
 
-- `pdfs(x: ndarray) -> ndarray`: returns the probability density function evaluated at multiple points `x`. This could be a recurrent call to `pdf`, but can be optimized for batch inputs for certain distributions.
-- `cdfs(x: ndarray) -> ndarray`: returns the cumulative distribution function evaluated at multiple points `x`. This could be a recurrent call to `cdf`, but can be optimized for batch inputs for certain distributions.
+`Distribution` is responsible for defining:
 
+- summary statistics for the represented random variable
+- density and cumulative evaluation at a single point
+- batch evaluation helpers for multiple points
+- reproducible sample generation through `RandomGenerator`
+- a comparable `max_pdf()` value for normalization-oriented workflows
 
-## Implementations
+## Interfaces
 
-Specific implementations are added inside submodules.
-However, common implementations include:
+The abstract interface should expose the following methods:
 
-- `MixtureDistribution`: a distribution generated from a mixture of other distributions, with specified weights (equal by default).
+- `mean() -> ndarray`
+- `variance() -> ndarray`
+- `median() -> ndarray`
+- `mode() -> ndarray`
+- `percentiles(percentiles: list[float]) -> ndarray`
+- `pdf(x: ndarray) -> float`
+- `cdf(x: ndarray) -> float`
+- `pdfs(x: ndarray) -> ndarray`
+- `cdfs(x: ndarray) -> ndarray`
+- `sample(n: int, rng: RandomGenerator) -> ndarray`
+- `max_pdf() -> float`
 
+## Boundaries
 
-## Weighted
+- `pdf` and `cdf` evaluate a single point.
+- `pdfs` and `cdfs` evaluate a collection of points and return one value per input point.
+- Summary methods return `ndarray` so the contract remains compatible with future multivariate distributions.
+- `sample` must use the provided `RandomGenerator` and must not rely on global random state.
 
-There is a sub-interface for weighted distributions, specifically for sampling ones, that must implement the method:
+## Reuse
 
-- `max_weight() -> float`: returns the maximum weight of the distribution, used for normalization or comparison.
+Concrete implementations should reuse:
 
-This is to be able to compare and normalize weighted distributions, especially when they are generated from samples with different weight scales.
+- `RandomGenerator` for all stochastic generation
+- `numpy` array conventions already used elsewhere in `fgx.mathing`
+
+## Constraints
+
+- The base contract must stay neutral with respect to how a distribution is represented internally.
+- Weighted-sample concerns belong only to concrete sampling distributions and are not part of the required `Distribution` interface.
+- `MixtureDistribution` is a possible follow-on design, but it is out of scope for the first implementation pass of `distributing`.

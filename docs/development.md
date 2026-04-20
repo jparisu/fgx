@@ -52,10 +52,10 @@ python -m ipykernel install --user --name fgx-dev --display-name "Python (fgx-de
 jupyter lab
 ```
 
-5. Open `tests/manual/locality_visualization.ipynb` and select the `Python (fgx-dev)` kernel.
+5. Open `tests/manual/locality_visualization.ipynb` or `tests/manual/distribution_visualization.ipynb` and select the `Python (fgx-dev)` kernel.
 
 ### VS Code notebook workflow
 
-1. Open `tests/manual/locality_visualization.ipynb`.
+1. Open `tests/manual/locality_visualization.ipynb` or `tests/manual/distribution_visualization.ipynb`.
 2. Choose the `.venv` interpreter/kernel from the top-right kernel picker.
-3. Run cells top-to-bottom and edit the configuration cell to explore different locality parameters.
+3. Run cells top-to-bottom and edit the configuration cell to explore different locality or distribution parameters.

@@ -13,5 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - `fgx.mathing.localiting.kerneling` package with `Bandwidth`, `Kernel`, and Gaussian, Epanechnikov, Uniform, and Triangular kernels
 - `fgx.mathing.localiting.marginalizing` package with `MarginalLocality`, `DimensionIndependence`, and `Limits`
 - `fgx.mathing.randoming` package with `RandomGenerator` for seeded random operations, sampling helpers, and reproducible distributions
+- `fgx.mathing.distributing` package with the abstract `Distribution` contract and the `parametrizing` subpackage for Gaussian, Uniform, and Exponential distributions
+- `fgx.mathing.distributing.sampling` package with histogram- and kernel-based empirical distributions, including weighted variants
 
 [Unreleased]: https://github.com/jparisu/fgx/compare/v0.1.0...HEAD

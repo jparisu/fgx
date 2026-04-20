@@ -1,4 +1,38 @@
 
 # distributing
 
-`distributing` module provides math tools to work with random variables as probability distributions, both from parametric and non-parametric perspectives.
+## Purpose
+
+`distributing` defines probability-distribution abstractions for `fgx.mathing`.
+It groups the common distribution contract in `Distribution` and organizes
+concrete implementations into two complementary areas:
+
+- `parametrizing/` for closed-form distributions described by explicit parameters
+- `sampling/` for empirical distributions derived from observed samples
+
+## Scope
+
+The module is responsible for:
+
+- exposing a stable distribution interface for statistical summaries, density evaluation, and sampling
+- keeping concrete distribution families separated by how they are defined
+- reusing existing math primitives from the rest of `fgx.mathing` instead of re-defining them locally
+
+## Interfaces
+
+The package root should export `Distribution`.
+Concrete implementations should remain in their corresponding submodules and be exported from those submodules first.
+
+## Reuse
+
+`distributing` should reuse the existing mathing components that already exist in the library:
+
+- `fgx.mathing.randoming.RandomGenerator` for reproducible sample generation
+- `fgx.mathing.localiting.kerneling.Kernel` for kernel-based empirical density estimation
+- `fgx.mathing.localiting.marginalizing.MarginalLocality` for histogram-like discretization based on bins
+
+## Constraints
+
+- The base distribution contract must stay implementation-agnostic.
+- Weighted empirical behavior belongs to the `sampling/` submodule and must not leak into the package root contract.
+- The initial design should favor a minimal first implementation over speculative extra distribution families.

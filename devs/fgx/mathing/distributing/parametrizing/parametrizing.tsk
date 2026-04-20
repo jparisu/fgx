@@ -1,0 +1,10 @@
+[x] define the public exports of `parametrizing` around `GaussianDistribution`, `UniformDistribution`, and `ExponentialDistribution`
+[x] implement the three concrete parametric classes as subclasses of `Distribution`
+[x] validate constructor parameters so invalid domains fail early and consistently
+[x] implement analytic `pdf`, `cdf`, summary-statistic, and `max_pdf` behavior for each parametric class
+[x] implement `sample(n, rng)` for each class using the existing `RandomGenerator` interfaces
+[x] add `from_samples` constructors that estimate parameters from empirical data without storing the original samples in the resulting objects
+[x] keep the first implementation univariate and document the expected scalar-point conventions across the public methods
+[x] verify batch helpers `pdfs` and `cdfs` stay aligned with the single-point `pdf` and `cdf` behavior
+[x] cover nominal, edge, and error cases for each concrete distribution in automated tests
+[x] align module docstrings, class docstrings, and package exports with the final public API

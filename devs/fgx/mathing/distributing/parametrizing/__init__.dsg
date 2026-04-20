@@ -1,12 +1,50 @@
 
 # parametrizing
 
-`parametrizing` submodule implements parametrized distributions:
+## Purpose
 
-- `GaussianDistribution`: implements a Gaussian distribution, parametrized by mean and variance.
-- `UniformDistribution`: implements a Uniform distribution, parametrized by lower and upper bounds.
-- `ExponentialDistribution`: implements an Exponential distribution, parametrized by a rate parameter.
+`parametrizing` hosts distributions whose behavior is fully determined by a
+small set of explicit parameters rather than by storing a sample corpus.
 
-## From sampling
+## Responsibilities
 
-Add helper methods to generate these distributions from data samples, such as `from_samples` class methods that estimate the parameters from the data.
+The submodule is responsible for:
+
+- implementing analytic distributions as subclasses of `Distribution`
+- validating the parameter domain for each distribution
+- exposing convenience constructors that estimate parameters from sample data when that estimation is straightforward
+- keeping the resulting objects parameter-based after construction instead of retaining the original samples
+
+## Initial Implementations
+
+The first concrete classes in this submodule should be:
+
+- `GaussianDistribution`, parameterized by mean and variance
+- `UniformDistribution`, parameterized by lower and upper bounds
+- `ExponentialDistribution`, parameterized by a positive rate
+
+## Interfaces
+
+Each concrete class should:
+
+- inherit from `Distribution`
+- implement analytic `pdf`, `cdf`, summary statistics, and `sample`
+- provide a `from_samples` class method when parameter estimation is well defined from empirical data
+
+For the first implementation pass, `from_samples` should estimate:
+
+- Gaussian parameters from the sample mean and variance
+- Uniform parameters from the observed lower and upper bounds
+- Exponential rate from the empirical mean of non-negative samples
+
+## Reuse
+
+`sample` should delegate to `RandomGenerator.gaussian`, `RandomGenerator.uniform`,
+and `RandomGenerator.exponential` whenever the existing generator methods match
+the target distribution.
+
+## Constraints
+
+- The initial concrete parametric distributions should be univariate.
+- Constructor validation must reject invalid parameter domains early.
+- The submodule should stay focused on foundational distributions and avoid adding secondary families before the base interface is stable.

@@ -132,3 +132,86 @@ so the run is random but the generated seed can be logged for reproduction:
 ```python
 rng = RandomGenerator(seed=None)
 ```
+
+## Parametric Distributions
+
+The `fgx.mathing.distributing` package defines a common `Distribution`
+interface, and `fgx.mathing.distributing.parametrizing` provides the first
+analytic univariate implementations:
+
+```python
+import numpy as np
+
+from fgx.mathing.distributing.parametrizing import (
+    ExponentialDistribution,
+    GaussianDistribution,
+    UniformDistribution,
+)
+from fgx.mathing.randoming import RandomGenerator
+
+gaussian = GaussianDistribution(mean=0.0, variance=1.0)
+uniform = UniformDistribution(lower=-1.0, upper=1.0)
+exponential = ExponentialDistribution(rate=2.0)
+
+assert gaussian.max_pdf() == gaussian.pdf(np.array([0.0]))
+assert uniform.cdf(np.array([0.0])) == 0.5
+assert exponential.pdf(np.array([-1.0])) == 0.0
+
+points = np.array([-1.0, 0.0, 1.0])
+pdfs = gaussian.pdfs(points)      # shape: (3,)
+samples = gaussian.sample(4, RandomGenerator(seed=7))  # shape: (4, 1)
+```
+
+Each parametric class also provides a `from_samples(...)` constructor for
+basic fitting from univariate data:
+
+```python
+fitted = GaussianDistribution.from_samples(np.array([1.0, 3.0, 5.0, 7.0]))
+
+assert np.allclose(fitted.mean(), np.array([4.0]))
+assert fitted.sample(3, RandomGenerator(seed=0)).shape == (3, 1)
+```
+
+## Empirical Sampling Distributions
+
+The `fgx.mathing.distributing.sampling` package provides empirical
+distributions backed by stored samples:
+
+```python
+import numpy as np
+
+from fgx.mathing.distributing.sampling import (
+    HistogramDistribution,
+    KDEDistribution,
+    WeightedHistogramDistribution,
+)
+from fgx.mathing.localiting.kerneling import Bandwidth, GaussianKernel
+from fgx.mathing.localiting.marginalizing import MarginalLocality
+from fgx.mathing.randoming import RandomGenerator
+
+samples = np.array([0.1, 0.2, 0.9])
+
+histogram = HistogramDistribution(
+    samples=samples,
+    locality=MarginalLocality(bin_limits=[np.array([0.0, 0.5, 1.0])]),
+)
+kde = KDEDistribution(
+    samples=samples,
+    kernel=GaussianKernel(Bandwidth.from_value(1.0)),
+)
+weighted = WeightedHistogramDistribution(
+    samples=samples,
+    locality=MarginalLocality(bin_limits=[np.array([0.0, 0.5, 1.0])]),
+    weights=np.array([1.0, 3.0, 1.0]),
+)
+
+assert histogram.pdf(np.array([0.15])) > histogram.pdf(np.array([0.75]))
+assert kde.cdf(np.array([0.2])) >= 0.0
+assert weighted.max_weight() == 3.0
+
+resampled = kde.sample(4, RandomGenerator(seed=5))
+assert resampled.shape == (4, 1)
+```
+
+For histogram-based distributions, the configured `MarginalLocality` must
+define bins that cover the stored sample corpus.

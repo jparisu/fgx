@@ -1,0 +1,10 @@
+[x] define the public exports of `sampling` around histogram-based and kernel-based empirical distributions
+[x] implement `HistogramDistribution` on top of stored samples and `MarginalLocality`
+[x] implement `KDEDistribution` on top of stored samples and `Kernel`
+[x] implement `WeightedHistogramDistribution` and `WeightedKDEDistribution` as dedicated weighted empirical variants
+[x] validate sample arrays, weight arrays, and dimensionality compatibility at construction time
+[x] implement the shared `Distribution` interface for all empirical classes, including reproducible `sample(n, rng)`
+[x] expose `max_weight()` for the weighted empirical variants and keep weighted behavior isolated to the sampling submodule
+[x] ensure histogram-based and kernel-based classes share consistent single-point and batched evaluation semantics
+[x] cover nominal, edge, and error cases for empirical and weighted empirical behavior in automated tests
+[x] align module docstrings, class docstrings, and package exports with the final public API
