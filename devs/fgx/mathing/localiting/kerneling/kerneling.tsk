@@ -1,0 +1,55 @@
+
+# kerneling — task ledger
+
+## Build
+
+[] Implement `Bandwidth` wrapping a read-only `d×d` ndarray matrix
+[] Implement `Bandwidth.from_value(value: float)` class method
+[] Implement `Bandwidth.from_diagonal(values: ndarray)` class method
+[] Implement `Bandwidth.from_silverman(data: ndarray)` class method using Silverman's rule per dimension
+[] Implement `Bandwidth.from_std(data: ndarray, factor: float)` class method
+[] Implement `Bandwidth.__mul__(scalar: float)` returning a scaled `Bandwidth`
+[] Enforce immutability of the internal matrix (read-only ndarray view or property)
+[] Define `Kernel` as an abstract subclass of `Locality` accepting a `Bandwidth` in the constructor
+[] Implement `Kernel.locality(point1, point2, bandwidth=None)` computing Mahalanobis-style scaled distance and delegating to `_apply`
+[] Handle zero-distance and infinite distance edge cases in `Kernel.locality`
+[] Define `_apply(distance: float) -> float` as abstract in `Kernel`
+[] Implement `GaussianKernel` with its `_apply` formula
+[] Implement `EpanechnikovKernel` with its `_apply` formula
+[] Implement `UniformKernel` (box kernel) with its `_apply` formula
+[] Implement `TriangularKernel` with its `_apply` formula
+[] Implement `max_locality` and `min_locality` for all kernel subclasses
+
+## Test
+
+[] Test `Bandwidth.from_value`: shape is `(1,1)` for scalar, `(d,d)` for d-dim data
+[] Test `Bandwidth.from_diagonal`: diagonal entries match input, off-diagonal are zero
+[] Test `Bandwidth.from_silverman`: output is diagonal, entries are positive
+[] Test `Bandwidth.from_silverman`: error case with fewer than 2 samples
+[] Test `Bandwidth.from_std`: output scales correctly with `factor`
+[] Test `Bandwidth.from_std`: error case with `factor <= 0`
+[] Test `Bandwidth * float`: matrix entries scale correctly
+[] Test `Bandwidth` immutability: direct matrix assignment raises an error
+[] Test `Kernel.locality` with explicit bandwidth override returns different result than default
+[] Test `Kernel.locality` at zero distance returns `max_locality` for all kernel types
+[] Test `Kernel.locality` at very large distance approaches `min_locality` for all kernel types
+[] Test each kernel implementation (`Gaussian`, `Epanechnikov`, `Uniform`, `Triangular`) against known analytic values
+[] Test `apply` and `__call__` aliases match `locality` for all kernel types
+[] Test multi-dimensional points with a full bandwidth matrix
+
+## Source
+
+[] Create `kerneling/__init__.py` exposing `Bandwidth`, `Kernel`, `GaussianKernel`, `EpanechnikovKernel`, `UniformKernel`, `TriangularKernel`
+[] Place `Bandwidth` in `kerneling/Bandwidth.py`
+[] Place `Kernel` base class in `kerneling/Kernel.py`
+[] Place each concrete kernel in its own `CamelCase` file under `kerneling/`
+[] Verify all public symbols are importable from `fgx.mathing.localiting.kerneling`
+
+## Docs
+
+[] Write class-level and constructor docstrings for `Bandwidth`
+[] Write docstrings for all `Bandwidth` class methods including the formula used in `from_silverman`
+[] Write class-level and constructor docstrings for `Kernel`
+[] Document the Mahalanobis-style distance formula in `Kernel.locality`
+[] Write docstrings for each kernel implementation stating its `_apply` formula
+[] Update module docstring in `kerneling/__init__.py`

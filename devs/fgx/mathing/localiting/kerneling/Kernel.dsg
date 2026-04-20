@@ -1,0 +1,22 @@
+
+# Kernel
+
+Class `Kernel` implements the `Locality` interface using kernel density estimation (KDE) methods to calculate the locality between 2 points.
+
+## Constructor
+
+Requires a `Bandwidth` instance as the default bandwidth for all locality computations.
+
+## Methods
+
+- `locality(point1: ndarray, point2: ndarray, bandwidth=None) -> float`: overrides the `locality` method from `Locality`. If `bandwidth` is not provided, the one given at construction is used. Computes the Mahalanobis-style scaled distance `d = sqrt((p1-p2)^T H^{-1} (p1-p2))` where `H` is the bandwidth matrix, then applies the kernel function to `d`. Handles zero-distance and infinite values explicitly.
+- `_apply(distance: float) -> float`: abstract method to be implemented by each kernel subclass; applies the kernel function to the given scaled distance and returns the locality value.
+
+## Implementations
+
+Several kernel implementations are provided:
+
+- `GaussianKernel`
+- `EpanechnikovKernel`
+- `UniformKernel` — box kernel: uniform weight within bandwidth support, zero outside. Distinct from `UniformLocality`, which ignores distance entirely.
+- `TriangularKernel`

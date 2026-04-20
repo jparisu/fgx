@@ -1,0 +1,12 @@
+
+# parametrizing
+
+`parametrizing` submodule implements parametrized distributions:
+
+- `GaussianDistribution`: implements a Gaussian distribution, parametrized by mean and variance.
+- `UniformDistribution`: implements a Uniform distribution, parametrized by lower and upper bounds.
+- `ExponentialDistribution`: implements an Exponential distribution, parametrized by a rate parameter.
+
+## From sampling
+
+Add helper methods to generate these distributions from data samples, such as `from_samples` class methods that estimate the parameters from the data.

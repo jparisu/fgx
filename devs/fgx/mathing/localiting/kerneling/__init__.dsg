@@ -1,0 +1,6 @@
+
+# kerneling
+
+`kerneling` module is a specific submodule of `locating` that focuses on kernel-density-estimation methods to measure locality.
+
+It is divided in `Kernel` abstract class, that implements `Locality` interface, and is parametrized by a `Bandwidth` instance.

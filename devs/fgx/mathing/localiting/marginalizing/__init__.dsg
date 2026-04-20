@@ -1,0 +1,6 @@
+
+# marginalizing
+
+`marginalizing` module is a specific submodule of `locating` that focuses on bin separation data to measure locality.
+
+Main class is `MarginalLocality`.
