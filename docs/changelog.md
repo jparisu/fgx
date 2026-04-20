@@ -12,5 +12,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - `fgx.mathing.localiting` package with `Locality`, `UniformLocality`, and `DeltaLocality`
 - `fgx.mathing.localiting.kerneling` package with `Bandwidth`, `Kernel`, and Gaussian, Epanechnikov, Uniform, and Triangular kernels
 - `fgx.mathing.localiting.marginalizing` package with `MarginalLocality`, `DimensionIndependence`, and `Limits`
+- `fgx.mathing.randoming` package with `RandomGenerator` for seeded random operations, sampling helpers, and reproducible distributions
 
 [Unreleased]: https://github.com/jparisu/fgx/compare/v0.1.0...HEAD

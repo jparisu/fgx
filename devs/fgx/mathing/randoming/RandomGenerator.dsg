@@ -5,8 +5,6 @@
 Every random operation in the library should use a `RandomGenerator` instance to ensure reproducibility and consistency across different random operations.
 This is to avoid the lack of reproducibility that arises from multithreading using global random states.
 
-It requires
-
 ## Static methods
 
 - `real_random() -> float`: returns a random float in the range [0.0, 1.0) using a real random source, such as `os.urandom` or `secrets` module, which is suitable for cryptographic use and does not rely on a deterministic algorithm.

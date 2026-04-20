@@ -95,3 +95,40 @@ assert 0.0 <= score <= 1.0
 - `smoothness` sets the value returned when points are in different bins.
 - `dimension_independence` controls whether dimensions combine by average or product.
 - `limits` controls out-of-range behavior (`zero`, `last`, `extended`).
+
+## Random Generation
+
+The `fgx.mathing.randoming` package provides a seeded random number generator
+that keeps all random operations reproducible and isolated from global state:
+
+```python
+from fgx.mathing.randoming import RandomGenerator
+
+# Deterministic generator — default seed is 42
+rng = RandomGenerator(seed=0)
+
+# Primitive sampling
+floats = rng.rand(5)          # [float, ...]  in [0.0, 1.0)
+n = rng.randint(0, 10)        # int in [0, 10)
+
+# Container operations
+ordered = [3, 1, 4, 1, 5, 9]
+shuffled = rng.shuffle(ordered)       # new list, original unchanged
+item = rng.choose(ordered)            # single random element
+subset = rng.samples(ordered, values=3)  # 3 elements without replacement
+
+# Distribution sampling
+gauss = rng.gaussian(mean=0.0, stddev=1.0, n=100)
+unif = rng.uniform(a=0.0, b=1.0, n=100)
+exp = rng.exponential(rate=2.0, n=100)
+
+# Restore reproducibility at any point
+rng.reset()   # resets to the state after the last set_seed call
+```
+
+Pass `seed=None` to draw a seed from a non-deterministic source (`os.urandom`)
+so the run is random but the generated seed can be logged for reproduction:
+
+```python
+rng = RandomGenerator(seed=None)
+```
