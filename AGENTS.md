@@ -14,8 +14,14 @@ When working in this project, keep this order of importance:
 
 ## Project structure
 - Library code lives in `src/`
-    - Submodules are calling by gerunds (e.g. `utilizing/`).
-    - One class per file by default.
+    - Modules and submodules are named with gerunds (e.g. `utilizing/`).
+    - Class names use `CamelCase`.
+    - Files defining a class use the same `CamelCase` name as the class and contain only that class by default.
+    - Files with shared information only for the model use `_shared.py`.
+    - Shared modules without a class use `snake_case` filenames.
+    - Functions and methods use `snake_case`.
+    - Protected functions and methods start with one leading underscore (`_`).
+    - Private functions and methods start with two leading underscores (`__`).
 - Tests live in `tests/`
     - Unittest follows same directory structure as `src/`.
     - Each method for each module have at least 2 sweet path tests, 1 edge case test and 1 error case test.
@@ -27,6 +33,7 @@ When working in this project, keep this order of importance:
     - The documentation will be hosted in ReadTheDocs.
 - Design lives in `devs/`
     - `devs/` follows same directory structure as `src/` for design docs related to specific modules.
+    - Design artifacts must reference the same naming convention used in `src/`, including `CamelCase` class files, `_shared.py`, and `snake_case` shared modules.
     - Internal text design docs live in markdown files called `.dsg`.
     - Class and sequence diagrams use plantuml.
     - Task files `.tsk` contain specific tasks to be done in module, class and function levels.

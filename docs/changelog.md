@@ -9,5 +9,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 - Initial project scaffold generated from the template
+- `fgx.mathing.localiting` package with `Locality`, `UniformLocality`, and `DeltaLocality`
 
 [Unreleased]: https://github.com/jparisu/fgx/compare/v0.1.0...HEAD
