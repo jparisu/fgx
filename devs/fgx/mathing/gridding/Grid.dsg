@@ -1,0 +1,50 @@
+
+# Grid
+
+## Purpose
+
+`Grid` stores N ordered one-dimensional axis arrays and gives each axis an
+addressable key. It is the coordinate scaffold used by `HyperSpace` and any
+other `fgx.mathing` component that needs to reason over a structured product
+space.
+
+## Responsibilities
+
+- Hold one `ndarray` per dimension, preserving insertion order.
+- Map dimension keys to their axes; default keys are `0 .. N-1`, but any
+  hashable value may be used as a key.
+- Provide dimensionality, shape, and per-axis retrieval through a stable interface.
+
+## Constructor
+
+`Grid(axes)` where `axes` is either:
+
+- `list[ndarray]` — axes in order; keys default to `0, 1, ..., N-1`.
+- `dict[Hashable, ndarray]` — keys and axes provided together; insertion order
+  is preserved.
+
+Axes must be one-dimensional. The constructor validates shape on construction.
+
+## Interfaces
+
+- `dim() -> int` — number of axes.
+- `shape() -> tuple[int, ...]` — lengths of each axis in key order.
+- `keys() -> tuple` — the dimension keys in order.
+- `get(*keys) -> ndarray | tuple[ndarray, ...]`
+  - One key → returns the 1D array for that dimension.
+  - Multiple keys → returns a tuple of 1D arrays.
+- `__getitem__(key)` — equivalent to `get(key)` for a single key; supports
+  both integer-index and named-key lookup.
+- `point(*indices) -> tuple` — returns the coordinate tuple at the given
+  per-axis integer indices, i.e. `(axis_0[i_0], axis_1[i_1], ..., axis_N[i_N])`.
+
+## Boundaries
+
+- `get` retrieves axis arrays, not individual coordinate values; use `point`
+  for coordinate values at a specific multi-index.
+- Key lookup must work for both integer default keys and user-supplied named keys.
+- Mutation of axes after construction is out of scope for the initial design.
+
+## Reuse
+
+- Uses `numpy` for axis storage and shape reporting.

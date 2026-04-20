@@ -1,0 +1,56 @@
+
+# gridding
+
+## Purpose
+
+`gridding` provides structured representations of high-dimensional spaces
+defined by discrete axis arrays. It bridges raw per-dimension data with a
+single addressable multi-dimensional object that the rest of `fgx.mathing`
+can use as a coordinate scaffold or as a value-annotated evaluation surface.
+
+## Scope
+
+The module is responsible for:
+
+- representing a product grid of N labelled one-dimensional axes (`Grid`)
+- attaching a scalar or array value to each point of such a grid (`HyperSpace`)
+- exposing a uniform interface for dimensionality, shape, and point access
+  across both abstractions
+
+## Structure
+
+```
+gridding/
+    __init__.py
+    Grid.py
+    HyperSpace.py
+```
+
+The package root should export `Grid` and `HyperSpace`.
+
+## Interfaces
+
+Both classes share the following public contract:
+
+- `dim() -> int` — number of dimensions
+- `shape() -> tuple[int, ...]` — number of points per axis
+- `get(*args)` — retrieve a value or coordinate at the specified position
+- `__getitem__` — numpy-style multi-index access delegating to `get`
+
+See `Grid.dsg` and `HyperSpace.dsg` for per-class interface details.
+
+## Reuse
+
+- Use `numpy` arrays for all axis and value storage.
+- `HyperSpace` depends on `Grid` and must not duplicate axis management logic.
+- Other `fgx.mathing` modules (e.g. `distributing`, `localiting`) may produce
+  or consume `HyperSpace` objects but `gridding` must not import them directly.
+
+## Constraints
+
+- Axis arrays are one-dimensional and ordered; their order defines dimension indices.
+- Default dimension keys are integers `0 .. N-1`; named keys are optional and
+  must be supported through the same `get` / `__getitem__` interface.
+- `Grid` is the single source of truth for axis data; `HyperSpace` must not
+  store a copy of the axes.
+- The values array in `HyperSpace` must match `grid.shape()` exactly.

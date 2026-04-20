@@ -1,0 +1,54 @@
+
+# HyperSpace
+
+## Purpose
+
+`HyperSpace` attaches a value to every point of a `Grid`, producing an
+N-dimensional evaluation surface. It is the primary structure for representing
+any scalar or array-valued function sampled over a structured product grid.
+
+## Responsibilities
+
+- Store a `numpy` values array whose shape matches `grid.shape()`.
+- Delegate all axis and coordinate concerns to the backing `Grid`.
+- Allow retrieval of the value at any multi-index position.
+
+## Constructor
+
+`HyperSpace(grid: Grid, values: ndarray)`
+
+- `grid` is the backing coordinate grid; its `shape()` must match `values.shape`.
+- `values` is an N-dimensional array indexed by the same axes as `grid`.
+- The constructor validates that `values.shape == grid.shape()`.
+
+A secondary factory method should allow construction from a callable:
+
+`HyperSpace.from_function(grid: Grid, f: Callable[..., Any]) -> HyperSpace`
+
+- Evaluates `f` at every grid point (as returned by `grid.point(...)`) and
+  stores the results as the values array.
+
+## Interfaces
+
+- `dim() -> int` — delegates to `grid.dim()`.
+- `shape() -> tuple[int, ...]` — delegates to `grid.shape()`.
+- `grid() -> Grid` — returns the backing `Grid`.
+- `get(*indices) -> Any`
+  - Accepts per-axis integer indices.
+  - Returns the value stored at that multi-index position.
+- `__getitem__(indices)` — equivalent to `get(*indices)`; supports standard
+  numpy-style multi-index tuple syntax: `hs[i, j, k]`.
+
+## Boundaries
+
+- `HyperSpace` does not manage axis data; all coordinate queries must be
+  forwarded to the backing `Grid`.
+- Values are stored as a contiguous `ndarray`; element type is determined by
+  the data provided at construction.
+- Slicing and advanced indexing beyond scalar lookup is out of scope for the
+  initial design.
+
+## Reuse
+
+- Uses `numpy` for values storage, shape validation, and indexing.
+- Backed exclusively by `Grid`; no direct axis duplication.
