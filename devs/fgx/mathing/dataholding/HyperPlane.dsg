@@ -1,9 +1,9 @@
 
-# HyperSpace
+# HyperPlane
 
 ## Purpose
 
-`HyperSpace` attaches a value to every point of a `Grid`, producing an
+`HyperPlane` attaches a value to every point of a `Grid`, producing an
 N-dimensional evaluation surface. It is the primary structure for representing
 any scalar or array-valued function sampled over a structured product grid.
 
@@ -15,7 +15,7 @@ any scalar or array-valued function sampled over a structured product grid.
 
 ## Constructor
 
-`HyperSpace(grid: Grid, values: ndarray)`
+`HyperPlane(grid: Grid, values: ndarray)`
 
 - `grid` is the backing coordinate grid; its `shape()` must match `values.shape`.
 - `values` is an N-dimensional array indexed by the same axes as `grid`.
@@ -23,7 +23,7 @@ any scalar or array-valued function sampled over a structured product grid.
 
 A secondary factory method should allow construction from a callable:
 
-`HyperSpace.from_function(grid: Grid, f: Callable[..., Any]) -> HyperSpace`
+`HyperPlane.from_function(grid: Grid, f: Callable[..., Any]) -> HyperPlane`
 
 - Evaluates `f` at every grid point (as returned by `grid.point(...)`) and
   stores the results as the values array.
@@ -41,7 +41,7 @@ A secondary factory method should allow construction from a callable:
 
 ## Boundaries
 
-- `HyperSpace` does not manage axis data; all coordinate queries must be
+- `HyperPlane` does not manage axis data; all coordinate queries must be
   forwarded to the backing `Grid`.
 - Values are stored as a contiguous `ndarray`; element type is determined by
   the data provided at construction.

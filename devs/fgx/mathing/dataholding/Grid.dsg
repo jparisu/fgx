@@ -4,7 +4,7 @@
 ## Purpose
 
 `Grid` stores N ordered one-dimensional axis arrays and gives each axis an
-addressable key. It is the coordinate scaffold used by `HyperSpace` and any
+addressable key. It is the coordinate scaffold used by `HyperPlane` and any
 other `fgx.mathing` component that needs to reason over a structured product
 space.
 

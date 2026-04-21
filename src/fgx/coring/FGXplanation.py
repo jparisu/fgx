@@ -7,9 +7,9 @@ from typing import cast
 
 import numpy as np
 
+from fgx.mathing.dataholding import Grid, HyperPlane
 from fgx.mathing.distributing import Distribution
 from fgx.mathing.distributing.sampling import WeightedHistogramDistribution, WeightedKDEDistribution
-from fgx.mathing.gridding import Grid, HyperSpace
 from fgx.mathing.localiting.kerneling import Bandwidth, GaussianKernel
 from fgx.mathing.localiting.marginalizing import MarginalLocality
 
@@ -21,7 +21,7 @@ class FGXplanation:
     multi-index refers to the same virtual point.
     """
 
-    def __init__(self, predictions: HyperSpace, localities: HyperSpace) -> None:
+    def __init__(self, predictions: HyperPlane, localities: HyperPlane) -> None:
         """Initialize the explanation result object.
 
         Args:
@@ -48,8 +48,8 @@ class FGXplanation:
         prediction_values = self.predictions._values[..., n]
         locality_values = self.localities._values[..., n]
         return FGXplanation(
-            predictions=HyperSpace(new_grid, prediction_values),
-            localities=HyperSpace(new_grid, locality_values),
+            predictions=HyperPlane(new_grid, prediction_values),
+            localities=HyperPlane(new_grid, locality_values),
         )
 
     def for_class(self, c: str | int) -> FGXplanation:
@@ -64,11 +64,11 @@ class FGXplanation:
                 values[indices] = prediction[selected_key]
 
         return FGXplanation(
-            predictions=HyperSpace(self.predictions.grid(), values),
+            predictions=HyperPlane(self.predictions.grid(), values),
             localities=self.localities,
         )
 
-    def distributions(self, distribution_type: type[Distribution] | str) -> HyperSpace:
+    def distributions(self, distribution_type: type[Distribution] | str) -> HyperPlane:
         """Convert weighted dataset-axis slices into distributions."""
         new_grid = _grid_without_last_axis(self.predictions.grid())
         values = np.empty(new_grid.shape(), dtype=object)
@@ -92,7 +92,7 @@ class FGXplanation:
                 distribution_type,
             )
 
-        return HyperSpace(new_grid, values)
+        return HyperPlane(new_grid, values)
 
 
 def _grid_without_last_axis(grid: Grid) -> Grid:

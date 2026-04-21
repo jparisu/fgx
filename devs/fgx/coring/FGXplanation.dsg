@@ -5,13 +5,13 @@ It bundles the model predictions and the locality weights across the entire virt
 
 # Attributes
 
-- `predictions`: `HyperSpace` — model output for every point in the virtual dataset.
+- `predictions`: `HyperPlane` — model output for every point in the virtual dataset.
   Shape is `(F1 × F2 × … × Fn × N)`, where `Fi` is the number of candidate values for
   study feature `i` and `N` is the number of reference rows from the dataset.
-- `localities`: `HyperSpace` — locality weight for each virtual point; same shape and grid
+- `localities`: `HyperPlane` — locality weight for each virtual point; same shape and grid
   as `predictions`.
 
-Both `HyperSpace` objects share the same `Grid`, so axes and indices always correspond.
+Both `HyperPlane` objects share the same `Grid`, so axes and indices always correspond.
 
 # Access Methods
 
@@ -20,18 +20,18 @@ Both `HyperSpace` objects share the same `Grid`, so axes and indices always corr
 - `for_point(n: int) → FGXplanation`: lightweight view restricted to reference row `n`
   (last grid dimension).
 - `for_class(c: str | int) → FGXplanation`: view restricted to class `c` when predictions
-  are multi-class (class label is an additional dimension or dict key in the HyperSpace).
-- `distributions(distribution_type) → HyperSpace`: convert each grid-slice over the last
+  are multi-class (class label is an additional dimension or dict key in the HyperPlane).
+- `distributions(distribution_type) → HyperPlane`: convert each grid-slice over the last
   dimension into a `Distribution` of the given type, weighted by locality.
 
 # Reuse
 
-- Uses `HyperSpace` and `Grid` from `fgx.mathing.gridding`.
+- Uses `HyperPlane` and `Grid` from `fgx.mathing.dataholding`.
 - Uses `Distribution` from `fgx.mathing.distributing` in `distributions()`.
 
 # Constraints
 
 - `predictions` and `localities` must be backed by the same `Grid` at construction.
 - `for_point` and `for_class` return lightweight views, not copies.
-- Multi-class predictions: the class axis is an additional leading dimension in `HyperSpace`,
+- Multi-class predictions: the class axis is an additional leading dimension in `HyperPlane`,
   keyed by class name strings matching `BaseConfiguration.classes()`.

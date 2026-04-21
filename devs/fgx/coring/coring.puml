@@ -13,24 +13,25 @@ package "fgx.coring" {
         +non_study_features() : list[str]
         +virtual_dataframe() : DataFrame
         +get_grid() : Grid
-        +get_grid_predictions() : HyperSpace
+        +get_grid_predictions() : HyperPlane
     }
 
     class LocalityContext {
         +register(name, locality)
-        +weights(name, point) : HyperSpace
+        +weights(name, point) : HyperPlane
     }
 
     class PredictionContext {
-        +predictions() : HyperSpace
+        +predictions() : HyperPlane
     }
 
     class FGXplanation {
-        +predictions : HyperSpace
-        +localities : HyperSpace
+        +predictions : HyperPlane
+        +localities : HyperPlane
         +for_point(n) : FGXplanation
         +for_class(c) : FGXplanation
-        +distributions(type) : HyperSpace
+        +distributions(type) : HyperPlane
+        +weight_factors() : HyperPlane
     }
 }
 
@@ -58,7 +59,7 @@ package "fgx.coring.configuring" {
 
 package "fgx.mathing" {
     class Grid
-    class HyperSpace
+    class HyperPlane
     class GenericRegistry
     abstract class Locality
     class GaussianKernel
@@ -86,10 +87,10 @@ PredictionContext --> ConfigurationContext : uses
 LocalityContext --> ConfigurationContext : uses
 LocalityContext *-- GenericRegistry
 
-FGXplanation --> HyperSpace : predictions
-FGXplanation --> HyperSpace : localities
+FGXplanation --> HyperPlane : predictions
+FGXplanation --> HyperPlane : localities
 ConfigurationContext --> Grid : get_grid()
-ConfigurationContext --> HyperSpace : get_grid_predictions()
+ConfigurationContext --> HyperPlane : get_grid_predictions()
 
 LocalityContext ..> GaussianKernel : built-in "kernel"
 LocalityContext ..> MarginalLocality : built-in "marginal"

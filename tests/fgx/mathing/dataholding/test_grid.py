@@ -3,7 +3,7 @@ from __future__ import annotations
 import pytest
 import numpy as np
 
-from fgx.mathing.gridding import Grid
+from fgx.mathing.dataholding import Grid
 
 
 # ---------------------------------------------------------------------------

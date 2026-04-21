@@ -9,7 +9,7 @@ from fgx.coring.configuring import ConfigurationContext
 from fgx.coring.FGXplanation import FGXplanation
 from fgx.coring.LocalityContext import LocalityContext
 from fgx.coring.PredictionContext import PredictionContext
-from fgx.mathing.gridding import HyperSpace
+from fgx.mathing.dataholding import HyperPlane
 
 
 class ExplanationContext:
@@ -49,7 +49,7 @@ class ExplanationContext:
             weights = self.locality_context.weights(locality, np.asarray(point).reshape(-1))
             localities_values[..., dataset_index] = weights._values[..., dataset_index]
 
-        localities = HyperSpace(grid, localities_values)
+        localities = HyperPlane(grid, localities_values)
         return FGXplanation(predictions=predictions, localities=localities)
 
 

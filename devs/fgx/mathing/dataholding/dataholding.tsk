@@ -1,0 +1,21 @@
+[x] implement Grid with ordered axis storage, default integer keys, and named-key support
+[x] implement Grid.get and Grid.__getitem__ for single and multi-key axis retrieval
+[x] implement Grid.point to return coordinate tuples at multi-index positions
+[x] implement HyperPlane backed by Grid with shape-validated values array
+[x] implement HyperPlane.get and HyperPlane.__getitem__ for multi-index value retrieval
+[x] implement HyperPlane.from_function factory to build from a callable over grid points
+[x] export Grid and HyperPlane from dataholding package root
+[x] add unit tests for Grid: dim, shape, keys, get, point with integer and named keys
+[x] add unit tests for HyperPlane: construction, shape validation, get, from_function
+[x] add edge-case tests: single-dimension grid, mismatched values shape, unknown key access
+
+## HyperPlane — dimension reduction
+
+[x] implement `HyperPlane.reduce(key, statistic) -> HyperPlane` reducing the named axis with the given statistic and returning a new `HyperPlane` backed by a `Grid` that excludes the reduced axis
+[x] support at least the following named statistics: `"sum"`, `"mean"`, `"median"`, `"max"`, `"min"`
+[x] validate that `key` exists in the grid before reducing
+[x] test `reduce` returns a `HyperPlane` whose shape drops the reduced dimension
+[x] test `reduce` produces correct values for each supported statistic against known arrays
+[x] test `reduce` raises on an unknown axis key
+[x] test `reduce` raises on an unsupported statistic name
+[x] export any public reduction-related symbols from the dataholding package root

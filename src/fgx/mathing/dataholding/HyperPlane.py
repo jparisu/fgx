@@ -2,16 +2,16 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Hashable
 from typing import Any
 
 import numpy as np
 from numpy import ndarray
 
-from fgx.mathing.gridding.Grid import Grid
+from fgx.mathing.dataholding.Grid import Grid
 
 
-class HyperSpace:
+class HyperPlane:
     """Values defined at every point of a :class:`Grid`.
 
     Associates a scalar or array value with each point in a product grid,
@@ -40,8 +40,8 @@ class HyperSpace:
     # ------------------------------------------------------------------
 
     @classmethod
-    def from_function(cls, grid: Grid, f: Callable[..., Any]) -> HyperSpace:
-        """Build a :class:`HyperSpace` by evaluating ``f`` at every grid point.
+    def from_function(cls, grid: Grid, f: Callable[..., Any]) -> HyperPlane:
+        """Build a :class:`HyperPlane` by evaluating ``f`` at every grid point.
 
         ``f`` is called as ``f(*coords)`` for each point returned by
         :meth:`Grid.point`.  The results are stored as the values array.
@@ -52,7 +52,7 @@ class HyperSpace:
                returns the value to store at that point.
 
         Returns:
-            A new :class:`HyperSpace` with values populated from ``f``.
+            A new :class:`HyperPlane` with values populated from ``f``.
         """
         import itertools
 
@@ -115,6 +115,51 @@ class HyperSpace:
             return self._values[indices]
         except IndexError as exc:
             raise IndexError(f"Index {indices} out of bounds for shape {self.shape()}") from exc
+
+    def reduce(self, key: Hashable, statistic: str) -> HyperPlane:
+        """Return a new :class:`HyperPlane` with one axis collapsed by a statistic.
+
+        The named axis is removed from the backing grid and the values are
+        reduced along that axis using the requested statistic.
+
+        Supported statistics: ``"sum"``, ``"mean"``, ``"median"``, ``"max"``,
+        ``"min"``.
+
+        Args:
+            key: The grid key identifying the axis to reduce.
+            statistic: Name of the reduction statistic.
+
+        Returns:
+            A new :class:`HyperPlane` whose grid contains all axes except
+            *key* and whose values are the result of applying *statistic*
+            along the removed axis.
+
+        Raises:
+            KeyError: If *key* is not present in the grid.
+            ValueError: If *statistic* is not one of the supported names.
+        """
+        _STATISTICS: dict[str, Any] = {
+            "sum": np.sum,
+            "mean": np.mean,
+            "median": np.median,
+            "max": np.max,
+            "min": np.min,
+        }
+
+        keys = self._grid.keys()
+        if key not in keys:
+            raise KeyError(f"Key '{key}' not found in grid; available keys: {list(keys)}")
+        if statistic not in _STATISTICS:
+            raise ValueError(
+                f"Unsupported statistic '{statistic}'; choose from {list(_STATISTICS)}"
+            )
+
+        axis_index = keys.index(key)
+        reduced_values = _STATISTICS[statistic](self._values, axis=axis_index)
+
+        remaining_axes = {k: self._grid[k] for k in keys if k != key}
+        new_grid = Grid(remaining_axes)
+        return HyperPlane(new_grid, reduced_values)
 
     def __getitem__(self, indices: int | tuple[int, ...]) -> Any:
         """Return the value at a multi-index position using numpy-style syntax.

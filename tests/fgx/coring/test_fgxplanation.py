@@ -5,7 +5,7 @@ import pytest
 
 from fgx.coring.FGXplanation import FGXplanation
 from fgx.mathing.distributing import Distribution
-from fgx.mathing.gridding import Grid, HyperSpace
+from fgx.mathing.dataholding import Grid, HyperPlane
 
 
 def _classification_explanation() -> FGXplanation:
@@ -21,16 +21,16 @@ def _classification_explanation() -> FGXplanation:
             }
             localities_values[feature_index, dataset_index] = 1.0 / (dataset_index + 1)
 
-    predictions = HyperSpace(grid, predictions_values)
-    localities = HyperSpace(grid, localities_values)
+    predictions = HyperPlane(grid, predictions_values)
+    localities = HyperPlane(grid, localities_values)
     return FGXplanation(predictions=predictions, localities=localities)
 
 
 def test_predictions_and_localities_must_share_the_same_grid() -> None:
     shared_grid = Grid({"feature": np.array([0.0, 1.0]), "dataset_index": np.array([0, 1])})
     other_grid = Grid({"feature": np.array([0.0, 1.0]), "dataset_index": np.array([0, 1])})
-    predictions = HyperSpace(shared_grid, np.empty(shared_grid.shape(), dtype=object))
-    localities = HyperSpace(other_grid, np.ones(other_grid.shape()))
+    predictions = HyperPlane(shared_grid, np.empty(shared_grid.shape(), dtype=object))
+    localities = HyperPlane(other_grid, np.ones(other_grid.shape()))
 
     with pytest.raises(ValueError):
         FGXplanation(predictions=predictions, localities=localities)
@@ -63,8 +63,8 @@ def test_for_class_returns_predictions_for_the_requested_label() -> None:
 
 def test_distributions_returns_distribution_instances() -> None:
     grid = Grid({"feature": np.array([0.0, 1.0]), "dataset_index": np.array([0, 1, 2])})
-    predictions = HyperSpace(grid, np.array([[0.0, 1.0, 2.0], [2.0, 3.0, 4.0]], dtype=float))
-    localities = HyperSpace(grid, np.array([[1.0, 0.5, 0.25], [1.0, 0.5, 0.25]], dtype=float))
+    predictions = HyperPlane(grid, np.array([[0.0, 1.0, 2.0], [2.0, 3.0, 4.0]], dtype=float))
+    localities = HyperPlane(grid, np.array([[1.0, 0.5, 0.25], [1.0, 0.5, 0.25]], dtype=float))
     explanation = FGXplanation(predictions=predictions, localities=localities)
 
     distributions = explanation.distributions("weighted_kde")

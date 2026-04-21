@@ -1,0 +1,60 @@
+# WeightFactor — Absolute Weight for Explanations
+
+## Purpose
+
+A `WeightFactor` is the absolute weight at a grid point in a `FGXplanation`.
+It quantifies how much locality support the explanation has at that point, summed across
+all N reference dataset rows.
+
+## Scope
+
+Adds `weight_factors()` to `FGXplanation` as a new access method.
+No changes are required to `ExplanationContext`, `LocalityContext`, or `PredictionContext`.
+
+## Concept
+
+`FGXplanation.localities` is a `HyperPlane` shaped `(F1 × F2 × … × Fn × N)`, where
+each value is the locality weight between a virtual grid point and one reference row.
+
+The absolute weight (WeightFactor) for a feature grid point `(f1, …, fn)` is:
+
+    weight_factor(f1, …, fn) = sum over i in [0, N) of locality(f1, …, fn, i)
+
+A high value indicates that many reference rows have strong locality at that combination —
+the explanation there is well supported.
+A low value indicates sparse or weak coverage — the explanation there may be unreliable.
+
+## Interface Addition to FGXplanation
+
+`weight_factors() → HyperPlane`
+
+- Sums `localities` over the dataset_index axis (the last axis of the grid).
+- Returns a new `HyperPlane` shaped `(F1 × F2 × … × Fn)` backed by the feature-only
+  grid (same axes as `predictions`/`localities` without the dataset_index axis).
+- Result is independent of the class dimension: localities are class-agnostic and
+  shared across all classes in a multi-class explanation.
+
+## Reuse
+
+- Uses the same `HyperPlane` and `Grid` from `fgx.mathing.dataholding`.
+- No new external dependencies.
+- Derived entirely from the existing `localities` attribute of `FGXplanation`.
+
+## Constraints
+
+- `weight_factors()` is only meaningful on a full `FGXplanation` (before `for_point`).
+  On a per-point view the dataset_index axis is already dropped and the method should
+  not be expected to produce a reduced result.
+- The dataset_index axis is always the last axis of the localities grid, by convention
+  shared with `predictions`.
+
+## Dependencies
+
+- Requires `HyperPlane.reduce(key, statistic)` from `fgx.mathing.dataholding` (see
+  `devs/fgx/mathing/dataholding/dataholding.tsk`). `weight_factors()` delegates to
+  `localities.reduce(dataset_index_key, "sum")`.
+
+## Open Questions
+
+- Should `weight_factors()` be a cached method (compute once) to match the caching
+  pattern already used in `LocalityContext.weights()`?

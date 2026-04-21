@@ -10,7 +10,7 @@ from pandas import DataFrame, concat
 
 from fgx.coring.configuring.basing import BaseConfiguration
 from fgx.coring.configuring.featuring import FeatureConfiguration
-from fgx.mathing.gridding import Grid, HyperSpace
+from fgx.mathing.dataholding import Grid, HyperPlane
 
 
 class ConfigurationContext:
@@ -107,7 +107,7 @@ class ConfigurationContext:
         axes["dataset_index"] = np.arange(len(self._base_dataframe()), dtype=int)
         return Grid(axes)
 
-    def get_grid_predictions(self) -> HyperSpace:
+    def get_grid_predictions(self) -> HyperPlane:
         """Return grid-aligned predictions for the virtual dataset."""
         grid = self.get_grid()
         virtual_dataframe = self.virtual_dataframe()
@@ -130,14 +130,14 @@ class ConfigurationContext:
                 )
             reshaped_predictions[class_name] = class_values.reshape(grid_shape)
 
-        hyperspace_values = np.empty(grid_shape, dtype=object)
+        hyperplane_values = np.empty(grid_shape, dtype=object)
         for indices in np.ndindex(grid_shape):
-            hyperspace_values[indices] = {
+            hyperplane_values[indices] = {
                 class_name: _to_python_scalar(class_values[indices])
                 for class_name, class_values in reshaped_predictions.items()
             }
 
-        return HyperSpace(grid, hyperspace_values)
+        return HyperPlane(grid, hyperplane_values)
 
     def _base_dataframe(self) -> DataFrame:
         """Return the base dataset as a DataFrame with stable feature names."""

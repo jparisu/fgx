@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from fgx.coring.configuring import ConfigurationContext
-from fgx.mathing.gridding import HyperSpace
+from fgx.mathing.dataholding import HyperPlane
 
 
 class PredictionContext:
@@ -11,7 +11,7 @@ class PredictionContext:
 
     The context delegates actual prediction generation to
     :class:`ConfigurationContext`, then memoizes the resulting
-    :class:`HyperSpace` so repeated access does not call the model again.
+    :class:`HyperPlane` so repeated access does not call the model again.
     """
 
     def __init__(self, configuration_context: ConfigurationContext) -> None:
@@ -22,9 +22,9 @@ class PredictionContext:
                 dataset and grid-aligned predictions.
         """
         self.configuration_context = configuration_context
-        self._predictions_cache: HyperSpace | None = None
+        self._predictions_cache: HyperPlane | None = None
 
-    def predictions(self) -> HyperSpace:
+    def predictions(self) -> HyperPlane:
         """Return cached grid predictions for the configuration context."""
         if self._predictions_cache is None:
             self._predictions_cache = self.configuration_context.get_grid_predictions()

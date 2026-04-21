@@ -14,8 +14,8 @@
 
 [x] implement `PredictionContext` wrapping `ConfigurationContext` and caching `get_grid_predictions()` on first call
 [x] implement `LocalityContext` backed by `GenericRegistry[Locality]` with built-in entries: `"marginal"` (`MarginalLocality` with Silverman bins), `"kernel"` (`GaussianKernel` with `Bandwidth.from_silverman`), `"uniform"` (`UniformLocality`)
-[x] implement `LocalityContext.weights(name, point)` computing a `HyperSpace` of per-virtual-point locality values for the given reference point
-[x] implement `FGXplanation` storing `predictions` and `localities` as `HyperSpace` objects sharing the same `Grid`
+[x] implement `LocalityContext.weights(name, point)` computing a `HyperPlane` of per-virtual-point locality values for the given reference point
+[x] implement `FGXplanation` storing `predictions` and `localities` as `HyperPlane` objects sharing the same `Grid`
 [x] implement `FGXplanation.for_point(n)` returning a view over reference-row index `n`
 [x] implement `FGXplanation.for_class(c)` returning a view filtered by class label `c`
 [x] implement `FGXplanation.distributions(distribution_type)` converting weighted grid slices to `Distribution` objects
@@ -24,19 +24,19 @@
 
 ## Implementation notes
 
-[x] HyperPlane references in existing .dsg files map to `HyperSpace` in the implementation
+[x] keep `.dsg` references aligned with the `HyperPlane` implementation naming
 [x] `"kernel"` built-in uses `GaussianKernel(Bandwidth.from_silverman(base_configuration.dataset))` to align with the reference data
 
 ## Test
 
 [x] test `PredictionContext.predictions()` is cached: `BaseConfiguration.predict` is called only once
 [x] test `LocalityContext` built-in registrations: `"marginal"`, `"kernel"`, and `"uniform"` are all present after construction
-[x] test `LocalityContext.weights()`: returned `HyperSpace` shape matches the virtual grid shape
+[x] test `LocalityContext.weights()`: returned `HyperPlane` shape matches the virtual grid shape
 [x] test `LocalityContext.weights()`: custom locality can be registered and used
 [x] test `FGXplanation`: `predictions` and `localities` share the same grid
 [x] test `FGXplanation.for_point(n)`: shape drops the last dimension
 [x] test `FGXplanation.for_class(c)`: predictions slice matches the class label
-[x] test `FGXplanation.distributions()`: returns a `HyperSpace` whose values are `Distribution` instances
+[x] test `FGXplanation.distributions()`: returns a `HyperPlane` whose values are `Distribution` instances
 [x] test `ExplanationContext.generate()` end-to-end with a simple model and dataset for each built-in locality
 [x] integration test: full workflow from dataset and model to `FGXplanation` with marginal locality
 

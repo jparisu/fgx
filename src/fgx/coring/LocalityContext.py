@@ -7,7 +7,7 @@ from numpy import ndarray
 from pandas import DataFrame
 
 from fgx.coring.configuring import ConfigurationContext
-from fgx.mathing.gridding import HyperSpace
+from fgx.mathing.dataholding import HyperPlane
 from fgx.mathing.localiting import Locality, UniformLocality
 from fgx.mathing.localiting.kerneling import Bandwidth, GaussianKernel
 from fgx.mathing.localiting.marginalizing import BinLimits, MarginalLocality
@@ -34,14 +34,14 @@ class LocalityContext:
         """
         self.configuration_context = configuration_context
         self.registry = GenericRegistry(Locality)  # type: ignore[type-abstract]
-        self._weights_cache: dict[tuple[str, tuple[object, ...]], HyperSpace] = {}
+        self._weights_cache: dict[tuple[str, tuple[object, ...]], HyperPlane] = {}
         self._register_builtins()
 
     def register(self, name: str, locality: Locality) -> None:
         """Register a locality implementation under a name."""
         self.registry.register(name, locality)
 
-    def weights(self, name: str, point: ndarray) -> HyperSpace:
+    def weights(self, name: str, point: ndarray) -> HyperPlane:
         """Return locality weights for ``point`` over the virtual grid."""
         point_array = np.asarray(point).reshape(-1)
         cache_key = (name, tuple(point_array.tolist()))
@@ -58,7 +58,7 @@ class LocalityContext:
             ],
             dtype=float,
         ).reshape(grid.shape())
-        weights = HyperSpace(grid, values)
+        weights = HyperPlane(grid, values)
         self._weights_cache[cache_key] = weights
         return weights
 
