@@ -1,0 +1,33 @@
+# featuring — task ledger
+
+## Build
+
+[x] implement abstract `FeatureConfiguration` storing `study_feature` and `feature_values`
+[x] implement `CategoricalFeatureConfiguration.from_default(dataset, feature)` returning unique values from the dataset column
+[x] implement `NumericalFeatureConfiguration.from_default(dataset, feature, n_bins=None, locality=None)` using `BinLimits.from_silverman` to generate bin midpoints as candidate values
+[x] allow `NumericalFeatureConfiguration.from_default` to accept an explicit `n_bins` int or a `MarginalLocality` instance as alternatives to the Silverman default
+[x] validate that `study_feature` is present in the dataset at construction
+
+## Test
+
+[x] test `CategoricalFeatureConfiguration.from_default`: returned values are unique and cover all categories
+[x] test `CategoricalFeatureConfiguration.from_default`: edge case with a single unique value
+[x] test `NumericalFeatureConfiguration.from_default` with Silverman default: values span the feature range
+[x] test `NumericalFeatureConfiguration.from_default` with explicit `n_bins`: value count matches the bin count
+[x] test error case: `study_feature` not found in dataset
+[x] test error case: feature column contains NaN values
+
+## Source
+
+[x] place `FeatureConfiguration` in `featuring/FeatureConfiguration.py`
+[x] place `CategoricalFeatureConfiguration` in `featuring/CategoricalFeatureConfiguration.py`
+[x] place `NumericalFeatureConfiguration` in `featuring/NumericalFeatureConfiguration.py`
+[x] export all three classes from `featuring/__init__.py`
+[x] verify `BinLimits` is importable from `fgx.mathing.localiting.marginalizing` before implementing `from_default`
+[x] verify all classes are importable from `fgx.coring.configuring.featuring`
+
+## Docs
+
+[x] write class-level and constructor docstrings for `FeatureConfiguration`
+[x] document `from_default` for both subclasses, including the Silverman default behaviour
+[x] write module docstring for `featuring/__init__.py`

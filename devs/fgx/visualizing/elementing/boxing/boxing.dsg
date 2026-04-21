@@ -1,0 +1,40 @@
+# boxing
+
+Elements that render statistical distribution summaries.
+
+# Classes
+
+## BoxPlot
+
+Renders a box-and-whisker summary of a 1-D data array.
+
+Data: `data: Sequence[float]`, `label: str | None = None`
+Parameter class: `BoxPlotParameter`
+Render: `ax.boxplot(data, ...)` / `go.Box(y=data, name=label, ...)`
+
+## BoxPlotParameter(DataPlotterParameter)
+
+Attributes:
+- `color: Color | None` — box fill color.
+- `alpha: float | None`
+- `show_outliers: bool | None` — whether to render individual outlier points.
+
+## ViolinPlot
+
+Renders a kernel-density estimate as a mirrored violin shape.
+
+Data: `data: Sequence[float]`, `label: str | None = None`
+Parameter class: `ViolinPlotParameter`
+Render: `ax.violinplot(data, ...)` / `go.Violin(y=data, name=label, ...)`
+
+## ViolinPlotParameter(DataPlotterParameter)
+
+Attributes:
+- `color: Color | None`
+- `alpha: float | None`
+- `show_box: bool | None` — overlay a box plot inside the violin.
+
+# Constraints
+
+- Both elements accept a single data array; multi-group variants are a future extension.
+- `label` is stored on the element, not in the parameter, so it is always applied regardless of param overrides.

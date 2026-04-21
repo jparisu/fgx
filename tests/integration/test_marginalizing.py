@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 
 from fgx.mathing.localiting.marginalizing import (
+    BinLimits,
     DimensionIndependence,
     Limits,
     MarginalLocality,
@@ -11,6 +12,7 @@ from fgx.mathing.localiting.marginalizing import (
 
 
 def test_public_symbols_are_importable_from_marginalizing() -> None:
+    assert BinLimits.__name__ == "BinLimits"
     assert MarginalLocality.__name__ == "MarginalLocality"
     assert DimensionIndependence.__name__ == "DimensionIndependence"
     assert Limits.__name__ == "Limits"
@@ -59,3 +61,28 @@ def test_marginalizing_modes_work_together_on_multidimensional_points() -> None:
 
     assert 0.0 <= value <= 1.0
     assert np.isfinite(value)
+
+
+def test_bin_limits_and_marginal_locality_work_together_end_to_end() -> None:
+    data = np.array(
+        [
+            [0.0, 0.0],
+            [1.0, 2.0],
+            [2.0, 4.0],
+            [3.0, 6.0],
+        ]
+    )
+
+    bin_limits = BinLimits.from_silverman(data)
+    locality = MarginalLocality.from_bin_limits(
+        bin_limits=bin_limits,
+        smoothness=0.2,
+        dimension_independence=DimensionIndependence.MULTIPLICATION,
+        limits=Limits.LAST,
+    )
+
+    same_bin_value = locality(np.array([0.1, 0.1]), np.array([0.2, 0.3]))
+    different_bin_value = locality(np.array([0.1, 0.1]), np.array([2.9, 5.9]))
+
+    assert same_bin_value == pytest.approx(1.0)
+    assert 0.0 <= different_bin_value <= 1.0

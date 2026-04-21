@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 
 from fgx.mathing.localiting.marginalizing import (
+    BinLimits,
     DimensionIndependence,
     Limits,
     MarginalLocality,
@@ -45,6 +46,23 @@ def test_constructor_accepts_string_modes() -> None:
 
     assert locality.dimension_independence == DimensionIndependence.MULTIPLICATION
     assert locality.limits == Limits.EXTENDED
+
+
+def test_constructor_accepts_bin_limits_instance() -> None:
+    bin_limits = BinLimits(
+        limits=[np.array([0.0, 1.0, 2.0]), np.array([0.0, 5.0, 10.0])]
+    )
+
+    locality = MarginalLocality(
+        bin_limits=bin_limits,
+        smoothness=0.25,
+        dimension_independence=DimensionIndependence.ADDITION,
+        limits=Limits.ZERO,
+    )
+
+    assert len(locality.bin_limits) == 2
+    assert locality.bin_limits[0][0] == pytest.approx(0.0)
+    assert locality.bin_limits[1][-1] == pytest.approx(10.0)
 
 
 @pytest.mark.parametrize("smoothness", [-0.1, 1.1])
@@ -152,6 +170,25 @@ def test_from_distance_handles_distance_larger_than_range() -> None:
 def test_from_distance_rejects_non_positive_distance() -> None:
     with pytest.raises(ValueError):
         MarginalLocality.from_distance(_example_data_2d(), distance=np.array([1.0, 0.0]))
+
+
+def test_from_bin_limits_uses_breakpoints_from_bin_limits() -> None:
+    bin_limits = BinLimits(
+        limits=[np.array([0.0, 1.0, 2.0]), np.array([0.0, 5.0, 10.0])]
+    )
+
+    locality = MarginalLocality.from_bin_limits(
+        bin_limits=bin_limits,
+        smoothness=0.25,
+        dimension_independence=DimensionIndependence.ADDITION,
+        limits=Limits.LAST,
+    )
+
+    assert len(locality.bin_limits) == 2
+    assert np.array_equal(locality.bin_limits[0], np.array([0.0, 1.0, 2.0]))
+    assert locality.smoothness == pytest.approx(0.25)
+    assert locality.dimension_independence == DimensionIndependence.ADDITION
+    assert locality.limits == Limits.LAST
 
 
 def test_smoothness_returns_one_in_same_bin() -> None:

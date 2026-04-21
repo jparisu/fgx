@@ -1,0 +1,31 @@
+# BinLimits — task ledger
+
+## Build
+
+[] implement `BinLimits` storing a `list[ndarray]` of per-dimension breakpoint arrays
+[] implement `BinLimits.from_bins(data, n_bins)` producing equal-width bins of the same count for all dimensions
+[] implement `BinLimits.from_nbins(data, bins_per_dim)` producing equal-width bins with a per-dimension count
+[] implement `BinLimits.from_silverman(data)` using `Bandwidth.from_silverman` to set per-dimension bin widths
+[] validate inputs: data must be 2-D, n_bins must be positive, bins_per_dim length must match data columns
+
+## Test
+
+[] test `from_bins`: breakpoint count is n_bins+1 per dimension, edges cover the data range
+[] test `from_bins`: edge case with n_bins=1 produces two breakpoints per dimension
+[] test `from_bins`: error case with non-positive n_bins
+[] test `from_nbins`: each dimension receives the specified number of bins
+[] test `from_nbins`: error case with mismatched bins_per_dim length
+[] test `from_silverman`: result is a valid BinLimits with positive bin widths per dimension
+[] test `from_silverman`: bin widths match the diagonal of `Bandwidth.from_silverman` within tolerance
+
+## Source
+
+[] place `BinLimits` in `marginalizing/BinLimits.py`
+[] expose `BinLimits` from `marginalizing/__init__.py` alongside `MarginalLocality`
+[] verify `BinLimits` is importable from `fgx.mathing.localiting.marginalizing`
+
+## Docs
+
+[] write class-level and constructor docstrings for `BinLimits`
+[] document all three factory methods with parameter descriptions
+[] note in `MarginalLocality` docstring that `BinLimits` can be used to supply `bin_limits`

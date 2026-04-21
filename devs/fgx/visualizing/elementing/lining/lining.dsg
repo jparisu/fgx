@@ -1,0 +1,54 @@
+# lining
+
+Elements that render connected lines, including variants with per-segment visual weights.
+
+# Classes
+
+## Line
+
+Renders a connected polyline through (x, y) coordinate arrays.
+
+Data: `x: Sequence[float]`, `y: Sequence[float]`
+Parameter class: `LineParameter`
+Render: `ax.plot(x, y, ...)` / `go.Scatter(x, y, mode='lines', ...)`
+
+## LineParameter(DataPlotterParameter)
+
+Attributes:
+- `color: Color | None`
+- `linewidth: float | None`
+- `linestyle: str | None` — matplotlib line-style string (e.g. `'-'`, `'--'`); mapped to plotly `dash` equivalent.
+- `alpha: float | None`
+
+## WeightedWidthLine
+
+Renders a polyline where each segment has an independently scaled width.
+
+Data: `x: Sequence[float]`, `y: Sequence[float]`, `widths: Sequence[float]` — one value per segment (len = len(x) - 1); values are absolute line widths in points.
+Parameter class: `WeightedWidthLineParameter`
+Render: matplotlib `LineCollection`; plotly uses multiple `go.Scatter` segments.
+
+## WeightedWidthLineParameter(DataPlotterParameter)
+
+Attributes:
+- `color: Color | None`
+- `alpha: float | None`
+
+## WeightedOpacityLine
+
+Renders a polyline where each segment has an independently scaled opacity derived from a weight value.
+
+Data: `x: Sequence[float]`, `y: Sequence[float]`, `weights: Sequence[float]` — one value per segment (len = len(x) - 1); values in [0, 1] map directly to per-segment alpha.
+Parameter class: `WeightedOpacityLineParameter`
+Render: matplotlib `LineCollection` with per-segment alpha array; plotly uses multiple `go.Scatter` segments.
+
+## WeightedOpacityLineParameter(DataPlotterParameter)
+
+Attributes:
+- `color: Color | None`
+- `linewidth: float | None`
+
+# Constraints
+
+- `widths` and `weights` must have length `len(x) - 1`; validate at construction.
+- Segment-level rendering for plotly is expensive for large arrays; document this trade-off.

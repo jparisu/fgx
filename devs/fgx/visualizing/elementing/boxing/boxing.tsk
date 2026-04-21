@@ -1,0 +1,6 @@
+[] implement BoxPlotParameter with color, alpha, show_outliers attributes in src/fgx/visualizing/elementing/boxing/
+[] implement BoxPlot holding data and optional label; render via ax.boxplot / go.Box
+[] implement ViolinPlotParameter with color, alpha, show_box attributes
+[] implement ViolinPlot holding data and optional label; render via ax.violinplot / go.Violin
+[] export BoxPlot, BoxPlotParameter, ViolinPlot, ViolinPlotParameter from boxing/__init__.py
+[] write unit tests for each class covering at least 2 success paths, 1 edge case, and 1 error case

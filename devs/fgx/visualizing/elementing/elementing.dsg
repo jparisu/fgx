@@ -1,14 +1,52 @@
 # elementing
 
-Contains the basic elements for visualization.
-Each element will be created as a dataclass with
+Module providing the basic data-plotting elements for both matplotlib and plotly backends.
 
-## Element types
+# Scope
 
-- Point
-- Line
-- Scatter
-- ErrorBar
-- Histogram
-- BoxPlot
-- Area
+- `canvasing` — thin backend canvas wrappers (Canvas, MatplotlibCanvas, PlotlyCanvas)
+- `basing` — abstract DataPlotter and DataPlotterParameter base classes
+- `pointing` — point, scatter, and error-bar elements
+- `lining` — line and weighted-line elements
+- `spanning` — area and stacked-area elements
+- `histograming` — histogram and stacked-histogram elements
+- `boxing` — box-plot and violin-plot elements
+- `grouping` — empty placeholder and collection container elements
+
+Out of scope: figure or axis creation, axis layout, FGXplanation-to-element mapping.
+
+# Structure
+
+```
+src/fgx/visualizing/elementing/
+    __init__.py       # exports all public DataPlotter subclasses and Canvas types
+    canvasing/
+    basing/
+    pointing/
+    lining/
+    spanning/
+    histograming/
+    boxing/
+    grouping/
+```
+
+# Render interface
+
+Every `DataPlotter` subclass exposes two render methods:
+
+```
+render_matplotlib(canvas: MatplotlibCanvas, params: XxxParameter | dict | None = None) -> None
+render_plotly(canvas: PlotlyCanvas, params: XxxParameter | dict | None = None) -> None
+```
+
+`params` resolution order (given params take priority):
+1. If `params` is a dict, convert via `XxxParameter.from_dict(params)`.
+2. If both call-site `params` and `self._params` are present: call-site fills first; `None` attributes in the result fall back to `self._params`.
+3. If only one is present, use it.
+4. If neither, use `XxxParameter()` (all-None, backend applies its own defaults).
+
+# Constraints
+
+- Element data is fixed at construction; params are mutable via `update()`.
+- No figure creation or axis configuration logic lives here.
+- `Color` instances from `fgx.visualizing.coloring` are used for all color attributes.

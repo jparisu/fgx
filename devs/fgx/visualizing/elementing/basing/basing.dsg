@@ -1,0 +1,38 @@
+# basing
+
+Abstract base classes shared by all data-plotting elements.
+
+# DataPlotterParameter (abstract)
+
+Holds the visual styling attributes for one `DataPlotter` type.
+
+All attributes default to `None` (meaning "not set"). Backend renderers skip `None` values and let the backend apply its own defaults.
+
+## Class methods
+
+- `attributes() -> dict[str, type]` — mapping of attribute name to expected type; used for validation in `update` and `from_dict`.
+- `aliases() -> dict[str, str]` — optional short-hand aliases mapped to canonical names (e.g. `'c'` → `'color'`).
+- `from_dict(d: dict) -> Self` — construct an instance from a dict, resolving aliases before assignment.
+
+## Methods
+
+- `update(d: dict) -> None` — set attributes from dict in-place, resolving aliases and validating types against `attributes()`.
+- `merge_defaults(other: DataPlotterParameter) -> Self` — return a new instance using self as primary; any attribute that is `None` in self is filled from `other`. Neither operand is mutated.
+- `to_matplotlib() -> dict` — return a kwargs dict for the corresponding matplotlib call; omit `None` values.
+- `to_plotly() -> dict` — return a kwargs dict for the corresponding plotly trace; omit `None` values.
+
+# DataPlotter (abstract)
+
+Holds element data and an optional `DataPlotterParameter`.
+
+Constructor: `DataPlotter(*data_args, params: DataPlotterParameter | None = None)`
+
+Class attribute: `_param_class: type[DataPlotterParameter]` — the concrete parameter class for this element, used when converting a dict to params in render methods.
+
+## Methods
+
+- `render_matplotlib(canvas: MatplotlibCanvas, params: DataPlotterParameter | dict | None = None) -> None`
+- `render_plotly(canvas: PlotlyCanvas, params: DataPlotterParameter | dict | None = None) -> None`
+
+Effective-params resolution (see `elementing.dsg` for the full rule):
+call-site `params` takes priority; `self._params` fills any `None` attributes left unset.

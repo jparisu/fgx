@@ -1,0 +1,24 @@
+# featuring
+
+Module `featuring` simplifies the configuration of data for prediction generation.
+Contains `FeatureConfiguration`, main abstract class that holds the features to study and the values for each feature.
+The final `CoreConfiguration` will handle multiple features, this class is only for a single feature, to simplify the configuration process.
+
+## Attributes
+
+- `study_feature`: str with the name of the feature to study.
+- `feature_values`: a numpy array with the values to set for the feature to study.
+
+## Subclasses
+
+It can be specialized in `CategoricalFeatureConfiguration` and `NumericalFeatureConfiguration`, that will add some specific attributes and methods for each type of problem.
+
+## Methods
+
+- `from_default` -> with several arguments, generate the feature values.
+For Categorical, use by default the unique values.
+For Numerical, ask for number of bins or MarginalLocality, and generate the values using the min and max of the feature in the dataset, and the number of bins or the MarginalLocality.
+By default, use MarginalLocality with silverman ratio.
+
+For this, probably moving silverman ratio to mathing/mathing.py would be a good idea.
+Also, create a `BinLimits` class in mathing/localiting/marginalizing to simplify the creation of `MarginalLocality`, and that could be also reused inside `MarginalLocality` and in `from_default` to generate the values for the feature.

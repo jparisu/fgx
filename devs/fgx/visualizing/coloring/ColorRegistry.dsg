@@ -1,0 +1,46 @@
+# ColorRegistry
+
+# Purpose
+
+`ColorRegistry` is a module-level singleton that maps string colour names to
+normalised RGBA tuples `tuple[float, float, float, float]`. It lets callers
+register custom colour names at runtime and resolves those names when
+`Color.from_name` is called.
+
+# Responsibilities
+
+- Hold a `GenericSingleton[tuple]` wrapping a `GenericRegistry[tuple]` so that
+  all registry logic (registration, lookup, duplicate handling) is delegated
+  to existing infrastructure.
+- Provide a single stable access point: `ColorRegistry` is a module-level
+  instance of `GenericSingleton(tuple)`, exported from `__init__.py`.
+- Allow users to register custom names: `ColorRegistry().register(name, rgba)`.
+- Fall back to `matplotlib.colors.to_rgba(name)` for names not found in the
+  registry, so all standard CSS and matplotlib named colours work out of the box
+  without pre-populating the registry at import time.
+
+# Interfaces
+
+Accessed via the registry returned by `ColorRegistry()` (i.e. `GenericRegistry[tuple]`):
+
+- `register(name: str, value: tuple) -> None` — add or overwrite a named colour.
+- `get(name: str) -> tuple` — return the RGBA tuple, raising `KeyError` if absent
+  (callers are responsible for falling back to matplotlib when needed).
+
+`Color.from_name` is the primary consumer and owns the fallback logic.
+
+# Reuse
+
+- Fully delegates to `GenericSingleton` and `GenericRegistry`; no registry
+  implementation inside this file.
+- File `ColorRegistry.py` instantiates the singleton at module level:
+  `ColorRegistry = GenericSingleton(tuple)`.
+
+# Constraints
+
+- `ColorRegistry` must not be pre-populated at import time to keep startup cost
+  low.
+- Thread safety is not guaranteed; follows the same limitation documented in
+  `GenericSingleton`.
+- Values stored must be `tuple[float, float, float, float]`; the registry does
+  not enforce element type beyond what `GenericRegistry` checks.

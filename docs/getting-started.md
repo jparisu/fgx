@@ -11,24 +11,150 @@ print(fgx.__version__)
 fgx --version
 ```
 
+## Base Configuration
+
+The `fgx.coring.configuring.basing` package provides the first explanation
+configuration primitives for pairing a model callable with a reference dataset:
+
+```python
+import numpy as np
+import pandas as pd
+
+from fgx.coring.configuring.basing import (
+    ClassificationBaseConfiguration,
+    RegressionBaseConfiguration,
+)
+
+dataset = pd.DataFrame({"x": [1.0, 2.0, 3.0]})
+
+classification = ClassificationBaseConfiguration(
+    model=lambda X: np.column_stack((X["x"].to_numpy(), X["x"].to_numpy() + 1.0)),
+    dataset=dataset,
+)
+regression = RegressionBaseConfiguration(
+    model=lambda X: X["x"].to_numpy() * 2.0,
+    dataset=dataset,
+)
+
+assert classification.features() == ["x"]
+assert classification.classes() == ["class_0", "class_1"]
+assert regression.get_real_predictions()["target"].shape == (3,)
+```
+
+## Feature Configuration
+
+The `fgx.coring.configuring.featuring` package derives candidate values for
+individual studied features:
+
+```python
+import pandas as pd
+
+from fgx.coring.configuring.featuring import (
+    CategoricalFeatureConfiguration,
+    NumericalFeatureConfiguration,
+)
+
+dataset = pd.DataFrame(
+    {
+        "color": ["red", "blue", "red", "green"],
+        "age": [0.0, 2.0, 4.0, 6.0],
+    }
+)
+
+categorical = CategoricalFeatureConfiguration.from_default(dataset, "color")
+numerical = NumericalFeatureConfiguration.from_default(dataset, "age", n_bins=3)
+
+assert set(categorical.feature_values.tolist()) == {"red", "blue", "green"}
+assert numerical.feature_values.shape == (3,)
+```
+
+## Configuration Context
+
+The `fgx.coring.configuring.ConfigurationContext` combines a base
+configuration with feature-level candidate values to build the virtual dataset
+used for explanation calculations:
+
+```python
+import numpy as np
+import pandas as pd
+
+from fgx.coring.configuring import ConfigurationContext
+from fgx.coring.configuring.basing import RegressionBaseConfiguration
+from fgx.coring.configuring.featuring import NumericalFeatureConfiguration
+
+dataset = pd.DataFrame({"age": [10.0, 20.0], "income": [100.0, 200.0]})
+
+base = RegressionBaseConfiguration(
+    model=lambda X: X["age"].to_numpy(dtype=float) + X["income"].to_numpy(dtype=float),
+    dataset=dataset,
+)
+context = ConfigurationContext(
+    base_configuration=base,
+    feature_configurations=[
+        NumericalFeatureConfiguration("age", np.array([0.0, 1.0])),
+        NumericalFeatureConfiguration("income", np.array([5.0, 6.0])),
+    ],
+)
+
+assert context.get_grid().shape() == (2, 2, 2)
+assert context.get_grid_predictions()[1, 1, 0] == {"target": 7.0}
+```
+
+## Explanation Context
+
+The top-level `fgx.coring.ExplanationContext` combines configuration,
+predictions, and locality weights into an `FGXplanation`:
+
+```python
+import numpy as np
+import pandas as pd
+
+from fgx.coring import ExplanationContext
+from fgx.coring.configuring import ConfigurationContext
+from fgx.coring.configuring.basing import RegressionBaseConfiguration
+from fgx.coring.configuring.featuring import NumericalFeatureConfiguration
+
+dataset = pd.DataFrame({"x": [0.0, 1.0, 2.0], "y": [1.0, 3.0, 5.0]})
+
+configuration = ConfigurationContext(
+    base_configuration=RegressionBaseConfiguration(
+        model=lambda X: X["x"].to_numpy(dtype=float) + X["y"].to_numpy(dtype=float),
+        dataset=dataset,
+    ),
+    feature_configurations=[
+        NumericalFeatureConfiguration("x", np.array([0.0, 1.0])),
+    ],
+)
+
+explanation = ExplanationContext(configuration).generate("uniform")
+
+assert explanation.predictions.shape() == explanation.localities.shape()
+assert explanation.for_point(0).predictions.shape() == (2,)
+```
+
 ## Locality Primitives
 
 The `fgx.mathing.localiting` package provides a small locality interface and
-two concrete implementations for quick experiments:
+two concrete implementations for quick experiments. It also exposes
+`silverman_bandwidth(...)`, which returns the per-dimension Silverman widths
+used by the default kernel and marginal binning helpers:
 
 ```python
 import numpy as np
 
-from fgx.mathing.localiting import DeltaLocality, UniformLocality
+from fgx.mathing.localiting import DeltaLocality, UniformLocality, silverman_bandwidth
 
 point1 = np.array([0.0, 0.0])
 point2 = np.array([0.1, 0.1])
+data = np.array([[0.0, 1.0], [1.0, 3.0], [2.0, 5.0]])
 
 uniform = UniformLocality(0.5)
 delta = DeltaLocality(0.2)
+widths = silverman_bandwidth(data)
 
 assert uniform(point1, point2) == 0.5
 assert delta(point1, point2) == 1.0
+assert widths.shape == (2,)
 ```
 
 ## Kernel Locality
@@ -66,6 +192,7 @@ dimension into bins and compares points through bin co-location:
 import numpy as np
 
 from fgx.mathing.localiting.marginalizing import (
+    BinLimits,
     DimensionIndependence,
     Limits,
     MarginalLocality,
@@ -90,11 +217,17 @@ locality = MarginalLocality.from_distance(
 
 score = locality(np.array([-0.5, 0.8]), np.array([0.2, 3.0]))
 assert 0.0 <= score <= 1.0
+
+bin_limits = BinLimits.from_silverman(data)
+reused_locality = MarginalLocality.from_bin_limits(bin_limits, smoothness=0.3)
+assert reused_locality(np.array([0.1, 0.2]), np.array([0.2, 0.4])) == 1.0
 ```
 
 - `smoothness` sets the value returned when points are in different bins.
 - `dimension_independence` controls whether dimensions combine by average or product.
 - `limits` controls out-of-range behavior (`zero`, `last`, `extended`).
+- `BinLimits` lets you reuse breakpoint arrays when multiple components need the
+  same discretization.
 
 ## Random Generation
 
@@ -215,3 +348,20 @@ assert resampled.shape == (4, 1)
 
 For histogram-based distributions, the configured `MarginalLocality` must
 define bins that cover the stored sample corpus.
+
+## Visualizing Colors
+
+The `fgx.visualizing` package exposes a small color API plus a runtime registry
+for project-specific named colors:
+
+```python
+from fgx.visualizing import Color, ColorRegistry
+
+ColorRegistry().register("brand", (0.2, 0.3, 0.4, 0.9))
+
+brand = Color.from_name("brand")
+accent = Color.from_name("red")  # falls back to matplotlib named colors
+
+assert brand.to_hex() == "#334c66e6"
+assert accent.to_rgb() == (255, 0, 0)
+```

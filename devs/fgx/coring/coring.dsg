@@ -1,0 +1,12 @@
+# coring
+
+Module `coring` contains the main classes that implements the logic to configure and generate the main statistical data related with feature attribution explanations.
+
+It is divided in 3 main parts:
+
+- Configuration: set of classes to configure the coring process.
+- LocalityContext: class that stores localities and manages localities.
+- PredictionContext: class that stores predictions and manages predictions.
+
+The main class that holds all together is `ExplanationContext`, which will be the main interface for users to interact with the coring process. It will hold a `LocalityContext` and a `PredictionContext`, and will provide methods to configure them and to generate explanations.
+This class generates `FGXplanation` objects, which are the main output of the coring process and contain all the information about the localities, predictions and explanations.

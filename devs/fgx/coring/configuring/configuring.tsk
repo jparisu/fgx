@@ -1,0 +1,37 @@
+# configuring — task ledger
+
+## Build
+
+[x] implement `ConfigurationContext` storing a `BaseConfiguration` and a `list[FeatureConfiguration]`
+[x] implement `features_to_study()` returning the `study_feature` names from the `FeatureConfiguration` list
+[x] implement `non_study_features()` returning dataset features not in `features_to_study()`
+[x] implement `virtual_dataframe()` expanding the reference dataset by setting each study feature to each of its candidate values; non-study features retain their original row values
+[x] implement `get_grid()` returning a `Grid` with one axis per study feature (its candidate values) plus one integer index axis for the dataset rows
+[x] implement `get_grid_predictions()` returning a `HyperSpace` of model predictions over the grid, shaped `(F1 × … × Fn × N)`; delegate prediction to `BaseConfiguration.predict`
+[x] validate that each `FeatureConfiguration.study_feature` is present in `BaseConfiguration.features()`
+
+## Test
+
+[x] test `features_to_study()` returns names in the same order as the `FeatureConfiguration` list
+[x] test `non_study_features()` is the complement of `features_to_study()` within `BaseConfiguration.features()`
+[x] test `virtual_dataframe()`: row count equals product of all `feature_values` lengths times dataset size
+[x] test `virtual_dataframe()`: non-study feature values are taken from the original dataset rows
+[x] test `get_grid()`: shape matches `(len(values_F1), …, len(values_Fn), N)`
+[x] test `get_grid()`: axis keys match `features_to_study()` plus a dataset-index axis
+[x] test `get_grid_predictions()`: shape aligns with `get_grid()` shape
+[x] test edge case: single study feature
+[x] test edge case: all dataset features are study features
+[x] test error case: `FeatureConfiguration.study_feature` not in `BaseConfiguration.features()`
+
+## Source
+
+[x] place `ConfigurationContext` in `configuring/ConfigurationContext.py`
+[x] export `ConfigurationContext` from `configuring/__init__.py`
+[x] verify `ConfigurationContext` is importable from `fgx.coring.configuring`
+
+## Docs
+
+[x] write class-level and constructor docstrings for `ConfigurationContext`
+[x] document the virtual dataset expansion logic in `virtual_dataframe()`
+[x] document the grid axis ordering in `get_grid()`
+[x] write module docstring for `configuring/__init__.py`

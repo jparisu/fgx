@@ -12,6 +12,7 @@ from fgx.mathing.localiting.marginalizing._shared import (
     DimensionIndependence,
     Limits,
 )
+from fgx.mathing.localiting.marginalizing.BinLimits import BinLimits
 
 if TYPE_CHECKING:
     from numpy import ndarray
@@ -25,12 +26,13 @@ class MarginalLocality(Locality):
     The class stores one array of breakpoints per dimension. For each dimension,
     the locality contribution is ``1.0`` when both points fall in the same bin,
     and ``smoothness`` otherwise. Per-dimension contributions are then combined
-    either by average (``addition``) or product (``multiplication``).
+    either by average (``addition``) or product (``multiplication``). Breakpoint
+    arrays can be provided directly or through :class:`BinLimits`.
     """
 
     def __init__(
         self,
-        bin_limits: list[ndarray],
+        bin_limits: list[ndarray] | BinLimits,
         smoothness: float = 0.0,
         dimension_independence: DimensionIndependence | str = DimensionIndependence.ADDITION,
         limits: Limits | str = Limits.ZERO,
@@ -38,8 +40,9 @@ class MarginalLocality(Locality):
         """Initialize a marginal locality with per-dimension bin limits.
 
         Args:
-            bin_limits: Per-dimension breakpoint arrays. Each array defines a
-                partition with ``n`` bins using ``n + 1`` ordered breakpoints.
+            bin_limits: Per-dimension breakpoint arrays or a
+                :class:`BinLimits` instance. Each dimension defines a partition
+                with ``n`` bins using ``n + 1`` ordered breakpoints.
             smoothness: Locality used when points fall in different bins.
                 It must lie in ``[0.0, 1.0]``.
             dimension_independence: Per-dimension aggregation strategy.
@@ -55,7 +58,8 @@ class MarginalLocality(Locality):
 
         dimension_mode = DimensionIndependence(dimension_independence)
         limits_mode = Limits(limits)
-        validated_limits = _validate_bin_limits(bin_limits)
+        raw_bin_limits = bin_limits.limits if isinstance(bin_limits, BinLimits) else bin_limits
+        validated_limits = _validate_bin_limits(raw_bin_limits)
 
         self._bin_limits = validated_limits
         self._smoothness = float(smoothness)
@@ -172,6 +176,29 @@ class MarginalLocality(Locality):
 
         return cls(
             bin_limits=limits_per_dim,
+            smoothness=smoothness,
+            dimension_independence=dimension_independence,
+            limits=limits,
+        )
+
+    @classmethod
+    def from_bin_limits(
+        cls,
+        bin_limits: BinLimits,
+        smoothness: float = 0.0,
+        dimension_independence: DimensionIndependence | str = DimensionIndependence.ADDITION,
+        limits: Limits | str = Limits.ZERO,
+    ) -> MarginalLocality:
+        """Build a marginal locality from a :class:`BinLimits` instance.
+
+        Args:
+            bin_limits: Reusable per-dimension breakpoint arrays.
+            smoothness: Locality value for different bins.
+            dimension_independence: Aggregation policy across dimensions.
+            limits: Out-of-range policy.
+        """
+        return cls(
+            bin_limits=bin_limits,
             smoothness=smoothness,
             dimension_independence=dimension_independence,
             limits=limits,

@@ -1,0 +1,75 @@
+# coloring
+
+Module providing color utilities for the `visualizing` package.
+
+# Purpose
+
+Offer a single, consistent API to create, convert, blend, and inspect colors
+throughout the library. All internal color values are normalised RGBA tuples so
+that downstream visualisation code never needs to deal with mixed formats.
+
+# Scope
+
+- `Color` — immutable value object that stores a color as a 4-tuple of floats
+  in the range [0, 1] (R, G, B, A) and exposes conversion and manipulation
+  methods. See `Coloring.dsg` for the full method specification.
+- `ColorRegistry` — module-level singleton that maps string names to RGBA
+  tuples. Used by `Color.from_name`. See `ColorRegistry.dsg`.
+
+Out of scope: palette generation, gradient interpolation beyond `blend`, and
+backend-specific colour adapters.
+
+# Structure
+
+```
+src/fgx/visualizing/coloring/
+    __init__.py          # exports Color and ColorRegistry
+    Color.py             # Color class (one class per file convention)
+    ColorRegistry.py     # module-level GenericSingleton instance
+```
+
+# Interfaces
+
+Public surface exported from `__init__.py`:
+- `Color`
+- `ColorRegistry` (the singleton instance, not the class)
+
+# Reuse
+
+- `ColorRegistry` is built on `GenericSingleton[tuple]` and
+  `GenericRegistry[tuple]` from `fgx.utilizing.structuring`. No registry
+  logic should be reimplemented inside `coloring`.
+- Named color resolution and palette sampling delegate to `matplotlib.colors`
+  so the library does not maintain its own colour database. This keeps
+  `matplotlib` as the single source of truth for CSS/named colours and
+  continuous palettes (viridis, plasma, etc.).
+
+# Workflows
+
+1. **Named color** — `Color.from_name("red")` calls `ColorRegistry().get("red")`.
+   If the name is absent the registry falls back to `matplotlib.colors.to_rgba`.
+   Custom names registered via `ColorRegistry().register(name, rgba)` take
+   priority over the matplotlib fallback.
+
+2. **Palette color** — `Color.from_palette("viridis", 0.5)` samples
+   `matplotlib.cm.get_cmap("viridis")(0.5)` directly. The discrete overload
+   `Color.from_palette("viridis", 2, 5)` maps index/amount to a float position
+   before sampling.
+
+3. **Conversion** — all `to_*` methods accept the internal RGBA tuple and
+   return the target format. They are pure functions with no side effects.
+
+# Constraints
+
+- `Color` stores RGBA as `tuple[float, float, float, float]`; no mutable state.
+- All channel values must remain in [0, 1] after construction and manipulation.
+- `lighten` and `blend` must clamp results to [0, 1] rather than raise.
+- `matplotlib` is already a dependency of the broader library; adding it here
+  does not introduce a new dependency.
+
+# Open Questions
+
+- Should `Color` be a `NamedTuple` or a plain `dataclass(frozen=True)`?
+  A `NamedTuple` allows unpacking and direct indexing; a frozen dataclass
+  is more idiomatic. Decision left to the implementation agent.
+- Should `from_palette` raise for out-of-range float positions, or clamp silently?

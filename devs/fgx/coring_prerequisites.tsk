@@ -1,0 +1,24 @@
+# coring prerequisites — task ledger
+
+Changes to existing modules required before implementing `coring`.
+Delete this file once all tasks are complete and `coring` implementation begins.
+
+## silverman ratio
+
+[x] extract the per-dimension Silverman bandwidth computation from `Bandwidth.from_silverman`
+   into a standalone function `silverman_bandwidth(data: ndarray) -> ndarray` in `mathing/localiting/`
+[x] expose `silverman_bandwidth` from `fgx.mathing.localiting`
+[x] update `Bandwidth.from_silverman` to delegate to `silverman_bandwidth` so behaviour is unchanged
+[x] add unit tests for `silverman_bandwidth` as a standalone function
+
+## BinLimits
+
+[x] implement `BinLimits` class in `mathing/localiting/marginalizing/` (see BinLimits.tsk)
+[x] implement `BinLimits.from_silverman` using `silverman_bandwidth` to set per-dimension bin widths
+
+## MarginalLocality update
+
+[x] update `MarginalLocality` constructor to accept a `BinLimits` instance in addition to the existing `list[ndarray]`
+[x] add `MarginalLocality.from_bin_limits(bin_limits: BinLimits, ...) -> MarginalLocality` factory
+[x] verify existing factory methods (`from_bins`, `from_nbins`, `from_distance`) continue to work unchanged
+[x] add unit tests covering `MarginalLocality` construction from a `BinLimits` instance

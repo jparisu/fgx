@@ -1,0 +1,56 @@
+# spanning
+
+Elements that render filled areas between curves or under a single curve.
+
+# Classes
+
+## Area
+
+Primitive element. Renders a filled region between two y-value arrays over a shared x axis.
+
+Data: `x: Sequence[float]`, `y1: Sequence[float]`, `y2: Sequence[float]`
+Parameter class: `AreaParameter`
+Render: `ax.fill_between(x, y1, y2, ...)` / `go.Scatter` with `fill='tonexty'`
+
+## AreaParameter(DataPlotterParameter)
+
+Attributes:
+- `color: Color | None` — fill color.
+- `alpha: float | None` — fill opacity.
+- `edge_color: Color | None` — boundary line color; `None` means no visible edge.
+- `edge_width: float | None` — boundary line width.
+
+## AreaUnderCurve
+
+Derivative. Fills the area between a single curve and a horizontal baseline.
+
+Data: `x: Sequence[float]`, `y: Sequence[float]`, `baseline: float = 0.0`
+Parameter class: `AreaParameter`
+Render: delegates to the same logic as `Area` with `y2 = [baseline] * len(x)`.
+
+## AreaBetweenCurve
+
+Derivative. Fills the area between two named curves over a shared x axis. Semantically equivalent to `Area` but constructed from two explicit y-series.
+
+Data: `x: Sequence[float]`, `y1: Sequence[float]`, `y2: Sequence[float]`
+Parameter class: `AreaParameter`
+Render: identical to `Area`.
+
+## StackedArea
+
+Renders multiple filled bands stacked vertically over a shared x axis.
+
+Data: `x: Sequence[float]`, `ys: Sequence[Sequence[float]]` — each inner sequence is one series; bands are cumulative (series[i] stacks on top of series[i-1]).
+Parameter class: `StackedAreaParameter`
+Render: iterates cumulative sums and calls `fill_between` for each band / builds `go.Scatter` traces with `stackgroup`.
+
+## StackedAreaParameter(DataPlotterParameter)
+
+Attributes:
+- `colors: Sequence[Color] | None` — one color per band; must match `len(ys)` if set.
+- `alpha: float | None` — applied to all bands uniformly.
+
+# Constraints
+
+- All y-arrays must share the same length as `x`; validate at construction.
+- `StackedAreaParameter.colors` length must equal `len(ys)` when provided.

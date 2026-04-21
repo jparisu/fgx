@@ -1,0 +1,22 @@
+# basing
+
+Module `basing` simplifies the creation of configuration for model and dataset.
+
+`basing` contains `BaseConfiguration`, main abstract class that holds a model and a dataset.
+
+
+## Attributes
+
+- `model`: a function that given a pandas dataframe or numpy array returns a numpy array with the predictions.
+- `dataset`: a pandas dataframe or a numpy array with the data to explain. Only features, no class column.
+
+## Subclasses
+
+It can be specialized in `ClassificationBaseConfiguration` and `RegressionBaseConfiguration`, that will add some specific attributes and methods for each type of problem.
+
+## Methods
+
+- `features() -> list[str]`: return the list of feature names in the dataset. If the dataset is a numpy array, it will return a list of strings with the format "feature_{i}" where i is the index of the feature.
+- `get_real_predictions() -> dict[np.ndarray]`: return the predictions of the model on the dataset. This will be used to generate the explanations, and it will be cached to avoid recomputing it multiple times.
+- `classes() -> list[str]`: return the list of class names in the dataset. For regression, there is only one class "target".
+- `predict(X) -> dict[np.ndarray]` : given a dataset X, return the predictions of the model on it, for the different classes.

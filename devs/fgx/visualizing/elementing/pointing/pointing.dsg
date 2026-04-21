@@ -1,0 +1,58 @@
+# pointing
+
+Elements that render individual points or point clouds.
+
+# Classes
+
+## Point
+
+Renders a single (x, y) marker.
+
+Data: `x: float`, `y: float`
+Parameter class: `PointParameter`
+Render: `ax.plot([x], [y], ...)` / `go.Scatter(x=[x], y=[y], mode='markers', ...)`
+
+## PointParameter(DataPlotterParameter)
+
+Attributes:
+- `color: Color | None` — marker fill color.
+- `size: float | None` — marker size in points.
+- `marker: str | None` — marker shape (matplotlib marker string or plotly symbol name).
+- `alpha: float | None` — overall opacity in [0, 1].
+
+## Scatter
+
+Renders N points from parallel coordinate arrays.
+
+Data: `x: Sequence[float]`, `y: Sequence[float]`
+Parameter class: `ScatterParameter`
+Render: `ax.scatter(x, y, ...)` / `go.Scatter(x, y, mode='markers', ...)`
+
+## ScatterParameter(PointParameter)
+
+Inherits `color`, `size`, `marker`, `alpha` from `PointParameter`.
+
+Additional attributes:
+- `sizes: Sequence[float] | None` — per-point marker sizes; overrides `size` if set.
+- `colors: Sequence[Color] | None` — per-point colors; overrides `color` if set.
+
+## ErrorBar
+
+Renders N points with optional horizontal and/or vertical error bars.
+
+Data: `x: Sequence[float]`, `y: Sequence[float]`, `xerr: Sequence[float] | float | None = None`, `yerr: Sequence[float] | float | None = None`
+Parameter class: `ErrorBarParameter`
+Render: `ax.errorbar(x, y, xerr, yerr, ...)` / `go.Scatter` with `error_x` / `error_y`
+
+## ErrorBarParameter(DataPlotterParameter)
+
+Attributes:
+- `color: Color | None`
+- `linewidth: float | None` — width of the error-bar lines.
+- `capsize: float | None` — cap length at bar ends.
+- `alpha: float | None`
+
+# Constraints
+
+- `Scatter` with `sizes` or `colors` must validate that their length matches `x` and `y`.
+- `ErrorBar` with array `xerr`/`yerr` must validate lengths match `x` and `y`.

@@ -1,0 +1,8 @@
+[] implement LineParameter with color, linewidth, linestyle, alpha attributes in src/fgx/visualizing/elementing/lining/
+[] implement Line holding x, y arrays; render via ax.plot / go.Scatter mode='lines'
+[] implement WeightedWidthLineParameter with color, alpha attributes
+[] implement WeightedWidthLine holding x, y, widths arrays; validate len(widths)==len(x)-1 at construction; render via matplotlib LineCollection and plotly per-segment Scatter traces
+[] implement WeightedOpacityLineParameter with color, linewidth attributes
+[] implement WeightedOpacityLine holding x, y, weights arrays; validate len(weights)==len(x)-1; render via matplotlib LineCollection with per-segment alpha and plotly per-segment traces
+[] export Line, LineParameter, WeightedWidthLine, WeightedWidthLineParameter, WeightedOpacityLine, WeightedOpacityLineParameter from lining/__init__.py
+[] write unit tests for each class covering at least 2 success paths, 1 edge case, and 1 error case

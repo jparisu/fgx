@@ -1,0 +1,40 @@
+# canvasing
+
+Thin wrappers that give render methods a typed surface to draw onto. Callers own figure and axis creation; this module only wraps existing objects.
+
+# Classes
+
+## Canvas (abstract)
+
+Base wrapper for a backend axis/figure pair.
+
+Methods:
+- `save(path: str) -> None` — persist the figure to a file.
+- `show() -> None` — display the figure.
+
+## MatplotlibCanvas(Canvas)
+
+Wraps a `matplotlib.axes.Axes` (and its parent figure).
+
+Constructor: `MatplotlibCanvas(ax: matplotlib.axes.Axes)`
+
+Accessor: `ax() -> matplotlib.axes.Axes`
+
+`save` delegates to `ax.figure.savefig(path)`.
+`show` delegates to `ax.figure.show()`.
+
+## PlotlyCanvas(Canvas)
+
+Wraps a `plotly.graph_objects.Figure`.
+
+Constructor: `PlotlyCanvas(fig: plotly.graph_objects.Figure)`
+
+Accessor: `fig() -> plotly.graph_objects.Figure`
+
+`save` delegates to `fig.write_image(path)`.
+`show` delegates to `fig.show()`.
+
+# Constraints
+
+- Canvas classes never create figures or axes.
+- No layout, styling, or tick configuration logic belongs here.

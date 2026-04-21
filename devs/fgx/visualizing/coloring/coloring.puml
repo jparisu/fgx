@@ -1,0 +1,45 @@
+@startuml coloring
+
+skinparam classAttributeIconSize 0
+
+package "fgx.utilizing.structuring" {
+    class "GenericRegistry<T>" as GenericRegistry
+    class "GenericSingleton<T>" as GenericSingleton
+    GenericSingleton --> GenericRegistry : creates / wraps
+}
+
+package "fgx.visualizing.coloring" {
+
+    class Color {
+        - _rgba : tuple[float, float, float, float]
+        + {static} from_name(name: str) : Color
+        + {static} from_hex(hex: str) : Color
+        + {static} from_rgb(rgb: tuple[int,int,int]) : Color
+        + {static} from_rgba(rgba: tuple[int,int,int,int]) : Color
+        + {static} from_palette(palette: str, position: float) : Color
+        + {static} from_palette(palette: str, index: int, amount: int) : Color
+        + to_rgba() : tuple[float,float,float,float]
+        + to_hex() : str
+        + to_rgb() : tuple[int,int,int]
+        + to_rgba255() : tuple[int,int,int,int]
+        + blend(other: Color, alpha: float) : Color
+        + set_opacity(alpha: float) : Color
+        + lighten(amount: float) : Color
+    }
+
+    object "ColorRegistry" as ColorRegistryInstance <<module-level singleton>> {
+        GenericSingleton(tuple)
+    }
+
+    Color ..> ColorRegistryInstance : from_name uses
+    ColorRegistryInstance --|> GenericSingleton
+}
+
+note right of ColorRegistryInstance
+  Module-level instance:
+  ColorRegistry = GenericSingleton(tuple)
+  Maps str → RGBA tuple[float,float,float,float]
+  Falls back to matplotlib.colors.to_rgba
+end note
+
+@enduml

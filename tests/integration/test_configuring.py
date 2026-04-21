@@ -1,0 +1,45 @@
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+
+from fgx.coring.configuring import ConfigurationContext
+from fgx.coring.configuring.basing import RegressionBaseConfiguration
+from fgx.coring.configuring.featuring import (
+    CategoricalFeatureConfiguration,
+    NumericalFeatureConfiguration,
+)
+
+
+def test_configuration_context_is_importable_from_public_module() -> None:
+    assert ConfigurationContext.__name__ == "ConfigurationContext"
+
+
+def test_configuring_end_to_end_virtual_dataset_and_predictions_workflow() -> None:
+    dataset = pd.DataFrame(
+        {
+            "age": [10.0, 20.0],
+            "income": [100.0, 200.0],
+            "city": ["A", "B"],
+        }
+    )
+    base_configuration = RegressionBaseConfiguration(
+        model=lambda X: X["age"].to_numpy(dtype=float) - X["income"].to_numpy(dtype=float),
+        dataset=dataset,
+    )
+    context = ConfigurationContext(
+        base_configuration=base_configuration,
+        feature_configurations=[
+            NumericalFeatureConfiguration("age", np.array([0.0, 5.0])),
+            CategoricalFeatureConfiguration("city", np.array(["X", "Y"], dtype=object)),
+        ],
+    )
+
+    virtual = context.virtual_dataframe()
+    grid = context.get_grid()
+    predictions = context.get_grid_predictions()
+
+    assert len(virtual) == 2 * 2 * len(dataset)
+    assert grid.keys() == ("age", "city", "dataset_index")
+    assert predictions.shape() == (2, 2, len(dataset))
+    assert predictions[1, 0, 1] == {"target": -195.0}

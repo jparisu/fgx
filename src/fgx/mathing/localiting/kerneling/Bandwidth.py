@@ -7,6 +7,8 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from fgx.mathing.localiting.silverman_bandwidth import silverman_bandwidth
+
 if TYPE_CHECKING:
     from numpy import ndarray
 else:
@@ -93,10 +95,7 @@ class Bandwidth:
         ``h_j = 1.06 * s_j * n^(-1/5)``, where ``s_j`` is the sample standard
         deviation of that dimension and ``n`` is the number of samples.
         """
-        samples = _coerce_sample_matrix(data)
-        sample_count = samples.shape[0]
-        diagonal = 1.06 * np.std(samples, axis=0, ddof=1) * sample_count ** (-1.0 / 5.0)
-        return cls.from_diagonal(diagonal)
+        return cls.from_diagonal(silverman_bandwidth(data))
 
     @classmethod
     def from_std(cls, data: ndarray, factor: float) -> Bandwidth:
