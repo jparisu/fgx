@@ -1,0 +1,177 @@
+from __future__ import annotations
+
+import importlib
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from fgx.coring.configuring import ConfigurationContext
+from fgx.coring.configuring.basing import (
+    ClassificationBaseConfiguration,
+    RegressionBaseConfiguration,
+)
+from fgx.coring.configuring.featuring import NumericalFeatureConfiguration
+from fgx.mathing.localiting import Locality, UniformLocality
+from fgx.validating import ValidationConfiguration, ValidationRunner, ValidationSuite
+from fgx.validating.reporting import ClassificationReport, RegressionReport, Report
+
+
+def _regression_base_configuration(values: list[float]) -> RegressionBaseConfiguration:
+    dataset = pd.DataFrame({"x": values})
+    return RegressionBaseConfiguration(
+        model=lambda X: X["x"].to_numpy(dtype=float),
+        dataset=dataset,
+    )
+
+
+def _regression_configuration(
+    values: list[float], locality: Locality | Any, k: int = -1
+) -> ValidationConfiguration:
+    return ValidationConfiguration(
+        base_configuration=_regression_base_configuration(values),
+        locality=locality,
+        feature_configurations=[NumericalFeatureConfiguration("x", np.array(values, dtype=float))],
+        k=k,
+        statistic="mean",
+    )
+
+
+def test_validation_runner_run_returns_regression_report_with_loo_points() -> None:
+    configuration = _regression_configuration([1.0, 2.0, 3.0], UniformLocality())
+    suite = ValidationSuite(_configurations=[configuration])
+
+    reports = ValidationRunner().run(suite)
+
+    assert len(reports) == 1
+    assert isinstance(reports[0], RegressionReport)
+    assert reports[0].n_points == 3
+
+
+def test_validation_runner_resolves_locality_factory_per_fold() -> None:
+    seen_train_sizes: list[int] = []
+
+    def locality_factory(base_configuration: RegressionBaseConfiguration) -> Locality:
+        seen_train_sizes.append(len(base_configuration.dataset))
+        return UniformLocality()
+
+    configuration = _regression_configuration([1.0, 2.0, 3.0, 4.0], locality_factory)
+
+    ValidationRunner().run(ValidationSuite(_configurations=[configuration]))
+
+    assert len(seen_train_sizes) == 4
+    assert seen_train_sizes == [3, 3, 3, 3]
+
+
+def test_validation_runner_rebuilds_configuration_context_for_each_fold(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    constructed_contexts: list[ConfigurationContext] = []
+    original_context = ConfigurationContext
+
+    class TrackingConfigurationContext(ConfigurationContext):
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            super().__init__(*args, **kwargs)
+            constructed_contexts.append(self)
+
+    runner_module = importlib.import_module("fgx.validating.ValidationRunner")
+    monkeypatch.setattr(
+        runner_module,
+        "ConfigurationContext",
+        TrackingConfigurationContext,
+        raising=False,
+    )
+
+    configuration = _regression_configuration([1.0, 2.0, 3.0, 4.0], UniformLocality())
+    ValidationRunner().run(ValidationSuite(_configurations=[configuration]))
+
+    assert len(constructed_contexts) == 4
+    assert len({id(context) for context in constructed_contexts}) == 4
+    assert original_context is not TrackingConfigurationContext
+
+
+def test_report_errors_matches_explanation_minus_actual_elementwise() -> None:
+    report = RegressionReport(_regression_configuration([1.0, 2.0], UniformLocality(), k=2))
+    report.add_point(explanation_value=3.0, actual_value=1.5, weight_sum=2.0, feature_coords={"x": 1.0})
+    report.add_point(explanation_value=4.0, actual_value=2.5, weight_sum=2.0, feature_coords={"x": 2.0})
+
+    np.testing.assert_allclose(
+        report.errors(),
+        report.explanation_values() - report.actual_values(),
+    )
+
+
+def test_report_save_load_round_trip_preserves_data(tmp_path: Path) -> None:
+    report = RegressionReport(_regression_configuration([1.0, 2.0], UniformLocality(), k=2))
+    report.add_point(
+        explanation_value=1.25,
+        actual_value=1.0,
+        weight_sum=4.0,
+        feature_coords={"x": 1.0},
+    )
+    report.add_point(
+        explanation_value=2.5,
+        actual_value=2.0,
+        weight_sum=5.0,
+        feature_coords={"x": 2.0},
+    )
+
+    destination = tmp_path / "fold_report.npz"
+    report.save(destination)
+    loaded = Report.load(destination)
+
+    assert isinstance(loaded, RegressionReport)
+    np.testing.assert_allclose(loaded.explanation_values(), report.explanation_values())
+    np.testing.assert_allclose(loaded.actual_values(), report.actual_values())
+    np.testing.assert_allclose(loaded.weight_sums(), report.weight_sums())
+    np.testing.assert_allclose(loaded.feature_coords("x"), report.feature_coords("x"))
+
+
+def test_regression_report_mae_and_rmse_match_manual_reference() -> None:
+    report = RegressionReport(_regression_configuration([1.0, 2.0, 3.0], UniformLocality(), k=3))
+    report.add_point(explanation_value=1.5, actual_value=1.0, weight_sum=1.0, feature_coords={"x": 1.0})
+    report.add_point(explanation_value=1.0, actual_value=2.0, weight_sum=1.0, feature_coords={"x": 2.0})
+    report.add_point(explanation_value=4.0, actual_value=3.0, weight_sum=1.0, feature_coords={"x": 3.0})
+
+    assert report.mae() == pytest.approx((0.5 + 1.0 + 1.0) / 3.0)
+    assert report.rmse() == pytest.approx(np.sqrt((0.25 + 1.0 + 1.0) / 3.0))
+
+
+def test_classification_report_accuracy_matches_known_reference() -> None:
+    dataset = pd.DataFrame({"x": [0.0, 1.0]})
+    base_configuration = ClassificationBaseConfiguration(
+        model=lambda X: np.column_stack((1.0 - X["x"].to_numpy(), X["x"].to_numpy())),
+        dataset=dataset,
+        class_names=["neg", "pos"],
+    )
+    configuration = ValidationConfiguration(
+        base_configuration=base_configuration,
+        locality=UniformLocality(),
+        feature_configurations=[NumericalFeatureConfiguration("x", np.array([0.0, 1.0]))],
+        k=2,
+        statistic="mean",
+    )
+
+    report = ClassificationReport(configuration)
+    report.add_point(
+        explanation_value=np.array([0.8, 0.2]),
+        actual_value=np.array([0.9, 0.1]),
+        weight_sum=1.0,
+        feature_coords={"x": 0.0},
+    )
+    report.add_point(
+        explanation_value=np.array([0.4, 0.6]),
+        actual_value=np.array([0.3, 0.7]),
+        weight_sum=1.0,
+        feature_coords={"x": 1.0},
+    )
+    report.add_point(
+        explanation_value=np.array([0.7, 0.3]),
+        actual_value=np.array([0.2, 0.8]),
+        weight_sum=1.0,
+        feature_coords={"x": 1.0},
+    )
+
+    assert report.accuracy() == pytest.approx(2.0 / 3.0)

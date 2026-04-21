@@ -23,9 +23,11 @@ classifiers = [
 ]
 dependencies = [
   "PyYAML>=6.0",
+  "matplotlib>=3.8.0",
   "numpy>=1.26.0",
   "pandas>=2.2.0",
   "plotly>=5.0.0",
+  "scikit-learn>=1.5.0",
 ]
 
 [project.urls]
@@ -99,6 +101,10 @@ strict = true
 warn_unused_configs = true
 mypy_path = "src"
 packages = ["fgx"]
+
+[[tool.mypy.overrides]]
+module = ["sklearn.*"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 addopts = "-ra"

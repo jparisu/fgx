@@ -1,0 +1,62 @@
+# DatasetAsset
+
+## Purpose
+
+`DatasetAsset` is the common interface for datasets that can feed model-building
+and explanation workflows.
+
+It represents one named dataset with:
+
+- a feature dataframe
+- a target series
+- lightweight metadata describing the task type and column names
+
+## Responsibilities
+
+- expose feature-only data in the shape required by `BaseConfiguration`
+- preserve the target separately for training and evaluation use cases
+- provide a stable, explicit accessor surface for users and higher-level helpers
+- shield callers from whether the data came from a generator, sklearn loader,
+  or repository resource file
+
+## Interfaces
+
+- `feature_dataframe() -> pd.DataFrame`: return only the input features
+- `target_series() -> pd.Series`: return the supervised target
+- `full_dataframe() -> pd.DataFrame`: return features plus target column
+- `columns() -> list[str]`: return feature column names only
+- `target_column() -> str`: return the target column name
+- `problem_type() -> str`: return either classification or regression
+
+Optional metadata helpers may later include:
+
+- `name() -> str`
+- `description() -> str`
+- `class_names() -> list[str] | None`
+
+## Boundaries
+
+- `DatasetAsset` does not train models
+- `DatasetAsset` does not create `BaseConfiguration` directly
+- `DatasetAsset` does not decide which feature configurations to use for explanations
+
+## Variants
+
+Expected subclasses:
+
+- toy dataset assets for deterministic or parameterized synthetic data
+- sklearn-backed known dataset assets
+- resource-backed dataset assets reading CSV files from `resources/`
+
+## Constraints
+
+- feature access must remain deterministic and preserve column order
+- `full_dataframe()` should append or merge the target under `target_column()`
+- target values should preserve their semantic type as much as pandas allows
+- dataset assets should be immutable or effectively immutable after construction
+
+## Reuse
+
+The interface is designed so that `DatasetPipeline` can consume any asset
+without knowing whether it is classification or regression until
+`problem_type()` is queried.

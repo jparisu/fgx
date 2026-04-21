@@ -1,0 +1,93 @@
+# reporting
+
+## Purpose
+
+Stores the results of one validation run and exposes metrics and access patterns for analysis. One `Report` corresponds to one `ValidationConfiguration`.
+
+## Class Hierarchy
+
+```
+Report  (abstract base)
+├── ClassificationReport
+└── RegressionReport
+```
+
+The concrete class is selected by `ValidationRunner` based on the `BaseConfiguration` subtype: `ClassificationBaseConfiguration` → `ClassificationReport`, `RegressionBaseConfiguration` → `RegressionReport`.
+
+---
+
+## Report (base)
+
+### Responsibilities
+
+- Accumulate per-point results as the runner adds them fold by fold.
+- Provide access to raw per-point arrays: `explanation_values`, `actual_values`, `weight_sums`, and per-feature coordinate arrays.
+- Expose general error metrics and error distribution access.
+- Optionally persist fold results to disk (auto-save); support loading a saved report back into memory.
+
+### Per-point data
+
+Each data point stored in the report carries:
+
+| Field | Shape | Description |
+|---|---|---|
+| `explanation_value` | `(n_classes,)` or scalar | Weighted statistic of predictions over the explanation grid. Probabilities for classification, scalar for regression. |
+| `actual_value` | `(n_classes,)` or scalar | Model's prediction at the full test point (all features visible). |
+| `weight_sum` | scalar | Sum of locality weights over all grid points for this test point. Reflects how "supported" the explanation is by the basing data. |
+| `feature_coords` | `dict[str, Any]` | Values of `features_to_study` for this test point. Used for regional error analysis. |
+
+### Key methods (base)
+
+- `explanation_values() → ndarray` — all explanation values stacked, shape `(n_points, n_classes)` or `(n_points,)`.
+- `actual_values() → ndarray` — all actual values stacked, same shape.
+- `weight_sums() → ndarray` — all weight sums, shape `(n_points,)`.
+- `feature_coords(feature: str) → ndarray` — coordinate values for one study feature across all points, shape `(n_points,)`.
+- `errors() → ndarray` — element-wise difference `explanation_values - actual_values`.
+- `save(path: Path) → None` — serialize to disk.
+- `load(path: Path) → Report` — class method, deserialize from disk.
+
+### Persistence
+
+- When `save_path` is provided to `ValidationRunner`, the report is saved incrementally: one file per fold appended after each fold completes.
+- Persistence is optional; small runs may keep everything in RAM.
+- The file format should be efficient for numerical arrays (e.g., numpy `.npz` or similar); the exact format is left to the implementation.
+
+---
+
+## ClassificationReport
+
+### Responsibilities
+
+- Extend `Report` with classification-specific metrics computed from the stored probability arrays.
+- All classification metrics are derived by argmax-ing `explanation_values` and `actual_values`; raw probabilities are preserved for threshold-dependent analysis.
+
+### Key additional methods
+
+- `accuracy() → float`
+- `f1_score(class_label: str | int, average: str = "macro") → float`
+- `precision(class_label: str | int) → float`
+- `recall(class_label: str | int) → float`
+- `confusion_matrix() → ndarray`
+
+---
+
+## RegressionReport
+
+### Responsibilities
+
+- Extend `Report` with regression-specific metrics.
+
+### Key additional methods
+
+- `mae() → float` — mean absolute error.
+- `rmse() → float` — root mean squared error.
+- `r2() → float` — coefficient of determination.
+- `mean_error() → float` — signed mean error (bias).
+
+---
+
+## Dependencies
+
+- `ValidationConfiguration`
+- Standard numerical libraries (numpy, scipy) for metric computation.
+- `fgx.mathing.distributing.Distribution` — optionally, for wrapping the error distribution in a Distribution object.

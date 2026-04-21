@@ -1,0 +1,35 @@
+# ValidationConfiguration
+
+## Purpose
+
+Immutable value object that holds all parameters for a single validation run. One `ValidationConfiguration` maps to exactly one `Report`.
+
+## Responsibilities
+
+- Bundle a `BaseConfiguration`, a `Locality`, a list of `features_to_study`, a fold count `k`, and a `statistic` label into a single transferable object.
+- Provide a stable identity for each run so that `Report` objects and saved files can be associated back to their configuration.
+- Expose the configuration as read-only attributes; no mutation after construction.
+
+## Fields
+
+| Field | Type | Notes |
+|---|---|---|
+| `base_configuration` | `BaseConfiguration` | Dataset and model. Determines whether the report is Classification or Regression. |
+| `locality` | `Locality \| Callable[[BaseConfiguration], Locality]` | The locality strategy to evaluate in this run. A plain `Locality` instance is used directly; a callable receives the fold's `BaseConfiguration` and returns the concrete `Locality`, enabling dataset-dependent bandwidth computation (e.g., Silverman). |
+| `feature_configurations` | `list[FeatureConfiguration]` | Feature configurations for the features to study (removed from the test point, replaced with the explanation grid). Carry candidate grid values and categorical/numerical type. Created once from the full dataset and reused across folds. |
+| `k` | `int` | Number of folds. `-1` for Leave-One-Out. |
+| `statistic` | `str` | How to reduce the weighted prediction HyperPlane to a scalar per class. Supported values: `"mean"`, `"median"`, `"mode"`. |
+
+## Constraints and Assumptions
+
+- `feature_configurations` must be non-empty; feature names must be valid in the base configuration.
+- `k` must be either -1 (LOO) or a positive integer ≤ dataset size.
+- `statistic` must be one of the supported reduction labels (`"mean"`, `"median"`, `"mode"`); unknown values should raise at construction time.
+- The object is purely data; it holds no execution state and performs no computation.
+- When `locality` is a callable, it is resolved by `ValidationRunner` at fold time using the fold's `BaseConfiguration`. The callable must be deterministic given the same configuration.
+
+## Dependencies
+
+- `fgx.coring.configuring.BaseConfiguration`
+- `fgx.coring.configuring.FeatureConfiguration`
+- `fgx.mathing.localiting.Locality`

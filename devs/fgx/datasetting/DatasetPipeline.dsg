@@ -1,0 +1,58 @@
+# DatasetPipeline
+
+## Purpose
+
+`DatasetPipeline` is the main convenience object of `datasetting`.
+It connects a `DatasetAsset` with a `ModelBuilder` and exports a fitted,
+explanation-ready base configuration.
+
+## Responsibilities
+
+- hold one dataset asset and one model builder
+- coordinate training or callable validation through `fit()`
+- expose a prediction callable compatible with `BaseConfiguration`
+- build the correct `ClassificationBaseConfiguration` or
+  `RegressionBaseConfiguration`
+
+## Interfaces
+
+- `fit() -> DatasetPipeline`
+- `predict_callable() -> Callable[[pd.DataFrame | np.ndarray], np.ndarray]`
+- `base_configuration() -> BaseConfiguration`
+
+Optional convenience helpers may later include:
+
+- `dataset_asset() -> DatasetAsset`
+- `model_builder() -> ModelBuilder`
+- `is_fitted() -> bool`
+
+## Workflow
+
+1. Read the feature dataframe and target series from the dataset asset.
+2. Delegate fitting or callable preparation to the model builder.
+3. Cache the resulting prediction callable and any class metadata needed by
+   classification base configurations.
+4. On `base_configuration()`, instantiate the base configuration subtype that
+   matches `dataset.problem_type()`.
+
+## Boundaries
+
+- `DatasetPipeline` should not invent feature-study values
+- `DatasetPipeline` should not build `ConfigurationContext` automatically in the first version
+- `DatasetPipeline` should not expose estimator-specific methods directly
+
+## Reuse
+
+- use `ClassificationBaseConfiguration` when the dataset asset is classificatory
+- use `RegressionBaseConfiguration` when the dataset asset is regressory
+- reuse the current `BaseConfiguration.model` contract exactly so the rest of
+  `coring` remains unchanged
+
+## Constraints
+
+- `base_configuration()` should fail clearly when called before `fit()` if the
+  builder requires fitting
+- `predict_callable()` must accept either pandas dataframes or numpy arrays in
+  the same way current base configurations expect
+- classification pipelines should prefer probability-like outputs when supported,
+  because multi-class explanation workflows fit naturally with vector outputs

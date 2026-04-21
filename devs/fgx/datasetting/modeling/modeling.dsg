@@ -1,0 +1,63 @@
+# modeling
+
+## Purpose
+
+Submodule `modeling` defines how `datasetting` turns datasets into prediction
+callables usable by `BaseConfiguration`.
+
+## Responsibilities
+
+- define a common builder protocol for trainable and non-trainable models
+- encapsulate estimator fitting, prediction mode selection, and callable wrapping
+- expose classification metadata needed by `ClassificationBaseConfiguration`
+
+## Main classes
+
+- `ModelBuilder`: abstract interface for builder implementations
+- `SklearnModelBuilder`: estimator-backed builder using scikit-learn
+- `ClosedFormModelBuilder`: wrapper for explicit callables or formulas
+
+## Interfaces
+
+### `ModelBuilder`
+
+Common responsibilities:
+
+- fit or validate against `X` and `y`
+- return a prediction callable
+- report any class names needed for classification
+
+### `SklearnModelBuilder`
+
+Responsibilities:
+
+- accept an sklearn estimator instance
+- fit it on the dataset asset data
+- expose a callable using the selected prediction method
+
+Expected prediction mode behavior:
+
+- classification defaults to `predict_proba` when available
+- regression uses `predict`
+- explicit override is allowed when the caller needs a different estimator method
+
+### `ClosedFormModelBuilder`
+
+Responsibilities:
+
+- wrap a provided callable with the `BaseConfiguration.model` signature
+- optionally carry explicit class names for classification use cases
+- avoid training requirements
+
+## Reuse
+
+- integrate with the simple callable expectation documented in
+  `fgx.coring.configuring.basing.BaseConfiguration`
+- avoid estimator-specific logic outside this submodule
+
+## Constraints
+
+- the builder output must be normalized to numpy arrays
+- classification builders must keep class ordering stable
+- builders should expose clear errors when a requested prediction mode is not supported
+- the abstraction should remain small enough to support future non-sklearn builders

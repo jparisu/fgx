@@ -132,6 +132,48 @@ assert explanation.predictions.shape() == explanation.localities.shape()
 assert explanation.for_point(0).predictions.shape() == (2,)
 ```
 
+## Datasetting Workflow
+
+The `fgx.datasetting` package adds a concise dataset-to-pipeline-to-explanation
+path on top of the existing `coring` API:
+
+```python
+import numpy as np
+from sklearn.linear_model import LinearRegression
+
+from fgx.coring import ExplanationContext
+from fgx.coring.configuring import ConfigurationContext
+from fgx.coring.configuring.featuring import NumericalFeatureConfiguration
+from fgx.datasetting import DatasetPipeline
+from fgx.datasetting.modeling import SklearnModelBuilder
+from fgx.datasetting.regressing import ToyRegressionDatasetAsset
+
+dataset_asset = ToyRegressionDatasetAsset(
+    n_samples=25,
+    n_features=2,
+    noise=0.1,
+    random_state=42,
+)
+pipeline = DatasetPipeline(
+    dataset_asset=dataset_asset,
+    model_builder=SklearnModelBuilder(LinearRegression()),
+).fit()
+
+base_configuration = pipeline.base_configuration()
+feature_name = dataset_asset.columns()[0]
+feature_values = dataset_asset.feature_dataframe()[feature_name].to_numpy(dtype=float)
+
+configuration_context = ConfigurationContext(
+    base_configuration=base_configuration,
+    feature_configurations=[
+        NumericalFeatureConfiguration(feature_name, np.asarray(feature_values[:2], dtype=float)),
+    ],
+)
+explanation = ExplanationContext(configuration_context).generate("uniform")
+
+assert explanation.predictions.shape() == explanation.localities.shape()
+```
+
 ## Locality Primitives
 
 The `fgx.mathing.localiting` package provides a small locality interface and

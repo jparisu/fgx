@@ -1,0 +1,33 @@
+# validating — task 1: configuring
+
+Implement `ValidationConfiguration` and `ValidationSuite`.
+
+## Build
+
+[x] implement `ValidationConfiguration` as an immutable dataclass with fields:
+   `base_configuration: BaseConfiguration`, `locality: Locality | Callable[[BaseConfiguration], Locality]`,
+   `feature_configurations: list[FeatureConfiguration]`, `k: int`, `statistic: str`;
+   validate all fields at construction time (non-empty feature list, valid statistic string, valid k)
+[x] implement `ValidationSuite` with `from_product` class method that builds a combinatory product
+   over all parameter lists using itertools product; implement `__iter__` and `__len__`
+[x] ensure `from_product` accepts `localities` as `list[Locality | Callable[[BaseConfiguration], Locality]]`
+   so that dataset-dependent bandwidth factories and plain instances can be mixed freely
+
+## Test
+
+[x] test `ValidationConfiguration` raises on empty `feature_configurations`
+[x] test `ValidationConfiguration` raises on unsupported `statistic` string
+[x] test `ValidationConfiguration` raises on k=0 or k < -1
+[x] test `ValidationSuite.from_product` total length equals product of all list lengths
+[x] test `ValidationSuite.from_product` covers every combination (spot-check a few)
+[x] test `ValidationSuite` iterates in a consistent, deterministic order
+
+## Source
+
+[x] place `ValidationConfiguration.py` and `ValidationSuite.py` under `src/fgx/validating/`
+[x] export both from `fgx/validating/__init__.py`
+
+## Docs
+
+[x] write constructor docstring for `ValidationConfiguration` covering the factory-callable option for `locality`
+[x] write class docstring for `ValidationSuite` explaining the combinatory product contract

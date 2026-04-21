@@ -1,0 +1,60 @@
+# ValidationRunner
+
+## Purpose
+
+Orchestrates the full validation process. Iterates a `ValidationSuite`, executes each `ValidationConfiguration` via k-fold splitting and explanation generation, and collects the resulting `Report` objects.
+
+## Responsibilities
+
+- Accept a `ValidationSuite` (or a single `ValidationConfiguration` for convenience) and an optional `save_path`.
+- For each configuration, run k-fold cross-validation and populate a `Report`.
+- Rebuild `ConfigurationContext`, `LocalityContext`, and `PredictionContext` from scratch for every fold.
+- Dispatch to `ClassificationReport` or `RegressionReport` based on the `BaseConfiguration` subtype.
+- Auto-save fold results to disk if `save_path` is provided.
+- Return the full list of completed `Report` objects.
+
+## Interface
+
+```
+run(
+    suite     : ValidationSuite | ValidationConfiguration,
+    save_path : Path | None = None,
+) → list[Report]
+```
+
+## Execution Flow (per configuration)
+
+1. Split the dataset from `base_configuration` into k folds (LOO if k=-1).
+2. Create an empty `Report` (Classification or Regression) tagged with the current `ValidationConfiguration`.
+3. For each fold:
+   a. Build a `BaseConfiguration` restricted to the training subset.
+   b. Build `FeatureConfiguration` objects for each feature in `features_to_study`.
+   c. Construct `ConfigurationContext(train_base_config, feature_configs)`.
+   d. Construct `LocalityContext(configuration_context)` and `PredictionContext(configuration_context)`.
+   e. For each test point `p` in the held-out subset:
+      - Compute locality weights: `LocalityContext.weights(locality, p)` → `HyperPlane`.
+      - Fetch predictions: `PredictionContext.predictions()` → `HyperPlane`.
+      - Reduce to `explanation_value` using `statistic` (weighted mean / median / mode over the grid).
+      - Get `actual_value = base_configuration.predict(p)` using the full feature vector.
+      - Compute `weight_sum = sum of weights for p`.
+      - Extract `feature_coords = p[features_to_study]`.
+      - Call `report.add_point(explanation_value, actual_value, weight_sum, feature_coords)`.
+   f. If `save_path` is given, auto-save the fold result.
+4. Append the completed `Report` to the result list.
+
+## Design Notes
+
+- `ConfigurationContext` is always rebuilt from scratch per fold. Future work may reuse shared computation across folds or configurations, but correctness takes priority over efficiency now.
+- The runner holds no persistent state; calling `run` twice with the same suite produces independent results.
+- The split strategy (stratified vs. random) is an open question left for the implementation phase; a simple random split is acceptable for the first version.
+
+## Efficiency Note
+
+When studying multiple features simultaneously (e.g., `features_to_study = ["x_1", "x_2"]`) with LOO, the ConfigurationContext grid is built as a dense product over all feature value candidates, even though only the single test point's actual (x_1, x_2) values are relevant for the comparison. This is acceptable for the LOO case (grid reduces to one point per fold) but becomes wasteful with larger k or many study features. **This should be revisited before using non-LOO validation with multi-feature study sets.**
+
+## Dependencies
+
+- `ValidationConfiguration`, `ValidationSuite`
+- `fgx.coring.configuring`: `BaseConfiguration`, `FeatureConfiguration`, `ConfigurationContext`
+- `fgx.coring`: `LocalityContext`, `PredictionContext`
+- `fgx.validating.reporting`: `ClassificationReport`, `RegressionReport`

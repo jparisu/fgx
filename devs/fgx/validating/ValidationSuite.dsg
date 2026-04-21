@@ -1,0 +1,38 @@
+# ValidationSuite
+
+## Purpose
+
+An iterator over `ValidationConfiguration` objects built from the combinatory product of parameter lists. Enables running validation across a grid of settings (localities, feature sets, statistics, fold counts) without manually constructing each configuration.
+
+## Responsibilities
+
+- Accept lists of values for each configuration parameter.
+- Yield every combination as a `ValidationConfiguration` when iterated.
+- Report the total number of configurations via `__len__`.
+- Serve as the extension point for future smarter traversal strategies (e.g., adaptive, early-stopping, random sub-sampling of the product space).
+
+## Interface
+
+```
+from_product(
+    base_configurations   : list[BaseConfiguration],
+    localities            : list[Locality | Callable[[BaseConfiguration], Locality]],
+    feature_configurations : list[list[FeatureConfiguration]],
+    ks                    : list[int],
+    statistics            : list[str],
+) → ValidationSuite
+```
+
+- All parameters are lists of one or more values. A list of length 1 pins that dimension.
+- `__iter__` yields `ValidationConfiguration` objects in a deterministic order (itertools product ordering).
+- `__len__` returns the product of all list lengths.
+
+## Design Notes
+
+- `from_product` is the primary constructor. Direct instantiation may be offered for advanced cases (supplying an explicit list of `ValidationConfiguration` objects) but is not the common path.
+- The class acts as an iterator contract only; it carries no execution state.
+- Future traversal strategies (e.g., Bayesian optimization over the configuration space) should subclass or wrap `ValidationSuite` without changing the `ValidationRunner` interface.
+
+## Dependencies
+
+- `ValidationConfiguration`

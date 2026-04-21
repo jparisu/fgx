@@ -1,0 +1,37 @@
+# regressing
+
+## Purpose
+
+Submodule `regressing` contains dataset assets for regression tasks.
+
+## Responsibilities
+
+- provide regression-specific dataset assets with a unified accessor surface
+- expose both synthetic and known regression benchmarks
+- support one resource-backed dataset for repository-contained examples
+
+## Dataset families
+
+- `RegressionDatasetAsset`: common regression-specialized base
+- `ToyRegressionDatasetAsset`: small synthetic dataset generator
+- `DiabetesDatasetAsset`: sklearn-known dataset
+- `BikeSharingDatasetAsset`: CSV-backed dataset loaded from `resources/`
+
+## Reuse
+
+- sklearn-provided regression datasets should use sklearn bundled loaders
+- the bike-sharing asset should read a repository CSV file from `resources/`
+- all regression assets should expose a single target column compatible with
+  `RegressionBaseConfiguration`
+
+## Constraints
+
+- target values should remain numeric and one-dimensional
+- the resource path used by bike sharing should be repository-relative in
+  implementation and not baked as an absolute path
+- dataset assets should clearly document which column is used as the default target
+
+## Assumptions
+
+- the first bike-sharing version is intended as a testing and demonstration dataset
+- any preprocessing required to make the CSV usable should stay small and explicit

@@ -1,0 +1,72 @@
+@startuml
+skinparam classAttributeIconSize 0
+
+package "fgx.datasetting" {
+  abstract class DatasetAsset {
+    +feature_dataframe()
+    +target_series()
+    +full_dataframe()
+    +columns()
+    +target_column()
+    +problem_type()
+  }
+
+  class DatasetPipeline {
+    +fit()
+    +predict_callable()
+    +base_configuration()
+  }
+}
+
+package "fgx.datasetting.modeling" {
+  abstract class ModelBuilder
+  class SklearnModelBuilder
+  class ClosedFormModelBuilder
+}
+
+package "fgx.datasetting.classifying" {
+  class ClassificationDatasetAsset
+  class ToyClassificationDatasetAsset
+  class IrisDatasetAsset
+  class WineDatasetAsset
+  class BreastCancerDatasetAsset
+}
+
+package "fgx.datasetting.regressing" {
+  class RegressionDatasetAsset
+  class ToyRegressionDatasetAsset
+  class DiabetesDatasetAsset
+  class BikeSharingDatasetAsset
+}
+
+package "fgx.coring.configuring.basing" {
+  abstract class BaseConfiguration
+  class ClassificationBaseConfiguration
+  class RegressionBaseConfiguration
+}
+
+DatasetPipeline *-- DatasetAsset
+DatasetPipeline *-- ModelBuilder
+DatasetPipeline ..> BaseConfiguration : builds
+
+ModelBuilder <|-- SklearnModelBuilder
+ModelBuilder <|-- ClosedFormModelBuilder
+
+DatasetAsset <|-- ClassificationDatasetAsset
+DatasetAsset <|-- RegressionDatasetAsset
+
+ClassificationDatasetAsset <|-- ToyClassificationDatasetAsset
+ClassificationDatasetAsset <|-- IrisDatasetAsset
+ClassificationDatasetAsset <|-- WineDatasetAsset
+ClassificationDatasetAsset <|-- BreastCancerDatasetAsset
+
+RegressionDatasetAsset <|-- ToyRegressionDatasetAsset
+RegressionDatasetAsset <|-- DiabetesDatasetAsset
+RegressionDatasetAsset <|-- BikeSharingDatasetAsset
+
+BaseConfiguration <|-- ClassificationBaseConfiguration
+BaseConfiguration <|-- RegressionBaseConfiguration
+
+DatasetPipeline ..> ClassificationBaseConfiguration : classification output
+DatasetPipeline ..> RegressionBaseConfiguration : regression output
+@enduml

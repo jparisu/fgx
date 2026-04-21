@@ -1,0 +1,98 @@
+@startuml validating
+skinparam packageStyle rectangle
+hide empty members
+
+package "fgx.validating" {
+
+    class ValidationConfiguration {
+        +base_configuration : BaseConfiguration
+        +locality : Locality | Callable
+        +feature_configurations : list[FeatureConfiguration]
+        +k : int
+        +statistic : str
+    }
+
+    class ValidationSuite {
+        +{static} from_product(base_configurations, localities, feature_configurations, ks, statistics) : ValidationSuite
+        +__iter__() : Iterator[ValidationConfiguration]
+        +__len__() : int
+    }
+
+    class ValidationRunner {
+        +run(suite : ValidationSuite, save_path : Path = None) : list[Report]
+    }
+}
+
+package "fgx.validating.reporting" {
+
+    abstract class Report {
+        +configuration : ValidationConfiguration
+        +n_points : int
+        +explanation_values() : ndarray
+        +actual_values() : ndarray
+        +weight_sums() : ndarray
+        +feature_coords(feature : str) : ndarray
+        +errors() : ndarray
+        +save(path : Path) : None
+        +{static} load(path : Path) : Report
+    }
+
+    class ClassificationReport {
+        +accuracy() : float
+        +f1_score(class_label, average) : float
+        +precision(class_label) : float
+        +recall(class_label) : float
+        +confusion_matrix() : ndarray
+    }
+
+    class RegressionReport {
+        +mae() : float
+        +rmse() : float
+        +r2() : float
+        +mean_error() : float
+    }
+}
+
+package "fgx.validating.resulting" {
+
+    class ReportSet {
+        +filter(locality, features, k, statistic) : ReportSet
+        +query(metric : str, groupby : str) : DataFrame
+        +reports() : list[Report]
+        +__len__() : int
+        +__iter__() : Iterator[Report]
+    }
+}
+
+package "fgx.coring.configuring" {
+    abstract class BaseConfiguration
+    class ClassificationBaseConfiguration
+    class RegressionBaseConfiguration
+    abstract class FeatureConfiguration
+}
+
+package "fgx.mathing.localiting" {
+    abstract class Locality
+}
+
+' Composition
+ValidationSuite ..> ValidationConfiguration : yields
+ValidationRunner --> ValidationSuite : iterates
+ValidationRunner ..> Report : creates
+
+ValidationConfiguration *-- BaseConfiguration
+ValidationConfiguration *-- Locality
+
+Report <|-- ClassificationReport
+Report <|-- RegressionReport
+Report *-- ValidationConfiguration
+
+ReportSet *-- "1..*" Report
+
+BaseConfiguration <|-- ClassificationBaseConfiguration
+BaseConfiguration <|-- RegressionBaseConfiguration
+
+ValidationRunner ..> ClassificationReport : creates for ClassificationBaseConfiguration
+ValidationRunner ..> RegressionReport : creates for RegressionBaseConfiguration
+
+@enduml

@@ -1,0 +1,44 @@
+# resulting
+
+## Purpose
+
+Provides tools for reading and comparing multiple `Report` objects across different validation configurations. The primary entry point is `ReportSet`, which groups reports and exposes a query system for cross-report statistical analysis.
+
+## Classes
+
+### ReportSet
+
+A container of `Report` objects (from one or several `ValidationRunner` calls) with filtering and querying capabilities.
+
+#### Responsibilities
+
+- Hold an ordered collection of `Report` objects.
+- Filter down to a sub-set of reports matching given configuration criteria (locality, features, k, statistic).
+- Expose a query interface that computes a named metric across all reports and optionally groups results by a configuration parameter.
+- Allow iteration and direct access to the underlying reports.
+
+#### Key methods
+
+- `filter(locality=None, features=None, k=None, statistic=None) → ReportSet` — return a new `ReportSet` containing only the reports whose `ValidationConfiguration` matches all supplied criteria. `None` means "any".
+- `query(metric: str, groupby: str | None = None) → DataFrame` — compute `metric` (e.g., `"accuracy"`, `"mae"`, `"rmse"`) for every report and return results as a DataFrame. If `groupby` is given (e.g., `"locality"`, `"features"`, `"statistic"`), the result is grouped and aggregated (mean ± std).
+- `reports() → list[Report]` — return the underlying list.
+- `__len__() → int`
+- `__iter__() → Iterator[Report]`
+
+#### Query system design notes
+
+- `metric` strings must correspond to method names available on the `Report` subclass (e.g., `"accuracy"` maps to `ClassificationReport.accuracy()`). Unknown metrics raise at call time.
+- `groupby` values correspond to `ValidationConfiguration` field names (`"locality"`, `"features_to_study"`, `"k"`, `"statistic"`).
+- The returned `DataFrame` should have one row per report (or per group if `groupby` is used), with columns for the metric value and the groupby key.
+- The query system is intentionally simple in the first version: one metric, one groupby dimension. Multi-metric and multi-groupby queries are a future extension.
+
+#### Construction
+
+- Primary constructor: `ReportSet(reports: list[Report])`.
+- Convenience factory: `ReportSet.from_runner_output(reports: list[Report])` — same as the constructor but documents intent.
+
+## Dependencies
+
+- `fgx.validating.reporting.Report`
+- `fgx.validating.ValidationConfiguration`
+- pandas `DataFrame` for query output.
