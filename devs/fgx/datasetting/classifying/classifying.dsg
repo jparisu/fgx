@@ -27,9 +27,42 @@ Possible helper:
 
 - `class_names() -> list[str]`
 
+## ToyClassificationDatasetAsset
+
+Full specification in `devs/fgx/datasetting/toy_dataset.dsg`.
+
+### Parameters
+
+| Name           | Type                                      | Default                          | Description                                                           |
+|----------------|-------------------------------------------|----------------------------------|-----------------------------------------------------------------------|
+| `n`            | `int`                                     | `120`                            | Number of samples                                                     |
+| `seed`         | `int \| None`                             | `42`                             | Random seed; `None` for non-deterministic                             |
+| `corr`         | `float`                                   | `0.0`                            | Pearson correlation between `x1` and `x2`, in `[-1, 1]`              |
+| `distribution` | `float \| dict[str, float]`               | `0.5`                            | Normality mixture in `[0, 1]`; 0=uniform, 1=normal                   |
+| `x_limits`     | `tuple[float, float] \| dict[str, tuple]` | `(-π, π)`                        | Feature value range; tuple applies to all, dict maps per feature      |
+| `f`            | `Callable[[float, float, float], float]`  | `lambda x1, x2, x3: sin(x1)+x2` | Regression signal function before thresholding                        |
+| `noise`        | `float`                                   | `0.0`                            | Std dev of normal noise applied to regression signal before threshold |
+| `threshold`    | `float`                                   | `0.0`                            | Cut-off: signal > threshold → class 1, else class 0                  |
+
+### Layout
+
+- Feature columns: `x1`, `x2`, `x3` (identical layout to `ToyRegressionDatasetAsset`)
+- Target column: `y` (integer 0 or 1)
+- Class names: `["class_0", "class_1"]` (fixed; class count is always 2)
+- Derivation: compute regression signal `r = f(x1, x2, x3) + noise`, then `y = (r > threshold).astype(int)`
+
+### Constraints
+
+- Does **not** use `sklearn.datasets.make_classification`
+- The `n_classes` parameter is removed; the class count is fixed at 2
+- Uses `fgx.datasetting._toy_generator.generate_2d` (shared with the regression toy variant)
+- All feature and target data are exposed as pandas objects
+
 ## Reuse
 
 - known datasets should reuse sklearn bundled loaders
+- `ToyClassificationDatasetAsset` shares feature-generation logic with `ToyRegressionDatasetAsset`
+  through the internal `_toy_generator` module at the `datasetting` package root
 - toy datasets should generate pandas-backed data with explicit column names and
   deterministic defaults when a seed is provided
 

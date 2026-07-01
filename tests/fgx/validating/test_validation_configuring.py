@@ -101,6 +101,56 @@ def test_validation_configuration_raises_on_invalid_k(k: int) -> None:
         )
 
 
+def test_validation_configuration_defaults_nn_fields() -> None:
+    configuration = ValidationConfiguration(
+        base_configuration=_base_configuration(),
+        locality=DummyLocality(),
+        feature_configurations=[_feature_configuration()],
+        k=2,
+        statistic="mean",
+    )
+
+    assert configuration.nn_k_values == (1,)
+    assert configuration.nn_distance == "euclidean"
+
+
+def test_validation_configuration_accepts_custom_nn_k_values() -> None:
+    configuration = ValidationConfiguration(
+        base_configuration=_base_configuration(),
+        locality=DummyLocality(),
+        feature_configurations=[_feature_configuration()],
+        k=2,
+        statistic="mean",
+        nn_k_values=(1, 3, 5),
+    )
+
+    assert configuration.nn_k_values == (1, 3, 5)
+
+
+def test_validation_configuration_raises_on_invalid_nn_k_values() -> None:
+    with pytest.raises(ValueError, match="nn_k_values"):
+        ValidationConfiguration(
+            base_configuration=_base_configuration(),
+            locality=DummyLocality(),
+            feature_configurations=[_feature_configuration()],
+            k=2,
+            statistic="mean",
+            nn_k_values=(),
+        )
+
+
+def test_validation_configuration_raises_on_unsupported_nn_distance() -> None:
+    with pytest.raises(ValueError, match="nn_distance"):
+        ValidationConfiguration(
+            base_configuration=_base_configuration(),
+            locality=DummyLocality(),
+            feature_configurations=[_feature_configuration()],
+            k=2,
+            statistic="mean",
+            nn_distance="manhattan",
+        )
+
+
 def test_validation_suite_from_product_length_matches_cartesian_product() -> None:
     suite = ValidationSuite.from_product(
         base_configurations=[_base_configuration(), _base_configuration()],

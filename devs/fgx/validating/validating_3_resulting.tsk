@@ -34,6 +34,13 @@ Depends on task 2 (reporting) being complete.
 [x] export `ReportSet` from `fgx/validating/resulting/__init__.py`
 [x] verify all public symbols are importable from `fgx.validating` and `fgx.validating.resulting`
 
+## Bugs
+
+[x] `ReportSet.query(groupby="locality")` raised `TypeError: '<' not supported between instances of
+   'DeltaLocality' and 'UniformLocality'` when the locality column contained mixed locality types.
+   Root cause: `pandas.groupby` sorts group keys by default, requiring `__lt__` on the objects.
+   Fix: added `sort=False` to the `groupby` call in `ReportSet.query`.
+
 ## Docs
 
 [x] write class docstring for `ReportSet` explaining the query system and filter semantics

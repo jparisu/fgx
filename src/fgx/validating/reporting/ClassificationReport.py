@@ -24,6 +24,26 @@ class ClassificationReport(Report):
             return 0.0
         return float(np.mean(predicted_labels == actual_labels))
 
+    def mean_baseline_accuracy(self) -> float:
+        """Return accuracy for the mean-prediction baseline."""
+        actual_labels = self._actual_labels()
+        predicted_labels = self._labels_from_values(
+            np.asarray(self.mean_baseline_values(), dtype=float)
+        )
+        if actual_labels.size == 0:
+            return 0.0
+        return float(np.mean(predicted_labels == actual_labels))
+
+    def nn_baseline_accuracy(self, k: int = 1) -> float:
+        """Return accuracy for the nearest-neighbor baseline with the given k."""
+        actual_labels = self._actual_labels()
+        predicted_labels = self._labels_from_values(
+            np.asarray(self.nn_baseline_values(k), dtype=float)
+        )
+        if actual_labels.size == 0:
+            return 0.0
+        return float(np.mean(predicted_labels == actual_labels))
+
     def f1_score(self, class_label: str | int, average: str = "macro") -> float:
         """Return F1 score for the selected class/averaging strategy."""
         if average == "macro":
@@ -84,7 +104,10 @@ class ClassificationReport(Report):
 
     def _predicted_labels(self) -> ndarray:
         """Return argmax labels for explanation values."""
-        values = np.asarray(self.explanation_values(), dtype=float)
+        return self._labels_from_values(np.asarray(self.explanation_values(), dtype=float))
+
+    def _labels_from_values(self, values: ndarray) -> ndarray:
+        """Return argmax labels for an arbitrary probability array."""
         if values.size == 0:
             return np.asarray([], dtype=int)
         if values.ndim == 1:

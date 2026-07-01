@@ -10,6 +10,7 @@ from fgx.coring.configuring.featuring.FeatureConfiguration import FeatureConfigu
 from fgx.mathing.localiting.Locality import Locality
 
 _SUPPORTED_STATISTICS = {"mean", "median", "mode"}
+_SUPPORTED_NN_DISTANCES = {"euclidean"}
 
 
 @dataclass(frozen=True)
@@ -25,6 +26,11 @@ class ValidationConfiguration:
         k: Number of folds. Use ``-1`` for leave-one-out.
         statistic: Reduction label, one of ``"mean"``, ``"median"``, or
             ``"mode"``.
+        nn_k_values: Tuple of neighbor counts for the nearest-neighbor baseline.
+            Each value ``k`` produces a separate baseline using the ``k``
+            closest training points (normalized euclidean distance).
+        nn_distance: Distance metric for the nearest-neighbor baseline.
+            Currently only ``"euclidean"`` is supported.
     """
 
     base_configuration: BaseConfiguration
@@ -32,6 +38,8 @@ class ValidationConfiguration:
     feature_configurations: list[FeatureConfiguration]
     k: int
     statistic: str
+    nn_k_values: tuple[int, ...] = (1,)
+    nn_distance: str = "euclidean"
 
     def __post_init__(self) -> None:
         """Validate the configuration values at construction time."""
@@ -57,3 +65,16 @@ class ValidationConfiguration:
 
         if self.statistic not in _SUPPORTED_STATISTICS:
             raise ValueError("statistic must be one of: mean, median, mode")
+
+        if (
+            not isinstance(self.nn_k_values, tuple)
+            or len(self.nn_k_values) == 0
+            or not all(
+                isinstance(kn, int) and not isinstance(kn, bool) and kn > 0
+                for kn in self.nn_k_values
+            )
+        ):
+            raise ValueError("nn_k_values must be a non-empty tuple of positive integers")
+
+        if self.nn_distance not in _SUPPORTED_NN_DISTANCES:
+            raise ValueError(f"nn_distance must be one of: {', '.join(_SUPPORTED_NN_DISTANCES)}")

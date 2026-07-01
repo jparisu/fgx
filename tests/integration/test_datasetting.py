@@ -12,7 +12,7 @@ from fgx.datasetting.regressing import ToyRegressionDatasetAsset
 
 
 def test_datasetting_pipeline_to_configuration_context_workflow() -> None:
-    dataset_asset = ToyRegressionDatasetAsset(n_samples=20, n_features=2, noise=0.1, random_state=42)
+    dataset_asset = ToyRegressionDatasetAsset(n=20, noise=0.1, seed=42)
     pipeline = DatasetPipeline(dataset_asset, SklearnModelBuilder(LinearRegression())).fit()
 
     base_configuration = pipeline.base_configuration()

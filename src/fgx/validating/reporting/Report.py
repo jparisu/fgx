@@ -26,6 +26,8 @@ class Report:
     - ``actual_value``: model prediction for the full held-out point.
     - ``weight_sum``: total locality support across grid points.
     - ``feature_coords``: values of the studied features at the held-out point.
+    - ``mean_baseline_value``: mean training prediction used as a naive baseline.
+    - ``nn_baseline_values``: per-k nearest-neighbor baseline predictions.
     """
 
     def __init__(self, configuration: ValidationConfiguration) -> None:
@@ -34,6 +36,8 @@ class Report:
         self._actual_values: list[ndarray | float] = []
         self._weight_sums: list[float] = []
         self._feature_coords: list[dict[str, Any]] = []
+        self._mean_baseline_values: list[ndarray | float] = []
+        self._nn_baseline_values: dict[int, list[ndarray | float]] = {}
 
     @property
     def n_points(self) -> int:
@@ -46,12 +50,21 @@ class Report:
         actual_value: ndarray | float,
         weight_sum: float,
         feature_coords: dict[str, Any],
+        mean_baseline_value: ndarray | float | None = None,
+        nn_baseline_values: dict[int, ndarray | float] | None = None,
     ) -> None:
         """Store one validation result point in the report."""
         self._explanation_values.append(explanation_value)
         self._actual_values.append(actual_value)
         self._weight_sums.append(float(weight_sum))
         self._feature_coords.append(dict(feature_coords))
+        if mean_baseline_value is not None:
+            self._mean_baseline_values.append(mean_baseline_value)
+        if nn_baseline_values is not None:
+            for kn, value in nn_baseline_values.items():
+                if kn not in self._nn_baseline_values:
+                    self._nn_baseline_values[kn] = []
+                self._nn_baseline_values[kn].append(value)
 
     def explanation_values(self) -> ndarray:
         """Return explanation values across all stored points."""
@@ -69,14 +82,34 @@ class Report:
         """Return coordinate values for one studied feature."""
         return np.asarray([coords[feature] for coords in self._feature_coords])
 
+    def mean_baseline_values(self) -> ndarray:
+        """Return mean-baseline values across all stored points."""
+        return _stack_values(self._mean_baseline_values)
+
+    def nn_baseline_values(self, k: int) -> ndarray:
+        """Return nearest-neighbor baseline values for the given k."""
+        return _stack_values(self._nn_baseline_values.get(k, []))
+
     def errors(self) -> ndarray:
         """Return element-wise explanation minus actual values."""
         return np.asarray(self.explanation_values() - self.actual_values(), dtype=float)
+
+    def mean_baseline_errors(self) -> ndarray:
+        """Return element-wise mean-baseline minus actual values."""
+        return np.asarray(self.mean_baseline_values() - self.actual_values(), dtype=float)
+
+    def nn_baseline_errors(self, k: int) -> ndarray:
+        """Return element-wise nearest-neighbor baseline minus actual values for the given k."""
+        return np.asarray(self.nn_baseline_values(k) - self.actual_values(), dtype=float)
 
     def save(self, path: Path) -> None:
         """Persist the report to disk."""
         destination = Path(path)
         destination.parent.mkdir(parents=True, exist_ok=True)
+        nn_arrays: dict[str, Any] = {
+            f"nn_baseline_k{kn}": np.asarray(values, dtype=object)
+            for kn, values in self._nn_baseline_values.items()
+        }
         np.savez(
             destination,
             report_type=np.asarray(type(self).__name__),
@@ -95,6 +128,9 @@ class Report:
             actual_values=np.asarray(self._actual_values, dtype=object),
             weight_sums=np.asarray(self._weight_sums, dtype=float),
             feature_coords=np.asarray(self._feature_coords, dtype=object),
+            mean_baseline_values=np.asarray(self._mean_baseline_values, dtype=object),
+            nn_k_list=np.asarray(sorted(self._nn_baseline_values.keys()), dtype=int),
+            **nn_arrays,
         )
 
     @classmethod
@@ -121,18 +157,36 @@ class Report:
             weight_sums = raw["weight_sums"]
             feature_coords = raw["feature_coords"]
 
-            for explanation, actual, weight_sum, coords in zip(
-                explanations,
-                actual_values,
-                weight_sums,
-                feature_coords,
-                strict=False,
+            mean_baselines = (
+                raw["mean_baseline_values"] if "mean_baseline_values" in raw else np.asarray([])
+            )
+            nn_k_list = [int(kn) for kn in raw["nn_k_list"].tolist()] if "nn_k_list" in raw else []
+            nn_baseline_arrays = {
+                kn: raw[f"nn_baseline_k{kn}"] for kn in nn_k_list if f"nn_baseline_k{kn}" in raw
+            }
+
+            for i, (explanation, actual, weight_sum, coords) in enumerate(
+                zip(explanations, actual_values, weight_sums, feature_coords, strict=False)
             ):
+                mean_baseline_value: ndarray | float | None = (
+                    mean_baselines[i] if i < len(mean_baselines) else None
+                )
+                nn_baselines_point: dict[int, ndarray | float] | None = (
+                    {
+                        kn: nn_baseline_arrays[kn][i]
+                        for kn in nn_k_list
+                        if i < len(nn_baseline_arrays[kn])
+                    }
+                    if nn_k_list
+                    else None
+                )
                 report.add_point(
                     explanation_value=explanation,
                     actual_value=actual,
                     weight_sum=float(weight_sum),
                     feature_coords=dict(coords),
+                    mean_baseline_value=mean_baseline_value,
+                    nn_baseline_values=nn_baselines_point,
                 )
 
             return report

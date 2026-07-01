@@ -19,7 +19,7 @@ def test_closed_form_builder_returns_callable_and_preserves_class_names() -> Non
         predict_function=lambda X: np.column_stack((np.ones(len(X)), np.zeros(len(X)))),
         class_names=["yes", "no"],
     )
-    dataset = ToyClassificationDatasetAsset(n_samples=10, n_features=2, n_classes=2)
+    dataset = ToyClassificationDatasetAsset(n=10)
 
     fitted = builder.fit(
         dataset.feature_dataframe(),
@@ -33,7 +33,7 @@ def test_closed_form_builder_returns_callable_and_preserves_class_names() -> Non
 
 
 def test_sklearn_builder_defaults_to_predict_proba_for_classification() -> None:
-    dataset = ToyClassificationDatasetAsset(n_samples=40, n_features=3, n_classes=2, random_state=12)
+    dataset = ToyClassificationDatasetAsset(n=40, seed=12)
     builder = SklearnModelBuilder(LogisticRegression(max_iter=500))
 
     builder.fit(
@@ -48,7 +48,7 @@ def test_sklearn_builder_defaults_to_predict_proba_for_classification() -> None:
 
 
 def test_sklearn_builder_defaults_to_predict_for_regression() -> None:
-    dataset = ToyRegressionDatasetAsset(n_samples=30, n_features=2, noise=0.0, random_state=9)
+    dataset = ToyRegressionDatasetAsset(n=30, noise=0.0, seed=9)
     builder = SklearnModelBuilder(LinearRegression())
 
     builder.fit(
@@ -63,7 +63,7 @@ def test_sklearn_builder_defaults_to_predict_for_regression() -> None:
 
 
 def test_sklearn_builder_raises_for_missing_prediction_method() -> None:
-    dataset = ToyClassificationDatasetAsset(n_samples=20, n_features=2, n_classes=2)
+    dataset = ToyClassificationDatasetAsset(n=20)
     builder = SklearnModelBuilder(LogisticRegression(max_iter=200), prediction_method="missing")
 
     with pytest.raises(ValueError, match="prediction"):
@@ -75,7 +75,7 @@ def test_sklearn_builder_raises_for_missing_prediction_method() -> None:
 
 
 def test_dataset_pipeline_fit_and_base_configuration_for_regression() -> None:
-    dataset = ToyRegressionDatasetAsset(n_samples=25, n_features=2, noise=0.1, random_state=17)
+    dataset = ToyRegressionDatasetAsset(n=25, noise=0.1, seed=17)
     pipeline = DatasetPipeline(dataset, SklearnModelBuilder(LinearRegression()))
 
     pipeline.fit()
@@ -86,18 +86,18 @@ def test_dataset_pipeline_fit_and_base_configuration_for_regression() -> None:
 
 
 def test_dataset_pipeline_fit_and_base_configuration_for_classification() -> None:
-    dataset = ToyClassificationDatasetAsset(n_samples=30, n_features=2, n_classes=3, random_state=8)
+    dataset = ToyClassificationDatasetAsset(n=30, seed=8)
     pipeline = DatasetPipeline(dataset, SklearnModelBuilder(LogisticRegression(max_iter=500)))
 
     pipeline.fit()
     configuration = pipeline.base_configuration()
 
     assert isinstance(configuration, ClassificationBaseConfiguration)
-    assert len(configuration.classes()) == 3
+    assert len(configuration.classes()) == 2
 
 
 def test_dataset_pipeline_predict_callable_requires_fit_first() -> None:
-    dataset = ToyRegressionDatasetAsset(n_samples=20, n_features=2)
+    dataset = ToyRegressionDatasetAsset(n=20)
     pipeline = DatasetPipeline(dataset, SklearnModelBuilder(LinearRegression()))
 
     with pytest.raises(ValueError, match="fit"):
@@ -105,7 +105,7 @@ def test_dataset_pipeline_predict_callable_requires_fit_first() -> None:
 
 
 def test_dataset_pipeline_base_configuration_requires_fit_first() -> None:
-    dataset = ToyClassificationDatasetAsset(n_samples=20, n_features=2, n_classes=2)
+    dataset = ToyClassificationDatasetAsset(n=20)
     pipeline = DatasetPipeline(dataset, SklearnModelBuilder(LogisticRegression(max_iter=500)))
 
     with pytest.raises(ValueError, match="fit"):

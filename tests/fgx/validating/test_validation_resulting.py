@@ -9,7 +9,7 @@ from fgx.coring.configuring.basing import (
     RegressionBaseConfiguration,
 )
 from fgx.coring.configuring.featuring import NumericalFeatureConfiguration
-from fgx.mathing.localiting import UniformLocality
+from fgx.mathing.localiting import DeltaLocality, UniformLocality
 from fgx.validating import ReportSet, ValidationConfiguration
 from fgx.validating.reporting import ClassificationReport, RegressionReport
 from fgx.validating.resulting import ReportSet as ResultingReportSet
@@ -159,6 +159,16 @@ def test_report_set_query_rmse_grouped_by_locality_returns_one_row_per_group() -
     assert "rmse_mean" in result.columns
     assert "rmse_std" in result.columns
     assert result["rmse_mean"].iloc[0] == pytest.approx(0.5)
+
+
+def test_report_set_query_grouped_by_locality_with_mixed_types_does_not_raise() -> None:
+    uniform_report = _build_regression_report(0.0, UniformLocality(), "mean", 2, "x1")
+    delta_report = _build_regression_report(1.0, DeltaLocality(), "mean", 2, "x1")
+    report_set = ReportSet([uniform_report, delta_report])
+
+    result = report_set.query(metric="rmse", groupby="locality")
+
+    assert len(result) == 2
 
 
 def test_report_set_query_raises_for_unknown_metric_name() -> None:

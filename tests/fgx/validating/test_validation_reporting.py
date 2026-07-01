@@ -139,6 +139,132 @@ def test_regression_report_mae_and_rmse_match_manual_reference() -> None:
     assert report.rmse() == pytest.approx(np.sqrt((0.25 + 1.0 + 1.0) / 3.0))
 
 
+def test_validation_runner_stores_mean_baseline_values_in_report() -> None:
+    configuration = _regression_configuration([1.0, 2.0, 3.0], UniformLocality())
+
+    reports = ValidationRunner().run(ValidationSuite(_configurations=[configuration]))
+    report = reports[0]
+
+    assert report.mean_baseline_values().size == report.n_points
+
+
+def test_validation_runner_stores_nn_baseline_values_for_each_k() -> None:
+    configuration = ValidationConfiguration(
+        base_configuration=_regression_base_configuration([1.0, 2.0, 3.0]),
+        locality=UniformLocality(),
+        feature_configurations=[NumericalFeatureConfiguration("x", np.array([1.0, 2.0, 3.0]))],
+        k=-1,
+        statistic="mean",
+        nn_k_values=(1, 2),
+    )
+
+    reports = ValidationRunner().run(ValidationSuite(_configurations=[configuration]))
+    report = reports[0]
+
+    assert report.nn_baseline_values(1).size == report.n_points
+    assert report.nn_baseline_values(2).size == report.n_points
+
+
+def test_regression_report_mean_baseline_mae_returns_zero_for_constant_prediction() -> None:
+    values = [2.0, 2.0, 2.0]
+    configuration = _regression_configuration(values, UniformLocality(), k=3)
+    report = RegressionReport(configuration)
+    mean_pred = 2.0
+    for v in values:
+        report.add_point(
+            explanation_value=v,
+            actual_value=v,
+            weight_sum=1.0,
+            feature_coords={"x": v},
+            mean_baseline_value=mean_pred,
+        )
+
+    assert report.mean_baseline_mae() == pytest.approx(0.0)
+    assert report.mean_baseline_rmse() == pytest.approx(0.0)
+
+
+def test_regression_report_mean_baseline_mae_matches_manual_reference() -> None:
+    configuration = _regression_configuration([1.0, 3.0], UniformLocality(), k=2)
+    report = RegressionReport(configuration)
+    # training mean prediction = 2.0; actuals = 1.0 and 3.0 → errors = 1.0 each
+    report.add_point(
+        explanation_value=1.0,
+        actual_value=1.0,
+        weight_sum=1.0,
+        feature_coords={"x": 1.0},
+        mean_baseline_value=2.0,
+    )
+    report.add_point(
+        explanation_value=3.0,
+        actual_value=3.0,
+        weight_sum=1.0,
+        feature_coords={"x": 3.0},
+        mean_baseline_value=2.0,
+    )
+
+    assert report.mean_baseline_mae() == pytest.approx(1.0)
+    assert report.mean_baseline_rmse() == pytest.approx(1.0)
+
+
+def test_regression_report_nn_baseline_mae_matches_manual_reference() -> None:
+    configuration = _regression_configuration([1.0, 3.0], UniformLocality(), k=2)
+    report = RegressionReport(configuration)
+    # nn prediction = 1.5 for both points; actuals = 1.0 and 3.0 → errors = 0.5 and 1.5
+    report.add_point(
+        explanation_value=1.0,
+        actual_value=1.0,
+        weight_sum=1.0,
+        feature_coords={"x": 1.0},
+        nn_baseline_values={1: 1.5},
+    )
+    report.add_point(
+        explanation_value=3.0,
+        actual_value=3.0,
+        weight_sum=1.0,
+        feature_coords={"x": 3.0},
+        nn_baseline_values={1: 1.5},
+    )
+
+    assert report.nn_baseline_mae(k=1) == pytest.approx(1.0)
+    assert report.nn_baseline_rmse(k=1) == pytest.approx(np.sqrt((0.25 + 2.25) / 2.0))
+
+
+def test_regression_report_baseline_metrics_return_zero_for_empty_report() -> None:
+    report = RegressionReport(_regression_configuration([1.0], UniformLocality()))
+
+    assert report.mean_baseline_mae() == pytest.approx(0.0)
+    assert report.mean_baseline_rmse() == pytest.approx(0.0)
+    assert report.nn_baseline_mae() == pytest.approx(0.0)
+    assert report.nn_baseline_rmse() == pytest.approx(0.0)
+
+
+def test_report_save_load_round_trip_preserves_baselines(tmp_path: Path) -> None:
+    report = RegressionReport(_regression_configuration([1.0, 2.0], UniformLocality(), k=2))
+    report.add_point(
+        explanation_value=1.0,
+        actual_value=1.0,
+        weight_sum=1.0,
+        feature_coords={"x": 1.0},
+        mean_baseline_value=1.5,
+        nn_baseline_values={1: 1.2},
+    )
+    report.add_point(
+        explanation_value=2.0,
+        actual_value=2.0,
+        weight_sum=1.0,
+        feature_coords={"x": 2.0},
+        mean_baseline_value=1.5,
+        nn_baseline_values={1: 1.8},
+    )
+
+    destination = tmp_path / "baseline_report.npz"
+    report.save(destination)
+    loaded = Report.load(destination)
+
+    np.testing.assert_allclose(loaded.mean_baseline_values(), report.mean_baseline_values())
+    np.testing.assert_allclose(loaded.nn_baseline_values(1), report.nn_baseline_values(1))
+
+
 def test_classification_report_accuracy_matches_known_reference() -> None:
     dataset = pd.DataFrame({"x": [0.0, 1.0]})
     base_configuration = ClassificationBaseConfiguration(

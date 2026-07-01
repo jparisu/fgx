@@ -116,7 +116,7 @@ class ReportSet:
             raise ValueError(f"Unknown groupby field '{groupby}'")
 
         grouped = (
-            frame.groupby(normalized_groupby, dropna=False)[metric]
+            frame.groupby(normalized_groupby, dropna=False, sort=False)[metric]
             .agg(["mean", "std"])
             .reset_index()
             .rename(columns={"mean": f"{metric}_mean", "std": f"{metric}_std"})

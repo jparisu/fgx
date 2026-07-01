@@ -9,6 +9,7 @@ from typing import Any
 import numpy as np
 from numpy import ndarray
 from pandas import DataFrame
+from tqdm import tqdm
 
 from fgx.coring import LocalityContext, PredictionContext
 from fgx.coring.configuring import ConfigurationContext
@@ -44,25 +45,36 @@ class ValidationRunner:
         self,
         suite: ValidationSuite | ValidationConfiguration,
         save_path: Path | None = None,
+        verbose: bool = False,
     ) -> list[Report]:
         """Run validation for a suite or a single configuration.
 
         The runner rebuilds :class:`ConfigurationContext`,
         :class:`LocalityContext`, and :class:`PredictionContext` from scratch
         for every fold and appends each test-point result to a report.
+
+        Args:
+            suite: A single configuration or a full suite to run.
+            save_path: Optional directory to persist each report as a ``.npz``
+                file.
+            verbose: When ``True``, display a ``tqdm`` progress bar over
+                configurations.
         """
         configurations: Iterator[ValidationConfiguration]
         if isinstance(suite, ValidationConfiguration):
             configurations = iter((suite,))
+            total = 1
         else:
             configurations = iter(suite)
+            total = len(suite)
 
         reports: list[Report] = []
         save_root = Path(save_path) if save_path is not None else None
         if save_root is not None:
             save_root.mkdir(parents=True, exist_ok=True)
 
-        for configuration_index, configuration in enumerate(configurations):
+        progress = tqdm(configurations, total=total, disable=not verbose)
+        for configuration_index, configuration in enumerate(progress):
             report = _build_report(configuration)
             for fold_index, test_indices in enumerate(
                 _split_indices(len(configuration.base_configuration.dataset), configuration.k)
@@ -91,6 +103,12 @@ class ValidationRunner:
                 prediction_context = PredictionContext(configuration_context)
 
                 predictions = prediction_context.predictions()
+                mean_baseline = _compute_mean_baseline(
+                    fold_base_configuration,
+                    fold_base_configuration.classes(),
+                )
+                train_predictions = fold_base_configuration.get_real_predictions()
+
                 for test_index in test_indices.tolist():
                     point_array = _dataset_row_as_array(
                         configuration.base_configuration.dataset,
@@ -122,12 +140,24 @@ class ValidationRunner:
                             for feature_configuration in configuration.feature_configurations
                         ],
                     )
+                    nn_baselines = {
+                        kn: _compute_nn_baseline(
+                            fold_base_configuration.dataset,
+                            train_predictions,
+                            point_array,
+                            kn,
+                            fold_base_configuration.classes(),
+                        )
+                        for kn in configuration.nn_k_values
+                    }
 
                     report.add_point(
                         explanation_value=explanation_value,
                         actual_value=actual_value,
                         weight_sum=weight_sum,
                         feature_coords=feature_coords,
+                        mean_baseline_value=mean_baseline,
+                        nn_baseline_values=nn_baselines,
                     )
 
                 if save_root is not None:
@@ -286,6 +316,61 @@ def _dataset_row_as_array(dataset: DataFrame | ndarray, row_index: int) -> ndarr
     if isinstance(dataset, DataFrame):
         return dataset.iloc[row_index].to_numpy(dtype=float)
     return np.asarray(np.asarray(dataset)[row_index], dtype=float)
+
+
+def _compute_mean_baseline(
+    base_configuration: BaseConfiguration,
+    class_names: list[str],
+) -> ndarray | float:
+    """Return the mean training prediction as a fold-level baseline value."""
+    predictions = base_configuration.get_real_predictions()
+    mean_values = np.asarray(
+        [float(np.mean(predictions[class_name])) for class_name in class_names],
+        dtype=float,
+    )
+    if mean_values.size == 1:
+        return float(mean_values[0])
+    return mean_values
+
+
+def _compute_nn_baseline(
+    train_dataset: DataFrame | ndarray,
+    train_predictions: dict[str, ndarray],
+    test_point: ndarray,
+    k: int,
+    class_names: list[str],
+) -> ndarray | float:
+    """Return the mean prediction of the k nearest training neighbors for one test point.
+
+    Features are min-max normalized using training statistics before distance computation.
+    """
+    if isinstance(train_dataset, DataFrame):
+        train_array = train_dataset.to_numpy(dtype=float)
+    else:
+        train_array = np.asarray(train_dataset, dtype=float)
+
+    if train_array.ndim == 1:
+        train_array = train_array.reshape(-1, 1)
+
+    feature_min = train_array.min(axis=0)
+    feature_max = train_array.max(axis=0)
+    feature_range = feature_max - feature_min
+    scale = np.where(feature_range == 0.0, 1.0, feature_range)
+
+    norm_train = (train_array - feature_min) / scale
+    norm_test = (test_point.reshape(1, -1) - feature_min) / scale
+
+    distances = np.sqrt(np.sum((norm_train - norm_test) ** 2, axis=1))
+    k_actual = min(k, len(distances))
+    nn_indices = np.argsort(distances)[:k_actual]
+
+    values = np.asarray(
+        [float(np.mean(train_predictions[class_name][nn_indices])) for class_name in class_names],
+        dtype=float,
+    )
+    if values.size == 1:
+        return float(values[0])
+    return values
 
 
 def _feature_coordinates(

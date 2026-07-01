@@ -1,0 +1,30 @@
+# Toy Dataset Implementation Tasks
+
+Implement the toy dataset pair per `devs/fgx/datasetting/toy_dataset.dsg`,
+`devs/fgx/datasetting/regressing/regressing.dsg`, and
+`devs/fgx/datasetting/classifying/classifying.dsg`.
+
+## Shared generator
+
+[] implement `src/fgx/datasetting/_toy_generator.py` with a module-level `generate_2d(corr, normality, n, limits, rng)` function that returns a numpy array of shape `(n, 2)` with correlated columns within `limits`; the `normality` parameter blends uniform (0) and normal (1) marginals
+
+## ToyRegressionDatasetAsset
+
+[] rewrite `ToyRegressionDatasetAsset.__init__` to accept `n`, `seed`, `corr`, `distribution`, `x_limits`, `f`, `noise` and remove all references to `sklearn.datasets.make_regression`
+[] use `_toy_generator.generate_2d` for `(x1, x2)` and generate `x3` independently with the same distribution/limits logic
+[] produce fixed column names `x1`, `x2`, `x3` and target column `y`
+[] apply target function and noise: `y = f(x1, x2, x3) + rng.normal(0, noise, n)` when `noise > 0`
+[] validate inputs: `n > 0`, `corr in [-1, 1]`, `distribution values in [0, 1]`, `noise >= 0`, `x_limits[0] < x_limits[1]`
+
+## ToyClassificationDatasetAsset
+
+[] rewrite `ToyClassificationDatasetAsset.__init__` to accept `n`, `seed`, `corr`, `distribution`, `x_limits`, `f`, `noise`, `threshold` and remove all references to `sklearn.datasets.make_classification`
+[] remove the `n_classes` parameter; fix class count to 2 with class names `["class_0", "class_1"]`
+[] reuse the same feature generation logic as the regression variant (via `_toy_generator.generate_2d`)
+[] derive binary target: compute regression signal `r = f(x1, x2, x3) + noise`, then `y = (r > threshold).astype(int)`
+[] validate same input constraints as the regression variant plus any threshold-specific checks
+
+## Tests
+
+[] update unit tests for `ToyRegressionDatasetAsset` covering: default construction with expected column names `x1`/`x2`/`x3`/`y`, custom `f` changes output, noise adds variance, `seed` reproducibility, `corr` effect on x1-x2 correlation, invalid `n`/`noise`/`corr` raise errors
+[] update unit tests for `ToyClassificationDatasetAsset` covering: default construction with binary `y` and column names `x1`/`x2`/`x3`/`y`, threshold effect on class balance, `seed` reproducibility, class names fixed to `["class_0", "class_1"]`, invalid parameters raise errors
