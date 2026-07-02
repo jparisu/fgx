@@ -1,12 +1,9 @@
 from __future__ import annotations
 
-from math import pi
-
 import numpy as np
 import pytest
 
 from fgx.datasetting.regressing import ToyRegressionDatasetAsset
-
 
 # --- sweet path ---
 

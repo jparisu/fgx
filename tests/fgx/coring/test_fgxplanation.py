@@ -4,8 +4,8 @@ import numpy as np
 import pytest
 
 from fgx.coring.FGXplanation import FGXplanation
-from fgx.mathing.distributing import Distribution
 from fgx.mathing.dataholding import Grid, HyperPlane
+from fgx.mathing.distributing import Distribution
 
 
 def _classification_explanation() -> FGXplanation:

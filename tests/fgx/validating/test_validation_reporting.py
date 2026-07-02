@@ -94,8 +94,12 @@ def test_validation_runner_rebuilds_configuration_context_for_each_fold(
 
 def test_report_errors_matches_explanation_minus_actual_elementwise() -> None:
     report = RegressionReport(_regression_configuration([1.0, 2.0], UniformLocality(), k=2))
-    report.add_point(explanation_value=3.0, actual_value=1.5, weight_sum=2.0, feature_coords={"x": 1.0})
-    report.add_point(explanation_value=4.0, actual_value=2.5, weight_sum=2.0, feature_coords={"x": 2.0})
+    report.add_point(
+        explanation_value=3.0, actual_value=1.5, weight_sum=2.0, feature_coords={"x": 1.0}
+    )
+    report.add_point(
+        explanation_value=4.0, actual_value=2.5, weight_sum=2.0, feature_coords={"x": 2.0}
+    )
 
     np.testing.assert_allclose(
         report.errors(),
@@ -131,9 +135,15 @@ def test_report_save_load_round_trip_preserves_data(tmp_path: Path) -> None:
 
 def test_regression_report_mae_and_rmse_match_manual_reference() -> None:
     report = RegressionReport(_regression_configuration([1.0, 2.0, 3.0], UniformLocality(), k=3))
-    report.add_point(explanation_value=1.5, actual_value=1.0, weight_sum=1.0, feature_coords={"x": 1.0})
-    report.add_point(explanation_value=1.0, actual_value=2.0, weight_sum=1.0, feature_coords={"x": 2.0})
-    report.add_point(explanation_value=4.0, actual_value=3.0, weight_sum=1.0, feature_coords={"x": 3.0})
+    report.add_point(
+        explanation_value=1.5, actual_value=1.0, weight_sum=1.0, feature_coords={"x": 1.0}
+    )
+    report.add_point(
+        explanation_value=1.0, actual_value=2.0, weight_sum=1.0, feature_coords={"x": 2.0}
+    )
+    report.add_point(
+        explanation_value=4.0, actual_value=3.0, weight_sum=1.0, feature_coords={"x": 3.0}
+    )
 
     assert report.mae() == pytest.approx((0.5 + 1.0 + 1.0) / 3.0)
     assert report.rmse() == pytest.approx(np.sqrt((0.25 + 1.0 + 1.0) / 3.0))

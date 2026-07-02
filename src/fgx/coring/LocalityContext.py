@@ -81,7 +81,7 @@ class LocalityContext:
 def _dataset_to_numeric_array(dataset: DataFrame | ndarray) -> np.ndarray:
     """Return the base dataset as a numeric NumPy array."""
     if isinstance(dataset, DataFrame):
-        return dataset.to_numpy(dtype=float)
+        return np.asarray(dataset.to_numpy(dtype=float), dtype=float)
     array = np.asarray(dataset, dtype=float)
     if array.ndim == 1:
         return array.reshape(-1, 1)

@@ -66,4 +66,3 @@ def test_delta_locality_min_and_max_values_are_binary() -> None:
 
     assert locality.max_locality() == 1.0
     assert locality.min_locality() == 0.0
-

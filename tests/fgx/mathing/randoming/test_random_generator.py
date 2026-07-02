@@ -4,7 +4,6 @@ import pytest
 
 from fgx.mathing.randoming import RandomGenerator
 
-
 # ---------------------------------------------------------------------------
 # Construction and seed management
 # ---------------------------------------------------------------------------

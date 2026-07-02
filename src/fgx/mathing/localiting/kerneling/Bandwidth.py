@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from fgx.mathing._shared import coerce_sample_matrix
 from fgx.mathing.localiting.silverman_bandwidth import silverman_bandwidth
 
 if TYPE_CHECKING:
@@ -105,7 +106,7 @@ class Bandwidth:
         standard deviation for dimension ``j``.
         """
         factor_value = _validate_positive_scalar(factor, name="factor")
-        samples = _coerce_sample_matrix(data)
+        samples = coerce_sample_matrix(data, min_samples=2)
         diagonal = factor_value * np.std(samples, axis=0, ddof=1)
         return cls.from_diagonal(diagonal)
 
@@ -121,22 +122,6 @@ class Bandwidth:
         """
         scalar_value = _validate_positive_scalar(scalar, name="scalar")
         return Bandwidth(self.matrix * scalar_value)
-
-
-def _coerce_sample_matrix(data: ndarray) -> np.ndarray:
-    """Return sample data as a two-dimensional ``(n_samples, n_features)`` array."""
-    samples = np.asarray(data, dtype=float)
-    if samples.ndim == 1:
-        samples = samples.reshape(-1, 1)
-    elif samples.ndim != 2:
-        raise ValueError("data must be one-dimensional or two-dimensional")
-
-    if samples.shape[0] < 2:
-        raise ValueError("data must contain at least two samples")
-    if not np.all(np.isfinite(samples)):
-        raise ValueError("data must contain only finite values")
-
-    return samples
 
 
 def _validate_positive_scalar(value: float, *, name: str) -> float:

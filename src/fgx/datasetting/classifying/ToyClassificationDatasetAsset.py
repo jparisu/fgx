@@ -81,7 +81,10 @@ class ToyClassificationDatasetAsset(ClassificationDatasetAsset):
         x3_vals = _transform(rng.standard_normal(n), x3_norm, x3_lo, x3_hi)
 
         signal = np.array(
-            [target_f(float(a), float(b), float(c)) for a, b, c in zip(x1_vals, x2_vals, x3_vals)],
+            [
+                target_f(float(a), float(b), float(c))
+                for a, b, c in zip(x1_vals, x2_vals, x3_vals, strict=True)
+            ],
             dtype=float,
         )
         if noise > 0.0:

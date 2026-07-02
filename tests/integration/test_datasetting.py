@@ -22,7 +22,9 @@ def test_datasetting_pipeline_to_configuration_context_workflow() -> None:
     configuration_context = ConfigurationContext(
         base_configuration=base_configuration,
         feature_configurations=[
-            NumericalFeatureConfiguration(first_feature, np.asarray(feature_values[:2], dtype=float)),
+            NumericalFeatureConfiguration(
+                first_feature, np.asarray(feature_values[:2], dtype=float)
+            ),
         ],
     )
     explanation = ExplanationContext(configuration_context).generate("uniform")

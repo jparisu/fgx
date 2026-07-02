@@ -49,9 +49,7 @@ def test_constructor_accepts_string_modes() -> None:
 
 
 def test_constructor_accepts_bin_limits_instance() -> None:
-    bin_limits = BinLimits(
-        limits=[np.array([0.0, 1.0, 2.0]), np.array([0.0, 5.0, 10.0])]
-    )
+    bin_limits = BinLimits(limits=[np.array([0.0, 1.0, 2.0]), np.array([0.0, 5.0, 10.0])])
 
     locality = MarginalLocality(
         bin_limits=bin_limits,
@@ -173,9 +171,7 @@ def test_from_distance_rejects_non_positive_distance() -> None:
 
 
 def test_from_bin_limits_uses_breakpoints_from_bin_limits() -> None:
-    bin_limits = BinLimits(
-        limits=[np.array([0.0, 1.0, 2.0]), np.array([0.0, 5.0, 10.0])]
-    )
+    bin_limits = BinLimits(limits=[np.array([0.0, 1.0, 2.0]), np.array([0.0, 5.0, 10.0])])
 
     locality = MarginalLocality.from_bin_limits(
         bin_limits=bin_limits,

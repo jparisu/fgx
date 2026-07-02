@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from math import floor
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from fgx.mathing.localiting.marginalizing._shared import Limits
+from fgx.mathing._shared import coerce_sample_matrix as _coerce_sample_matrix
+from fgx.mathing.localiting.marginalizing._shared import Limits, assign_bin
 from fgx.mathing.randoming import RandomGenerator
 
 if TYPE_CHECKING:
@@ -18,18 +18,8 @@ else:
 
 
 def coerce_sample_matrix(data: ndarray) -> np.ndarray:
-    """Return empirical samples as a normalized matrix."""
-    samples = np.asarray(data, dtype=float)
-    if samples.ndim == 1:
-        samples = samples.reshape(-1, 1)
-    elif samples.ndim != 2:
-        raise ValueError("samples must be one-dimensional or two-dimensional")
-    if samples.shape[0] == 0:
-        raise ValueError("samples must contain at least one row")
-    if not np.all(np.isfinite(samples)):
-        raise ValueError("samples must contain only finite values")
-
-    return samples.copy()
+    """Return empirical samples as a normalized, independent matrix copy."""
+    return _coerce_sample_matrix(data, min_samples=1, copy=True)
 
 
 def coerce_weights(weights: ndarray, *, n_samples: int) -> np.ndarray:
@@ -157,7 +147,7 @@ def histogram_bin(
     """Return the histogram bin index for a point."""
     indices: list[int] = []
     for dim, limits in enumerate(bin_limits):
-        index = _assign_bin(float(point[dim]), limits, mode)
+        index = assign_bin(float(point[dim]), limits, mode)
         if index is None:
             return None
         indices.append(index)
@@ -221,48 +211,6 @@ def _weighted_quantiles_for_column(
         result.append(float(sorted_values[index]))
 
     return np.asarray(result, dtype=float)
-
-
-def _assign_bin(value: float, limits: np.ndarray, mode: Limits) -> int | None:
-    """Return the bin index for ``value`` under the selected boundary mode."""
-    lower = float(limits[0])
-    upper = float(limits[-1])
-    n_bins = limits.size - 1
-
-    if mode == Limits.ZERO and (value < lower or value > upper):
-        return None
-
-    if mode == Limits.LAST:
-        clamped = min(max(value, lower), upper)
-        return _assign_in_range(clamped, limits)
-
-    if mode == Limits.EXTENDED:
-        if lower <= value <= upper:
-            return _assign_in_range(value, limits)
-        if value < lower:
-            left_width = float(limits[1] - limits[0])
-            if left_width <= 0.0:
-                return -1
-            return int(floor((value - lower) / left_width))
-
-        right_width = float(limits[-1] - limits[-2])
-        if right_width <= 0.0:
-            return n_bins
-        return n_bins + int(floor((value - upper) / right_width))
-
-    return _assign_in_range(value, limits)
-
-
-def _assign_in_range(value: float, limits: np.ndarray) -> int:
-    """Return the in-range bin index for a value within ``limits``."""
-    n_bins = limits.size - 1
-    index = int(np.searchsorted(limits, value, side="right") - 1)
-    if index < 0:
-        return 0
-    if index >= n_bins:
-        return n_bins - 1
-
-    return index
 
 
 def _bin_width(limits: np.ndarray, index: int) -> float:

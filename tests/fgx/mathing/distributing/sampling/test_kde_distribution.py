@@ -44,7 +44,9 @@ def test_mean_variance_median_mode_and_percentiles_match_empirical_values() -> N
 def test_pdf_is_the_average_kernel_density_over_stored_samples() -> None:
     distribution = KDEDistribution(_samples_1d(), _kernel_1d())
     point = np.array([1.0])
-    expected = np.mean([distribution.kernel.locality(sample, point) for sample in distribution.samples])
+    expected = np.mean(
+        [distribution.kernel.locality(sample, point) for sample in distribution.samples]
+    )
 
     assert distribution.pdf(point) == pytest.approx(float(expected))
 

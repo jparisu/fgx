@@ -314,7 +314,7 @@ def _single_row_dataset_input(dataset: DataFrame | ndarray, row_index: int) -> D
 def _dataset_row_as_array(dataset: DataFrame | ndarray, row_index: int) -> ndarray:
     """Return one dataset row as a numeric ndarray."""
     if isinstance(dataset, DataFrame):
-        return dataset.iloc[row_index].to_numpy(dtype=float)
+        return np.asarray(dataset.iloc[row_index].to_numpy(dtype=float), dtype=float)
     return np.asarray(np.asarray(dataset)[row_index], dtype=float)
 
 

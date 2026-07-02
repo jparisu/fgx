@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-import pytest
 import numpy as np
+import pytest
 
 from fgx.mathing.dataholding import Grid, HyperPlane
 
@@ -15,11 +15,11 @@ def test_full_workflow_integer_keys() -> None:
     g = Grid([np.linspace(0.0, 1.0, 4), np.linspace(0.0, 2.0, 5)])
     assert g.dim() == 2
     assert g.shape() == (4, 5)
-    hs = HyperPlane.from_function(g, lambda x, y: x ** 2 + y ** 2)
+    hs = HyperPlane.from_function(g, lambda x, y: x**2 + y**2)
     assert hs.dim() == 2
     assert hs.shape() == (4, 5)
     x0, y0 = g.point(0, 0)
-    assert hs.get(0, 0) == pytest.approx(x0 ** 2 + y0 ** 2)
+    assert hs.get(0, 0) == pytest.approx(x0**2 + y0**2)
 
 
 def test_full_workflow_named_keys() -> None:

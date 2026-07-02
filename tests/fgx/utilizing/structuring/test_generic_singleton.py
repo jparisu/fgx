@@ -4,7 +4,6 @@ import pytest
 
 from fgx.utilizing import GenericRegistry, GenericSingleton
 
-
 # ---------------------------------------------------------------------------
 # Construction
 # ---------------------------------------------------------------------------

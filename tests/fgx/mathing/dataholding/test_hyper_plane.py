@@ -1,10 +1,9 @@
 from __future__ import annotations
 
-import pytest
 import numpy as np
+import pytest
 
 from fgx.mathing.dataholding import Grid, HyperPlane
-
 
 # ---------------------------------------------------------------------------
 # Construction
@@ -159,7 +158,7 @@ def test_from_function_constant_function() -> None:
 
 def test_from_function_single_dimension() -> None:
     g = Grid([np.array([1.0, 2.0, 3.0])])
-    hs = HyperPlane.from_function(g, lambda x: x ** 2)
+    hs = HyperPlane.from_function(g, lambda x: x**2)
     assert hs.get(0) == pytest.approx(1.0)
     assert hs.get(2) == pytest.approx(9.0)
 

@@ -2,15 +2,16 @@
 
 from __future__ import annotations
 
-from math import floor
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from fgx.mathing._shared import coerce_point, coerce_sample_matrix
 from fgx.mathing.localiting.Locality import Locality
 from fgx.mathing.localiting.marginalizing._shared import (
     DimensionIndependence,
     Limits,
+    assign_bin,
 )
 from fgx.mathing.localiting.marginalizing.BinLimits import BinLimits
 
@@ -119,7 +120,7 @@ class MarginalLocality(Locality):
         if n_bins <= 0:
             raise ValueError("n_bins must be strictly positive")
 
-        samples = _coerce_sample_matrix(data)
+        samples = coerce_sample_matrix(data)
         bins_per_dim = np.full(samples.shape[1], n_bins, dtype=int)
         return cls.from_nbins(
             data=samples,
@@ -159,7 +160,7 @@ class MarginalLocality(Locality):
             >>> [limits.size for limits in locality.bin_limits]
             [3, 4]
         """
-        samples = _coerce_sample_matrix(data)
+        samples = coerce_sample_matrix(data)
         bins = np.asarray(bins_per_dim, dtype=int)
         if bins.ndim != 1:
             raise ValueError("bins_per_dim must be one-dimensional")
@@ -237,7 +238,7 @@ class MarginalLocality(Locality):
             >>> locality.bin_limits[0].size
             4
         """
-        samples = _coerce_sample_matrix(data)
+        samples = coerce_sample_matrix(data)
         requested_distance = np.asarray(distance, dtype=float)
         if requested_distance.ndim != 1:
             raise ValueError("distance must be one-dimensional")
@@ -266,8 +267,8 @@ class MarginalLocality(Locality):
         :attr:`smoothness` (different bins). Final locality combines those
         values according to :attr:`dimension_independence`.
         """
-        first = _coerce_point(point1)
-        second = _coerce_point(point2)
+        first = coerce_point(point1)
+        second = coerce_point(point2)
         if first.shape != second.shape:
             raise ValueError("points must share the same shape")
         if first.size != len(self._bin_limits):
@@ -275,8 +276,8 @@ class MarginalLocality(Locality):
 
         per_dim_values: list[float] = []
         for dim_index, dim_limits in enumerate(self._bin_limits):
-            index1 = _assign_bin(float(first[dim_index]), dim_limits, self.limits)
-            index2 = _assign_bin(float(second[dim_index]), dim_limits, self.limits)
+            index1 = assign_bin(float(first[dim_index]), dim_limits, self.limits)
+            index2 = assign_bin(float(second[dim_index]), dim_limits, self.limits)
 
             if index1 is None or index2 is None:
                 return 0.0
@@ -319,69 +320,3 @@ def _validate_bin_limits(bin_limits: list[ndarray]) -> list[np.ndarray]:
         normalized_limits.append(limits.copy())
 
     return normalized_limits
-
-
-def _coerce_sample_matrix(data: ndarray) -> np.ndarray:
-    """Return sample data as a two-dimensional ``(n_samples, n_features)`` array."""
-    samples = np.asarray(data, dtype=float)
-    if samples.ndim == 1:
-        samples = samples.reshape(-1, 1)
-    elif samples.ndim != 2:
-        raise ValueError("data must be one-dimensional or two-dimensional")
-    if samples.shape[0] == 0:
-        raise ValueError("data must contain at least one sample")
-    if not np.all(np.isfinite(samples)):
-        raise ValueError("data must contain only finite values")
-
-    return samples
-
-
-def _coerce_point(point: ndarray) -> np.ndarray:
-    """Return a point as a one-dimensional float array."""
-    array = np.asarray(point, dtype=float)
-    if array.ndim == 0:
-        return array.reshape(1)
-
-    return array.reshape(-1)
-
-
-def _assign_bin(value: float, limits: np.ndarray, mode: Limits) -> int | None:
-    """Return the bin index for ``value`` under the selected boundary mode."""
-    lower = float(limits[0])
-    upper = float(limits[-1])
-    n_bins = limits.size - 1
-
-    if mode == Limits.ZERO and (value < lower or value > upper):
-        return None
-
-    if mode == Limits.LAST:
-        clamped = min(max(value, lower), upper)
-        return _assign_in_range(clamped, limits)
-
-    if mode == Limits.EXTENDED:
-        if lower <= value <= upper:
-            return _assign_in_range(value, limits)
-        if value < lower:
-            left_width = float(limits[1] - limits[0])
-            if left_width <= 0.0:
-                return -1
-            return int(floor((value - lower) / left_width))
-
-        right_width = float(limits[-1] - limits[-2])
-        if right_width <= 0.0:
-            return n_bins
-        return n_bins + int(floor((value - upper) / right_width))
-
-    return _assign_in_range(value, limits)
-
-
-def _assign_in_range(value: float, limits: np.ndarray) -> int:
-    """Return the in-range bin index for a value within ``limits``."""
-    n_bins = limits.size - 1
-    index = int(np.searchsorted(limits, value, side="right") - 1)
-    if index < 0:
-        return 0
-    if index >= n_bins:
-        return n_bins - 1
-
-    return index

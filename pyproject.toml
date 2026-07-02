@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "fgx"
-version = "0.4.0"
+version = "0.5.0"
 description = "Feature Attribution Generic Explanation Framework"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -50,11 +50,15 @@ dev = [
   "mkdocs-material>=9.6.0",
   "mkdocstrings[python]>=0.30.0",
   "mypy>=1.15.0",
+  "pandas-stubs>=2.0.0",
   "pre-commit>=4.2.0",
   "pytest>=8.3.0",
   "pytest-cov>=6.1.0",
   "ruff>=0.11.0",
+  "scipy-stubs>=1.10.0",
   "twine>=6.1.0",
+  "types-PyYAML",
+  "types-tqdm",
 ]
 docs = [
   "mkdocs>=1.6.0",
@@ -64,7 +68,11 @@ docs = [
 ]
 lint = [
   "mypy>=1.15.0",
+  "pandas-stubs>=2.0.0",
   "ruff>=0.11.0",
+  "scipy-stubs>=1.10.0",
+  "types-PyYAML",
+  "types-tqdm",
 ]
 test = [
   "pytest>=8.3.0",
@@ -78,6 +86,10 @@ packages = ["src/fgx", "apps"]
 line-length = 100
 target-version = "py312"
 src = ["src", "tests"]
+# Jupyter notebooks are exploratory; import-ordering and line-length rules there
+# are noise, so they are excluded from linting and formatting consistently across
+# the Makefile and pre-commit.
+extend-exclude = ["*.ipynb"]
 
 [tool.ruff.lint]
 select = [

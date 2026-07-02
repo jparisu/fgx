@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from fgx.mathing._shared import coerce_point
 from fgx.mathing.localiting.kerneling.Bandwidth import Bandwidth
 from fgx.mathing.localiting.Locality import Locality
 
@@ -64,8 +65,8 @@ class Kernel(Locality):
         if not isinstance(active_bandwidth, Bandwidth):
             raise TypeError("bandwidth must be a Bandwidth instance")
 
-        first = _coerce_point(point1)
-        second = _coerce_point(point2)
+        first = coerce_point(point1)
+        second = coerce_point(point2)
         if first.shape != second.shape:
             raise ValueError("points must share the same shape")
         if active_bandwidth.matrix.shape != (first.size, first.size):
@@ -113,11 +114,3 @@ class Kernel(Locality):
             raise ValueError("bandwidth matrix must have a positive determinant")
 
         return float(value) / sqrt(determinant)
-
-
-def _coerce_point(point: ndarray) -> np.ndarray:
-    """Return a point as a one-dimensional float array."""
-    array = np.asarray(point, dtype=float)
-    if array.ndim == 0:
-        return array.reshape(1)
-    return array.reshape(-1)

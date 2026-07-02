@@ -5,7 +5,6 @@ import pytest
 
 from fgx.datasetting.classifying import ToyClassificationDatasetAsset
 
-
 # --- sweet path ---
 
 

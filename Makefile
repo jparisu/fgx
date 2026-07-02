@@ -32,13 +32,13 @@ precommit: ensure-git
 	SKIP=$(PRE_COMMIT_SKIP) $(VENV_PRE_COMMIT) run $(PRE_COMMIT_ARGS)
 
 lint:
-	$(VENV_RUFF) check src tests
-	$(VENV_RUFF) format --diff --check src tests
+	$(VENV_RUFF) check src tests apps
+	$(VENV_RUFF) format --diff --check src tests apps
 	$(VENV_MYPY) src/fgx
 
 format:
-	$(VENV_RUFF) check --fix src tests
-	$(VENV_RUFF) format src tests
+	$(VENV_RUFF) check --fix src tests apps
+	$(VENV_RUFF) format src tests apps
 
 test:
 	$(VENV_PYTEST) $(TEST_ARGS)

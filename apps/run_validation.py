@@ -10,6 +10,9 @@ Correlations, distributions, and localities are configured via the lists below.
 Usage:
     python apps/run_validation.py [--reports-dir DIR] [--force]
 """
+# The fgx imports below intentionally follow the sys.path bootstrap so the script
+# can run directly from a checkout without installation; E402 is expected here.
+# ruff: noqa: E402
 
 from __future__ import annotations
 

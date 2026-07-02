@@ -39,9 +39,11 @@ repos:
         - matplotlib>=3.0.0
         - plotly>=5.0.0
         - scipy>=1.0.0
+        - tqdm>=4.0.0
         - pandas-stubs>=2.0.0
         - scipy-stubs>=1.10.0
         - types-setuptools
+        - types-tqdm
         - types-PyYAML
         args: ["--config-file=pyproject.toml", "src/fgx"]
         exclude: (^tests/)|(^\.dev/)|(^docs/)

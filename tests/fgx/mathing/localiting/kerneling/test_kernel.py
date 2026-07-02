@@ -75,9 +75,7 @@ def test_kernel_locality_at_zero_distance_returns_max_locality(
         (TriangularKernel(Bandwidth.from_value(4.0)), 1.0 / 2.0),
     ],
 )
-def test_kernel_max_locality_is_scaled_by_bandwidth(
-    kernel: Kernel, expected: float
-) -> None:
+def test_kernel_max_locality_is_scaled_by_bandwidth(kernel: Kernel, expected: float) -> None:
     assert isclose(kernel.max_locality(), expected)
 
 

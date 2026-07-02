@@ -51,4 +51,3 @@ def test_uniform_locality_aliases_match_locality() -> None:
 
     assert locality.apply(point1, point2) == expected
     assert locality(point1, point2) == expected
-
