@@ -1,0 +1,101 @@
+# summarizing
+
+Turn a raw `FGXplanation` into backend-agnostic, directly-plottable series for a
+single study feature. This module owns all locality-weighted aggregation; the
+visualizing layer only consumes its outputs and never re-derives statistics.
+
+# Scope
+
+- `ExplanationSummary` — the public entry point. Built from one `FGXplanation`
+  and a chosen study feature (plus a class selector for classification). Exposes
+  the derived series described below.
+- Value objects (model-only) for the derived series: a point-wise curve, an
+  ICE bundle (per-instance curves with their locality weights), and an
+  uncertainty band. These live in `_shared.py` per the shared-model convention.
+
+Out of scope: figure creation, element styling, backend concerns, and the
+name→locality resolution (that belongs to the top-level `fgx.explaining`).
+
+# Structure
+
+```
+src/fgx/coring/summarizing/
+    __init__.py           # exports ExplanationSummary and the series value objects
+    ExplanationSummary.py
+    _shared.py            # Curve, ICEBundle, Band value objects + feature-kind enum
+```
+
+# Derived series
+
+Given an `FGXplanation` whose grid is `[<study_feature>, dataset_index]` (single
+study-feature axis) and a selected class (classification only):
+
+- **PDP curve** — locality-weighted mean of the predictions over
+  `dataset_index`, one `y` per study-feature value. This is the aggregate
+  effect curve (bold line in the reference image).
+- **ICE curves** — one curve per `dataset_index`: the instance's prediction
+  across the study-feature values, paired with that instance's locality weight
+  (used downstream for per-line opacity/color). Weights are returned normalized
+  to `[0, 1]` for direct opacity mapping.
+- **Uncertainty band** — a lower/upper envelope around the PDP curve derived
+  from the locality-weighted spread of the ICE curves (default: weighted
+  standard deviation; a quantile mode is an allowed alternative). Used as the
+  light area band.
+
+# Feature-kind awareness
+
+`ExplanationSummary` reports whether the study feature is numerical or
+categorical (derived from the originating `FeatureConfiguration` type when
+available, else inferred from the axis dtype). The value objects carry the
+study-feature values as `x`; consumers decide continuous vs discrete rendering.
+This module does no rendering itself.
+
+# Class selection
+
+For classification `FGXplanation`s (dict-valued cells), the summary is built for
+one class. Selection reuses `FGXplanation.for_class`; the resulting single-class
+explanation is what the summary aggregates. Regression explanations ignore the
+class selector.
+
+# Interfaces
+
+Public surface exported from `__init__.py`:
+- `ExplanationSummary`
+- `Curve`, `ICEBundle`, `Band` (the series value objects)
+- the feature-kind marker (enum or literal) used to tag numerical vs categorical
+
+`ExplanationSummary` responsibilities (high level):
+- construct from `(explanation, study_feature, class_selector=None)`
+- expose `pdp_curve() -> Curve`, `ice_curves() -> ICEBundle`,
+  `band(mode=...) -> Band`, and the study-feature values + feature kind
+- validate that the requested study feature maps to a real grid axis
+
+# Reuse
+
+- `FGXplanation.for_class` for class selection.
+- `HyperPlane` / `Grid` accessors for axis values and per-index retrieval.
+- Existing weighted-statistics helpers in `fgx.mathing` where they fit; add
+  weighted mean/std helpers here only if none are reusable.
+
+# Workflows
+
+1. **Regression PDP** — for each study-feature value, take the locality-weighted
+   mean of the prediction slice over `dataset_index`.
+2. **Classification PDP** — select the class first, then aggregate exactly as in
+   the regression case; `y` stays in `[0, 1]`.
+3. **ICE + weights** — for each `dataset_index`, collect its prediction curve
+   and its (normalized) locality weight for downstream opacity.
+
+# Constraints
+
+- No matplotlib/plotly imports; this module is backend-agnostic.
+- Aggregation must be locality-weighted, not a plain mean.
+- The value objects are immutable data holders with no rendering logic.
+
+# Open Questions
+
+- Multi-study-feature explanations: when the grid has more than one study-feature
+  axis, how should the non-plotted axes be reduced (fixed, marginalized, or
+  rejected)? Initial scope targets a single study-feature axis; document the
+  chosen policy for the multi-axis case.
+- Band definition default: weighted standard deviation vs. weighted quantiles.

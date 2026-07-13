@@ -7,7 +7,7 @@ from numpy import ndarray
 from pandas import DataFrame
 
 from fgx.coring.configuring import ConfigurationContext
-from fgx.mathing.dataholding import HyperPlane
+from fgx.mathing.dataholding import Grid, HyperPlane
 from fgx.mathing.localiting import Locality, UniformLocality
 from fgx.mathing.localiting.kerneling import Bandwidth, GaussianKernel
 from fgx.mathing.localiting.marginalizing import BinLimits, MarginalLocality
@@ -62,6 +62,48 @@ class LocalityContext:
         self._weights_cache[cache_key] = weights
         return weights
 
+    def diagonal_weights(self, name: str, grid: Grid | None = None) -> HyperPlane:
+        """Return locality weights aligned to each reference row's own virtual rows.
+
+        For dataset row ``i`` and grid combination ``g`` this evaluates
+        ``locality(row_i, virtual_row(g, i))`` — exactly the diagonal that
+        :meth:`ExplanationContext.generate` consumes. Unlike calling
+        :meth:`weights` once per reference row (which evaluates the locality of
+        that row against *every* virtual row and then discards all but one
+        dataset-index slice), this skips the discarded cross-row pairs and so
+        computes ``n_grid`` values per row instead of ``n_grid * n_data``.
+
+        Args:
+            name: Registered locality name.
+            grid: Grid the returned hyperplane must be bound to. Defaults to a
+                freshly derived grid; callers that need the result to share a
+                grid instance with the predictions (see
+                :class:`~fgx.coring.FGXplanation.FGXplanation`) should pass that
+                grid explicitly.
+        """
+        locality = self.registry.get(name)
+        if grid is None:
+            grid = self.configuration_context.get_grid()
+        grid_shape = grid.shape()
+        feature_shape = grid_shape[:-1]
+        n_data = grid_shape[-1]
+
+        virtual = np.asarray(self.configuration_context.virtual_dataframe().to_numpy())
+        n_cols = virtual.shape[1]
+        virtual_grid = virtual.reshape(grid_shape + (n_cols,))
+        base = _dataset_to_numeric_array(self.configuration_context.base_configuration.dataset)
+
+        values = np.empty(grid_shape, dtype=float)
+        for dataset_index in range(n_data):
+            point = np.asarray(base[dataset_index]).reshape(-1)
+            diagonal_rows = virtual_grid[..., dataset_index, :].reshape(-1, n_cols)
+            cell_values = np.asarray(
+                [locality.locality(point, np.asarray(row).reshape(-1)) for row in diagonal_rows],
+                dtype=float,
+            )
+            values[..., dataset_index] = cell_values.reshape(feature_shape)
+        return HyperPlane(grid, values)
+
     def _register_builtins(self) -> None:
         """Register the default built-in locality implementations."""
         dataset = self.configuration_context.base_configuration.dataset
@@ -89,12 +131,21 @@ def _dataset_to_numeric_array(dataset: DataFrame | ndarray) -> np.ndarray:
 
 
 def _default_marginal_locality(dataset: np.ndarray) -> MarginalLocality:
-    """Return the default marginal locality for the dataset."""
+    """Return the default marginal locality for the dataset.
+
+    Dimensions are combined by product so that complement features ---which are
+    held at the reference instance's own value in the virtual grid and therefore
+    always fall in the same bin--- contribute a neutral ``1.0``. The resulting
+    weight is then pure studied-feature bin membership: ``1`` when the virtual
+    point shares the studied-feature bin of the reference instance, ``0``
+    otherwise. Averaging (``addition``) would instead dilute this to ``0.5``
+    whenever the studied bin differs, collapsing m-PDP toward PDP.
+    """
     try:
-        bin_limits = BinLimits.from_silverman(dataset)
+        bin_limits = BinLimits.from_silverman_bins(dataset)
     except (ValueError, ZeroDivisionError, OverflowError):
         bin_limits = BinLimits(_fallback_limits(dataset))
-    return MarginalLocality.from_bin_limits(bin_limits)
+    return MarginalLocality.from_bin_limits(bin_limits, dimension_independence="multiplication")
 
 
 def _default_kernel_locality(dataset: np.ndarray) -> GaussianKernel:

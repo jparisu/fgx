@@ -1,0 +1,46 @@
+@startuml explaining_flow
+
+actor User
+participant "ExplanationGridPlot" as Plot
+participant "GridBinding" as Binding
+participant "TechniqueRegistry" as Registry
+participant "ExplanationContext" as Ctx
+participant "ExplanationSummary" as Summary
+participant "FigureBuilder" as Builder
+participant "PanelGrid" as Grid
+participant "Technique" as Tech
+participant "FeatureDistributionBox" as Dist
+
+User -> Plot : ExplanationGridPlot(context, features, techniques, ...)
+User -> Plot : show() / save(path)
+
+Plot -> Binding : resolve row/col dimensions
+Binding --> Plot : ordered coordinates + labels
+
+Plot -> Builder : build(GridShape(rows, cols, distribution_row))
+Builder --> Plot : PanelGrid
+
+loop each (row, col) cell
+    Plot -> Binding : coordinate(row, col)
+    Binding --> Plot : (technique, feature, dataset)
+    Plot -> Registry : get(technique)
+    Registry --> Plot : Technique
+    Plot -> Ctx : generate(technique.locality_name())  'cached'
+    Ctx --> Plot : FGXplanation
+    Plot -> Summary : build(explanation, feature, class)
+    Summary --> Plot : summary
+    Plot -> Grid : cell(row, col)
+    Grid --> Plot : Canvas
+    Plot -> Tech : render(summary, canvas, backend, params)
+end
+
+loop each column (if distribution enabled)
+    Plot -> Grid : distribution_cell(col)
+    Grid --> Plot : Canvas
+    Plot -> Dist : render(feature column, canvas, backend)
+end
+
+Plot -> Grid : canvas().save/show
+Grid --> User : figure
+
+@enduml

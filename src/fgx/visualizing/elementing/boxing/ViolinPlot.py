@@ -1,0 +1,88 @@
+"""Violin (kernel-density) element."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from typing import Any, cast
+
+import plotly.graph_objects as go
+
+from fgx.visualizing.elementing.basing import DataPlotter, DataPlotterParameter
+from fgx.visualizing.elementing.boxing.ViolinPlotParameter import ViolinPlotParameter
+from fgx.visualizing.elementing.canvasing import MatplotlibCanvas, PlotlyCanvas
+
+
+class ViolinPlot(DataPlotter):
+    """Render a kernel-density estimate as a mirrored violin shape."""
+
+    _param_class = ViolinPlotParameter
+
+    def __init__(
+        self,
+        data: Sequence[float],
+        label: str | None = None,
+        params: ViolinPlotParameter | None = None,
+        position: float = 1.0,
+        width: float | None = None,
+    ) -> None:
+        """Store the data array, optional label, and styling.
+
+        Args:
+            data: The 1-D values to estimate.
+            label: Optional axis/legend label for the violin.
+            params: Optional default styling.
+            position: The x position of the violin (defaults to ``1.0``); set it
+                to place several violins side by side.
+            width: Optional violin width; the backend default is used when omitted.
+        """
+        super().__init__(params)
+        self.data = data
+        self.label = label
+        self.position = position
+        self.width = width
+
+    def render_matplotlib(
+        self,
+        canvas: MatplotlibCanvas,
+        params: DataPlotterParameter | dict[str, Any] | None = None,
+    ) -> None:
+        effective = self._effective_params(params)
+        color = alpha = show_box = None
+        if isinstance(effective, ViolinPlotParameter):
+            color, alpha, show_box = effective.color, effective.alpha, effective.show_box
+        ax = canvas.ax()
+        violin_kwargs: dict[str, Any] = {"positions": [self.position]}
+        if self.width is not None:
+            violin_kwargs["widths"] = self.width
+        artists = ax.violinplot([list(self.data)], **violin_kwargs)
+        if color is not None:
+            for body in cast("list[Any]", artists["bodies"]):
+                body.set_facecolor(color.to_rgba())
+                if alpha is not None:
+                    body.set_alpha(alpha)
+        if show_box:
+            box_width = self.width * 0.2 if self.width is not None else 0.1
+            ax.boxplot(
+                [list(self.data)], positions=[self.position], widths=box_width, showfliers=False
+            )
+        if self.label is not None:
+            ax.set_xticks([self.position])
+            ax.set_xticklabels([self.label])
+
+    def render_plotly(
+        self,
+        canvas: PlotlyCanvas,
+        params: DataPlotterParameter | dict[str, Any] | None = None,
+    ) -> None:
+        effective = self._effective_params(params)
+        trace_kwargs: dict[str, Any] = {"y": list(self.data)}
+        if self.label is not None:
+            trace_kwargs["name"] = self.label
+        if isinstance(effective, ViolinPlotParameter):
+            if effective.color is not None:
+                trace_kwargs["fillcolor"] = effective._color_to_plotly(effective.color)
+            if effective.alpha is not None:
+                trace_kwargs["opacity"] = effective.alpha
+            if effective.show_box is not None:
+                trace_kwargs["box_visible"] = effective.show_box
+        canvas.fig().add_trace(go.Violin(**trace_kwargs))

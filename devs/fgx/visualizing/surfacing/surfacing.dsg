@@ -1,0 +1,122 @@
+# surfacing
+
+Backend-agnostic **3D** drawing for `fgx.visualizing`. It adds the primitives and
+one composite plotter needed to render a "ridgeline / joyplot in 3D": a row of
+parallel filled areas standing along one axis, plus a ground scatter and a ground
+line. This is the visual vocabulary behind the single-feature distribution study
+(x = feature value, y = prediction, z = probability).
+
+Like the rest of `visualizing`, this module is **domain-agnostic**: it knows
+nothing about explanations, localities, or `FGXplanation`. It only turns explicit
+coordinates and a probability matrix into 3D geometry on either backend.
+
+The existing 2D layers (`elementing`, `plotting`) draw onto a flat `Axes` /
+`Figure`. 3D needs a z coordinate and different backend calls (matplotlib
+`Axes3D` + `Poly3DCollection`; plotly `Scatter3d` / `Mesh3d`), so the primitives
+live here rather than being forced into the 2D elements. Everything else
+(colors, parameter machinery, `Canvas` save/show) is reused unchanged.
+
+# Scope
+
+- `SurfaceFigureBuilder` — creates a single 3D scene and returns a `Canvas`
+  (a `MatplotlibCanvas` wrapping an `Axes3D`, or a `PlotlyCanvas` wrapping a 3D
+  figure), plus a helper to set the three axis labels. Single-scene only; grids
+  are out of scope (that stays `composing`).
+- `RidgeArea` — one filled vertical area at a fixed position along the ridge
+  axis, spanning `(y, z)` from a baseline up to a curve.
+- `Line3D` — a polyline in 3D; used for a ridge's top outline and for the ground
+  line (dashed via its `LineParameter`).
+- `Scatter3D` — a point cloud in 3D; used for the ground scatter at `z = 0`.
+- `RidgelinePlot` — the composite: given positions, a shared `y` grid, and a
+  probability matrix, emits one palette-colored `RidgeArea` (+ outline) per
+  position, with optional ground scatter and ground line.
+
+Out of scope: figure grids (`composing`), 2D elements (`elementing`), any
+explanation/domain semantics (`fgx.explaining`).
+
+# Structure
+
+```
+src/fgx/visualizing/surfacing/
+    __init__.py               # exports the 3D primitives, RidgelinePlot, SurfaceFigureBuilder
+    SurfaceFigureBuilder.py
+    RidgeArea.py
+    Line3D.py
+    Scatter3D.py
+    RidgelinePlot.py
+```
+
+# Design
+
+Each primitive is a `DataPlotter` subclass and renders through the same
+`render_matplotlib` / `render_plotly` contract, reusing the existing parameter
+classes (no new parameter types are introduced):
+
+- `RidgeArea` uses `AreaParameter` (fill color, alpha, edge color/width).
+- `Line3D` uses `LineParameter` (color, width, linestyle, alpha).
+- `Scatter3D` uses `ScatterParameter` (color, size, marker, alpha).
+
+`RidgeArea` is positioned at a scalar coordinate on the ridge axis; its curve
+lives in the orthogonal `(y, z)` plane. On matplotlib it builds a polygon between
+the baseline and the curve and adds it as a `Poly3DCollection` at the fixed ridge
+coordinate; on plotly it builds a constant-position filled surface (`Mesh3d`
+triangulating baseline↔curve). The darker top outline is a separate `Line3D` so
+callers can style or omit it.
+
+`RidgelinePlot` is the reusable composite (mirrors how `plotting` composites wrap
+primitives): it samples one color per position from a palette via
+`Color.from_palette`, builds the per-position `RidgeArea` + outline, and appends
+an optional ground `Scatter3D` and ground `Line3D`. It re-derives no statistics;
+the probability matrix is supplied by the caller.
+
+`SurfaceFigureBuilder` is the only new figure-creation path. It owns the sole
+knowledge that a 3D axes/scene must be created (matplotlib `projection="3d"`;
+plotly 3D traces imply a scene) and returns the existing `Canvas` wrappers, whose
+`save` / `show` work unchanged because they persist via the parent figure.
+
+# Interfaces
+
+- `SurfaceFigureBuilder.build(backend, figsize=None) -> Canvas`
+- `SurfaceFigureBuilder.set_labels(canvas, backend, x, y, z) -> None`
+- `RidgeArea(position, y, z, baseline=0.0, params=None)`
+- `Line3D(x, y, z, params=None)`
+- `Scatter3D(x, y, z, params=None)`
+- `RidgelinePlot(positions, y_grid, z, palette="viridis", scatter=None, line=None, params=None)`
+
+# Reuse
+
+- `elementing.basing`: `DataPlotter`, `DataPlotterParameter` (base + param dispatch).
+- `elementing.spanning.AreaParameter`, `elementing.lining.LineParameter`,
+  `elementing.pointing.ScatterParameter` (no new parameter classes).
+- `elementing.canvasing`: `Canvas`, `MatplotlibCanvas`, `PlotlyCanvas`
+  (cells and whole-figure persistence, unchanged).
+- `coloring.Color` for palette sampling of the ridge sequence.
+- Standard matplotlib `mpl_toolkits.mplot3d` and plotly `graph_objects` 3D traces.
+
+# Workflows
+
+1. **Create scene** — `SurfaceFigureBuilder.build(backend)` returns a `Canvas`
+   over a fresh 3D scene; `set_labels` names the three axes.
+2. **Draw a ridgeline** — `RidgelinePlot(positions, y_grid, z).render_*(canvas)`
+   emits colored areas + outlines and any ground layers.
+3. **Draw primitives directly** — a caller needing finer control renders
+   `RidgeArea` / `Line3D` / `Scatter3D` onto the same canvas.
+4. **Persist** — `canvas.save(path)` / `canvas.show()` (reused unchanged).
+
+# Constraints
+
+- No figure grids and no explanation/domain concepts.
+- `y` and `z` passed to `RidgeArea` must share one length; `RidgelinePlot`'s `z`
+  matrix must be `len(positions) x len(y_grid)`; validate at construction.
+- Same public API on both backends; backend-specific calls stay inside the
+  primitives' `render_matplotlib` / `render_plotly`.
+- Reuse existing parameter classes; do not add new `DataPlotterParameter` types.
+
+# Open Questions
+
+- Whether `RidgelinePlot` should normalize each ridge to a common peak height or
+  keep true densities on a shared z scale (default: shared true-density scale).
+- Palette default and direction (fixed `"viridis"` vs configurable colormap).
+- Whether plotly ridge fills are better served by `Mesh3d` or a degenerate
+  `Surface`; both render a constant-position filled area, decided at
+  implementation.

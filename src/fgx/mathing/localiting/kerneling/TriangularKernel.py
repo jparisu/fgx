@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from fgx.mathing.localiting.kerneling.Kernel import Kernel
+from fgx.mathing.localiting.kerneling.DegeneratedKernel import DegeneratedKernel
 
 
-class TriangularKernel(Kernel):
+class TriangularKernel(DegeneratedKernel):
     """Locality computed from the triangular kernel formula.
 
     The applied kernel is ``K(d) = 1 - d`` for ``d <= 1`` and ``0``

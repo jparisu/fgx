@@ -1,0 +1,92 @@
+# composing
+
+A backend-agnostic figure and grid abstraction layered on the `elementing`
+canvas primitives. It creates a grid of subplot cells (rows × columns), an
+optional smaller distribution row per column, and hands out one `Canvas` per
+cell so that `DataPlotter` elements can render into individual cells identically
+on matplotlib and plotly.
+
+This module knows nothing about explanations, techniques, or summaries. It only
+solves "how do I get N×M shared-axis cells, each usable as an elementing
+`Canvas`, in either backend".
+
+# Scope
+
+- `PanelGrid` — the result object: indexable by `(row, col)` to obtain the
+  cell's `Canvas`, plus access to the optional per-column distribution cell and
+  to the underlying backend figure for `save`/`show`.
+- `FigureBuilder` (abstract) — builds a `PanelGrid` from a `GridSpec`-like
+  description.
+- `MatplotlibFigureBuilder` / `PlotlyFigureBuilder` — backend implementations.
+- `GridShape` — a small description of the desired grid: row count, column
+  count, whether a distribution row is present, per-row height ratios, shared-x
+  per column, and spacing.
+
+Out of scope: element construction, styling, data aggregation, dimension
+semantics (all handled by `explaining`).
+
+# Structure
+
+```
+src/fgx/visualizing/composing/
+    __init__.py               # exports PanelGrid, FigureBuilder and backends, GridShape
+    GridShape.py
+    PanelGrid.py
+    FigureBuilder.py          # abstract
+    MatplotlibFigureBuilder.py
+    PlotlyFigureBuilder.py
+```
+
+# Interfaces
+
+- `FigureBuilder.build(shape: GridShape) -> PanelGrid`
+- `PanelGrid.cell(row, col) -> Canvas`
+- `PanelGrid.distribution_cell(col) -> Canvas | None`
+- `PanelGrid.canvas() -> Canvas` — a canvas over the whole figure for
+  `save` / `show`, reusing the existing `MatplotlibCanvas` / `PlotlyCanvas`
+  persistence methods.
+
+# Backend realization
+
+- **matplotlib** — one `Figure` with a `GridSpec` (height ratios make the
+  distribution row shorter; `sharex` links each column). Every cell is a real
+  `Axes`, wrapped directly in the existing `MatplotlibCanvas`. No changes to
+  `elementing` are required because each `Axes` is independently addressable.
+- **plotly** — one figure via `make_subplots` (with `row_heights`,
+  `shared_xaxes`, `vertical_spacing`). Because elementing's plotly elements add
+  traces to a whole figure (not a specific cell), each cell hands out a
+  `PlotlyCanvas` wrapping a lightweight **staging figure**. After a cell's
+  elements have rendered into the staging figure, `PanelGrid` merges those
+  traces into the master `make_subplots` figure at the correct `(row, col)`.
+  This keeps the already-implemented `elementing` layer untouched.
+
+# Reuse
+
+- `elementing.canvasing`: `Canvas`, `MatplotlibCanvas`, `PlotlyCanvas` (cells
+  and whole-figure persistence).
+- Standard matplotlib `GridSpec` and plotly `make_subplots`.
+
+# Workflows
+
+1. **Build grid** — `explaining` computes the grid shape and calls
+   `FigureBuilder.build(shape)`; gets a `PanelGrid`.
+2. **Render a cell** — obtain `panel_grid.cell(r, c)`, pass it to an element's
+   `render_matplotlib` / `render_plotly`.
+3. **Merge (plotly only)** — `PanelGrid` flushes each staging figure's traces
+   into the master figure at `(r, c)`; matplotlib is already final.
+4. **Persist** — `panel_grid.canvas().save(path)` / `.show()`.
+
+# Constraints
+
+- No explanation- or technique-specific logic.
+- The plotly staging-and-merge step must preserve trace order and per-cell
+  layout intent (e.g. stacked bar mode) without leaking one cell's layout into
+  another.
+- A `PanelGrid` cell must be a drop-in `Canvas` for any `DataPlotter`.
+
+# Open Questions
+
+- Whether shared-y within a row is desirable by default (technique rows can
+  have different y scales, e.g. regression vs classification probability).
+- How to expose per-axis labels/titles without turning this into a styling
+  layer; likely a thin optional hook on `GridShape`.

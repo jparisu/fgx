@@ -12,10 +12,10 @@ from fgx.mathing.distributing.sampling.KDEDistribution import KDEDistribution
 if TYPE_CHECKING:
     from numpy import ndarray
 
-    from fgx.mathing.localiting.kerneling import Kernel
+    from fgx.mathing.localiting.kerneling import DegeneratedKernel
 else:
     ndarray = Any
-    Kernel = Any
+    DegeneratedKernel = Any
 
 
 class WeightedKDEDistribution(KDEDistribution):
@@ -26,7 +26,7 @@ class WeightedKDEDistribution(KDEDistribution):
     total mass.
     """
 
-    def __init__(self, samples: ndarray, kernel: Kernel, weights: ndarray) -> None:
+    def __init__(self, samples: ndarray, kernel: DegeneratedKernel, weights: ndarray) -> None:
         super().__init__(samples=samples, kernel=kernel)
         self._sample_weights = _shared.coerce_weights(
             weights,

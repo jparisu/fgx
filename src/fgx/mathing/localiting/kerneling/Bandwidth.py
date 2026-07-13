@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from math import sqrt
 from numbers import Real
 from typing import TYPE_CHECKING, Any
 
@@ -22,6 +23,16 @@ class Bandwidth:
     The wrapped matrix is copied during construction and then exposed through a
     read-only NumPy array so callers can inspect, but not mutate, the bandwidth
     used by kernel-based locality functions.
+
+    Convention:
+        The matrix follows the *covariance* parameterization used by
+        :class:`~fgx.mathing.localiting.kerneling.Kernel.Kernel`: the scaled
+        distance is ``d^2 = delta^T H^{-1} delta`` and the kernel value is
+        normalized by ``|H|^{-1/2}``. Consequently the diagonal entries are
+        **variances** (``sigma^2``), so a per-dimension bandwidth (standard
+        deviation) ``h`` must be supplied as ``h^2``. The
+        standard-deviation-scale constructors :meth:`from_silverman` and
+        :meth:`from_std` square their inputs accordingly.
     """
 
     def __init__(self, matrix: ndarray) -> None:
@@ -47,11 +58,54 @@ class Bandwidth:
 
         self._matrix = matrix_array.copy()
         self._matrix.setflags(write=False)
+        self._inverse: ndarray | None = None
+        self._determinant: float | None = None
+        self._sqrt_determinant: float | None = None
 
     @property
     def matrix(self) -> ndarray:
         """Return the read-only bandwidth matrix."""
         return self._matrix
+
+    @property
+    def inverse(self) -> ndarray:
+        """Return the cached read-only inverse of the bandwidth matrix.
+
+        The inverse is computed once on first access and reused thereafter,
+        which is safe because the underlying matrix is immutable.
+
+        Raises:
+            ValueError: If the bandwidth matrix is not invertible.
+        """
+        if self._inverse is None:
+            try:
+                inverse = np.linalg.inv(self._matrix)
+            except np.linalg.LinAlgError as error:
+                raise ValueError("bandwidth matrix must be invertible") from error
+            inverse.setflags(write=False)
+            self._inverse = inverse
+        return self._inverse
+
+    @property
+    def determinant(self) -> float:
+        """Return the cached determinant of the bandwidth matrix."""
+        if self._determinant is None:
+            self._determinant = float(np.linalg.det(self._matrix))
+        return self._determinant
+
+    @property
+    def sqrt_determinant(self) -> float:
+        """Return the cached square root of the bandwidth determinant.
+
+        Raises:
+            ValueError: If the determinant is not finite and strictly positive.
+        """
+        if self._sqrt_determinant is None:
+            determinant = self.determinant
+            if not np.isfinite(determinant) or determinant <= 0.0:
+                raise ValueError("bandwidth matrix must have a positive determinant")
+            self._sqrt_determinant = sqrt(determinant)
+        return self._sqrt_determinant
 
     @classmethod
     def from_value(cls, value: float) -> Bandwidth:
@@ -92,22 +146,27 @@ class Bandwidth:
     def from_silverman(cls, data: ndarray) -> Bandwidth:
         """Build a diagonal bandwidth using Silverman's rule of thumb.
 
-        For each dimension ``j`` the diagonal entry is computed as
-        ``h_j = 1.06 * s_j * n^(-1/5)``, where ``s_j`` is the sample standard
-        deviation of that dimension and ``n`` is the number of samples.
+        For each dimension ``j`` the Silverman bandwidth (a standard deviation)
+        is ``h_j = 1.06 * s_j * n^(-1/5)``, where ``s_j`` is the sample standard
+        deviation of that dimension and ``n`` is the number of samples. Because
+        the matrix follows the covariance convention (diagonal entries are
+        variances), the diagonal entry is ``h_j^2`` so the effective kernel
+        bandwidth is exactly ``h_j``.
         """
-        return cls.from_diagonal(silverman_bandwidth(data))
+        return cls.from_diagonal(silverman_bandwidth(data) ** 2)
 
     @classmethod
     def from_std(cls, data: ndarray, factor: float) -> Bandwidth:
         """Build a diagonal bandwidth from scaled per-dimension standard deviations.
 
-        Each diagonal entry is computed as ``factor * std_j`` using the sample
-        standard deviation for dimension ``j``.
+        The target per-dimension bandwidth is ``factor * std_j`` (a standard
+        deviation). Under the covariance convention the diagonal entry is its
+        square, ``(factor * std_j)^2``, so the effective kernel bandwidth is
+        exactly ``factor * std_j``.
         """
         factor_value = _validate_positive_scalar(factor, name="factor")
         samples = coerce_sample_matrix(data, min_samples=2)
-        diagonal = factor_value * np.std(samples, axis=0, ddof=1)
+        diagonal = (factor_value * np.std(samples, axis=0, ddof=1)) ** 2
         return cls.from_diagonal(diagonal)
 
     def __mul__(self, scalar: float) -> Bandwidth:

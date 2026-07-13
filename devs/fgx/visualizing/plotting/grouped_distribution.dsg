@@ -1,0 +1,48 @@
+# GroupedDistributionPlot
+
+Companion design for the grouped box/violin composite added to `plotting`
+(alongside the existing `plotting.dsg`). It is the multi-series analogue of a
+single `elementing` `BoxPlot` / `ViolinPlot`: for each outer group it draws one
+box/violin per series, side by side, colored by series with a per-series legend.
+
+Its motivating use is showing, for a categorical feature, one distribution per
+class per category (see `explaining/techniquing/class_distribution.dsg`), but the
+composite itself is domain-agnostic.
+
+# Scope
+
+- `GroupedDistributionPlot(group_labels, series_labels, data, kind="violin", ...)`
+  where `data[group][series]` is a 1-D sample list.
+- `kind` selects `"violin"` (default) or `"box"`.
+- Per-series colors (sampled from a palette when omitted), shared `alpha`, and
+  the kind-specific `show_box` (violin) / `show_outliers` (box) options.
+
+# Design
+
+- A `DataPlotter` in `plotting`, rendered through the usual
+  `render_matplotlib` / `render_plotly` contract.
+- matplotlib: delegates each cell to a positioned `elementing` `ViolinPlot` /
+  `BoxPlot` (see reuse), computing per-series x offsets within each group, then
+  sets group tick labels and a per-series legend.
+- plotly: emits one grouped `go.Violin` / `go.Box` trace per series (category on
+  the x axis) and sets `violinmode`/`boxmode` to `"group"`.
+- Empty cells are skipped so a category/class with no samples does not error.
+
+# Reuse
+
+- Requires a small, backward-compatible enhancement to `elementing`
+  `BoxPlot` / `ViolinPlot`: an optional `position` and `width` so several can be
+  placed side by side (default `position=1.0` preserves single-item behavior).
+- `coloring.Color.from_palette` for per-series colors; `Color` for conversion.
+
+# Constraints
+
+- Domain-agnostic: no explanation/locality knowledge.
+- `data` must match the `group_labels` x `series_labels` shape; validated at
+  construction. `kind` must be `"violin"` or `"box"`.
+- Same public API on both backends.
+
+# Open Questions
+
+- Whether to expose per-group (not only per-series) coloring; not needed by the
+  current class-distribution use.

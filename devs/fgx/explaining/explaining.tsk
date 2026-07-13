@@ -1,0 +1,14 @@
+[] create top-level src/fgx/explaining/ package with __init__.py exporting ExplanationGridPlot, the technique registry, and the dimension types
+[] implement techniquing submodule per techniquing/techniquing.tsk
+[] implement binding submodule per binding/binding.tsk
+[] implement FeatureDistributionBox by reusing plotting.DistributionPlot and plotting.RugPlot on the study-feature column (histogram + rug for numerical, bar counts for categorical)
+[] implement ExplanationGridPlot facade accepting an ExplanationContext or a name->FGXplanation mapping, techniques, features, datasets, row/col binding, distribution toggle, class selector, and backend
+[] implement the resolution workflow: dimensions -> GridShape -> PanelGrid -> per-cell summary -> technique render (via plotting) -> per-column distribution box
+[] implement lazy generation and caching of FGXplanations from an ExplanationContext keyed by (technique-locality, dataset)
+[] provide sensible one-liner defaults (rows=techniques, cols=features, distribution on, first class for classification) matching the reference image
+[] implement class selection and y-range handling ([0,1] for classification, free for regression)
+[] enforce the exactly-two-varying-dimensions policy with a clear error when extra dimensions vary
+[] add src/fgx/explaining/__init__.py as the module public surface (top-level, not under visualizing)
+[] write unit tests for ExplanationGridPlot configuration resolution, binding, and defaults
+[] write integration tests reproducing the reference-image layout (raw + PDP + l-PDP + distribution) on both backends and saving the figure
+[] add a manual validation notebook in tests/manual reproducing the reference image for visual inspection

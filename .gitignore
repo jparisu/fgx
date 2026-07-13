@@ -219,3 +219,7 @@ validation_reports/
 .agents/
 .claude/
 .codex
+
+#################
+# Temporal files
+tmp/

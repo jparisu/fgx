@@ -1,0 +1,66 @@
+# binding
+
+The generic dimension model that lets grid rows and columns be bound to any of
+the varying quantities: technique, study feature, or dataset. This is what makes
+the grid "highly customizable": the same facade produces techniques-as-rows /
+features-as-columns (the reference image) or any other assignment.
+
+# Scope
+
+- `PlotDimension` (abstract) — an ordered, named set of entries along one grid
+  axis, plus the ability to resolve a coordinate into the concrete inputs a cell
+  needs.
+- Concrete dimensions: `TechniqueDimension`, `FeatureDimension`,
+  `DatasetDimension`.
+- `GridBinding` — pairs a row dimension with a column dimension and enforces the
+  "exactly two varying dimensions" policy.
+
+# Structure
+
+```
+src/fgx/explaining/binding/
+    __init__.py
+    PlotDimension.py           # abstract
+    TechniqueDimension.py
+    FeatureDimension.py
+    DatasetDimension.py
+    GridBinding.py
+```
+
+# Concepts
+
+A cell is identified by a `(technique, feature, dataset)` coordinate. Two of
+those three are supplied by the row and column dimensions; the third is fixed
+(single-valued). Each `PlotDimension`:
+- lists its ordered entries (used for row/column count and labels),
+- contributes its part of the coordinate for a given index.
+
+`GridBinding` combines the row and column dimensions, validates that the
+remaining dimension does not vary, and yields, for each `(row_index,
+col_index)`, the full `(technique, feature, dataset)` coordinate plus display
+labels for axis/row/column titles.
+
+# Interfaces
+
+- `PlotDimension.entries() -> list` — ordered entries (names or labels).
+- `PlotDimension.size() -> int`
+- `GridBinding.coordinate(row_index, col_index) -> (technique, feature, dataset)`
+- `GridBinding.labels()` — row/column/axis labels for the composed figure.
+
+# Reuse
+
+- Consumes technique names resolved via `techniquing.TechniqueRegistry`.
+- Consumes feature names and datasets from the `ExplanationContext` /
+  configuration supplied to the facade.
+
+# Constraints
+
+- Pure coordinate/resolution logic; no drawing, no figure creation.
+- Must support the default binding (rows = techniques, columns = features) with
+  zero configuration.
+- Reject configurations where more than two of the three quantities vary.
+
+# Open Questions
+
+- Whether to allow a dimension to be bound to both facet and overlay in future
+  (multiple techniques overlaid within one cell); keep the interface open to it.

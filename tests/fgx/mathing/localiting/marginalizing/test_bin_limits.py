@@ -78,6 +78,17 @@ def test_from_silverman_returns_positive_equal_width_bins_per_dimension() -> Non
     assert np.allclose(np.diff(bin_limits.limits[1]), np.diff(bin_limits.limits[1])[0])
 
 
+def test_from_silverman_bins_covers_range_with_equal_width() -> None:
+    data = np.linspace(2.0, 9.3, 60).reshape(-1, 1)
+
+    bin_limits = BinLimits.from_silverman_bins(data)
+    edges = bin_limits.limits[0]
+
+    assert np.isclose(edges[0], 2.0)
+    assert np.isclose(edges[-1], 9.3)
+    assert np.allclose(np.diff(edges), np.diff(edges)[0])
+
+
 def test_from_silverman_matches_bandwidth_diagonal_within_tolerance() -> None:
     data = _example_data_2d()
 
@@ -86,4 +97,7 @@ def test_from_silverman_matches_bandwidth_diagonal_within_tolerance() -> None:
 
     widths = np.array([np.diff(limits)[0] for limits in bin_limits.limits])
 
-    assert np.allclose(widths, np.diag(bandwidth.matrix))
+    # BinLimits uses the Silverman width (a standard deviation) directly as the bin
+    # width, while Bandwidth stores its square (a variance) under the covariance
+    # convention, so the bin width matches the effective kernel bandwidth.
+    assert np.allclose(widths, np.sqrt(np.diag(bandwidth.matrix)))

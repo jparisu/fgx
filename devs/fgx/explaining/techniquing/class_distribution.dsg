@@ -1,0 +1,69 @@
+# ClassDistributionTechnique
+
+Companion design for the categorical, classification-oriented distribution
+technique added to `techniquing` (alongside `techniquing.dsg`). It renders, per
+category of a categorical study feature, one box/violin per class showing that
+class's predicted-probability distribution over the dataset instances of the
+category. Registered under `"class-violin"` (default) and `"class-box"`.
+
+This is the categorical analogue of `ClassDensityTechnique` (the continuous
+per-class density row): it uses the model's actual per-instance probabilities
+grouped by category, so it is a distribution view and declares no locality.
+
+# Scope
+
+- `ClassDistributionTechnique(kind="violin" | "box")`.
+- `locality_name()` returns `None` (raw predictions, no virtual grid).
+- Requires a classification model and a categorical study feature.
+
+# Data
+
+Consumes, from `RenderRequest`:
+- `classes` — ordered class names (shared class→color mapping).
+- `raw_feature` — the original (unencoded) study-feature values per instance.
+- `raw_probabilities` — per-class predicted-probability arrays keyed by class.
+
+For each category (sorted unique `raw_feature`) and each class, the samples are
+`raw_probabilities[class][raw_feature == category]`.
+
+# Design
+
+- Groups the per-instance class probabilities by category and delegates all
+  drawing to `plotting.GroupedDistributionPlot` (violin or box), colored per
+  class from the shared palette.
+- `default_params`: palette (`tab10`), alpha, `kind`, `show_box` (violin) /
+  `show_outliers` (box), legend.
+
+# Reuse
+
+- `plotting.GroupedDistributionPlot` for every drawing.
+- `coring.summarizing.FeatureKind` to require a categorical feature.
+- `RenderRequest.raw_feature` / `raw_probabilities` provided by
+  `ExplanationGridPlot` for classification models (both `None` for regression).
+
+# Constraints
+
+- Raises when the model is not a classifier or the study feature is not
+  categorical.
+- No direct backend calls; all drawing through `plotting`.
+- Same public API on both backends.
+
+# Grid integration
+
+The standard classification techniques dispatch on ``request.feature_kind`` so a
+single ``ExplanationGridPlot`` can mix numerical and categorical columns:
+
+- ``ClassDensityTechnique`` (``class-dist``) — categorical: a stacked histogram
+  of the class composition per category, normalized so each category sums to 1
+  (via ``StackedHistogram`` per-sample ``weights``); numerical: the KDE density.
+- ``StackedClassificationTechnique`` (``PDP-class`` / ``l-PDP-class``) —
+  categorical: a grouped box / violin (``categorical_kind``) of per-class
+  predicted probability; numerical: the stacked area.
+
+The dedicated ``class-violin`` / ``class-box`` remain for a categorical-only view.
+
+# Open Questions
+
+- Whether to optionally weight the per-category distributions by a locality
+  (PDP/l-PDP) instead of using the real per-category instances; the current
+  design is a locality-agnostic distribution view.

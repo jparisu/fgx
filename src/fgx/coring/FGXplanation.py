@@ -10,8 +10,8 @@ import numpy as np
 from fgx.mathing.dataholding import Grid, HyperPlane
 from fgx.mathing.distributing import Distribution
 from fgx.mathing.distributing.sampling import WeightedHistogramDistribution, WeightedKDEDistribution
-from fgx.mathing.localiting.kerneling import Bandwidth, GaussianKernel
-from fgx.mathing.localiting.marginalizing import MarginalLocality
+from fgx.mathing.localiting.kerneling import Bandwidth, NormalizedGaussianKernel
+from fgx.mathing.localiting.marginalizing import BinLimits, MarginalLocality
 
 
 class FGXplanation:
@@ -177,7 +177,19 @@ def _sample_matrix(samples: np.ndarray) -> np.ndarray:
 
 
 def _histogram_locality(samples: np.ndarray) -> MarginalLocality:
-    """Return a simple marginal locality covering the provided samples."""
+    """Return a marginal locality with Silverman-width bins covering the samples.
+
+    Multiple equal-width bins per dimension (sized by Silverman's rule) make the
+    resulting histogram density informative. When the samples are too few or
+    degenerate for Silverman binning (for example a single row or a constant
+    dimension), a single covering bin is used as a fallback. ``limits="last"``
+    clamps out-of-range values so every stored sample maps to a bin.
+    """
+    try:
+        return MarginalLocality.from_bin_limits(BinLimits.from_silverman(samples), limits="last")
+    except ValueError:
+        pass
+
     limits_per_dim: list[np.ndarray] = []
     for dim_index in range(samples.shape[1]):
         lower = float(np.min(samples[:, dim_index]))
@@ -189,12 +201,16 @@ def _histogram_locality(samples: np.ndarray) -> MarginalLocality:
     return MarginalLocality(bin_limits=limits_per_dim, limits="last")
 
 
-def _kernel_for_samples(samples: np.ndarray) -> GaussianKernel:
-    """Return a Gaussian kernel that can evaluate the provided samples."""
+def _kernel_for_samples(samples: np.ndarray) -> NormalizedGaussianKernel:
+    """Return a normalized Gaussian kernel that can evaluate the provided samples.
+
+    The kernel is normalized (integrates to 1) because it backs a
+    :class:`KDEDistribution` density rather than a local-PDP weighting.
+    """
     try:
         bandwidth = Bandwidth.from_silverman(samples)
     except ValueError:
         widths = np.ptp(samples, axis=0).reshape(-1)
         widths[widths <= 0.0] = 1.0
-        bandwidth = Bandwidth.from_diagonal(widths)
-    return GaussianKernel(bandwidth)
+        bandwidth = Bandwidth.from_diagonal(widths**2)
+    return NormalizedGaussianKernel(bandwidth)

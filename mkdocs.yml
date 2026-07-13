@@ -37,6 +37,8 @@ nav:
   - Home: index.md
   - Installation: installation.md
   - Getting Started: getting-started.md
+  - Visualizing: visualizing.md
+  - Explaining: explaining.md
   - Development: development.md
   - Changelog: changelog.md
   - API: api/index.md

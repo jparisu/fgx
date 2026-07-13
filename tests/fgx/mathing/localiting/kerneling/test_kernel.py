@@ -188,3 +188,22 @@ def test_kernel_locality_rejects_incompatible_bandwidth_dimension() -> None:
 
     with pytest.raises(ValueError):
         kernel.locality(np.array([0.0]), np.array([1.0]))
+
+
+def test_localities_matches_scalar_locality_row_by_row() -> None:
+    point = np.array([0.4, -0.2])
+    references = np.array([[0.4, -0.2], [1.0, 1.0], [-2.0, 3.0], [0.5, -0.1]])
+    bandwidth = Bandwidth.from_diagonal(np.array([0.5, 2.0]))
+
+    # Covers the fast vectorized path (GaussianKernel._apply_array) and the
+    # elementwise fallback (_apply_array on the other kernels), plus the
+    # identical-point edge case in the first reference row.
+    for kernel in (
+        GaussianKernel(bandwidth),
+        EpanechnikovKernel(bandwidth),
+        TriangularKernel(bandwidth),
+        UniformKernel(bandwidth),
+    ):
+        expected = np.array([kernel.locality(point, row) for row in references])
+
+        assert np.allclose(kernel.localities(point, references), expected)

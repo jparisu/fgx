@@ -45,6 +45,24 @@ def test_builtin_localities_are_registered_on_construction() -> None:
     assert locality_context.registry.contains("uniform")
 
 
+def test_marginal_diagonal_weights_are_binary() -> None:
+    # The complement feature is held at each instance's own value in the virtual
+    # grid, so it always matches; the marginal weight must be pure studied-feature
+    # bin membership (0 or 1), never diluted to 0.5 by averaging dimensions.
+    dataset = pd.DataFrame({"x": np.linspace(0.0, 10.0, 12), "y": np.linspace(0.0, 5.0, 12)})
+    configuration = ConfigurationContext(
+        base_configuration=RegressionBaseConfiguration(
+            model=lambda X: X["x"].to_numpy(dtype=float),
+            dataset=dataset,
+        ),
+        feature_configurations=[NumericalFeatureConfiguration("x", np.linspace(0.0, 10.0, 20))],
+    )
+    weights = LocalityContext(configuration).diagonal_weights("marginal")
+    values = np.asarray(weights._values, dtype=float)
+    assert set(np.unique(values).tolist()) <= {0.0, 1.0}
+    assert values.min() == 0.0 and values.max() == 1.0
+
+
 def test_weights_shape_matches_virtual_grid_shape() -> None:
     configuration_context = _configuration_context()
     locality_context = LocalityContext(configuration_context)
@@ -52,6 +70,34 @@ def test_weights_shape_matches_virtual_grid_shape() -> None:
     weights = locality_context.weights("uniform", np.array([0.0, 1.0]))
 
     assert weights.shape() == configuration_context.get_grid().shape()
+
+
+def test_diagonal_weights_matches_weights_diagonal() -> None:
+    configuration_context = _configuration_context()
+    locality_context = LocalityContext(configuration_context)
+    grid = configuration_context.get_grid()
+    base = configuration_context.base_configuration.dataset.to_numpy()
+
+    for name in ("uniform", "marginal", "kernel"):
+        expected = np.empty(grid.shape(), dtype=float)
+        for index, point in enumerate(base):
+            per_row = locality_context.weights(name, np.asarray(point).reshape(-1))
+            expected[..., index] = per_row._values[..., index]
+
+        diagonal = locality_context.diagonal_weights(name, grid)
+
+        assert diagonal.shape() == grid.shape()
+        np.testing.assert_array_equal(diagonal._values, expected)
+
+
+def test_diagonal_weights_binds_to_provided_grid() -> None:
+    configuration_context = _configuration_context()
+    locality_context = LocalityContext(configuration_context)
+    grid = configuration_context.get_grid()
+
+    result = locality_context.diagonal_weights("uniform", grid)
+
+    assert result.grid() is grid
 
 
 def test_custom_locality_can_be_registered_and_used() -> None:

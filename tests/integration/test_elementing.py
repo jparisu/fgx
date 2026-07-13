@@ -1,0 +1,100 @@
+"""Integration tests: Canvas + DataPlotter render round-trips in both backends."""
+
+from __future__ import annotations
+
+import matplotlib
+
+matplotlib.use("Agg")
+
+from pathlib import Path  # noqa: E402
+
+import matplotlib.pyplot as plt  # noqa: E402
+import plotly.graph_objects as go  # noqa: E402
+import pytest  # noqa: E402
+
+from fgx.visualizing import (  # noqa: E402
+    Area,
+    BoxPlot,
+    Collection,
+    Color,
+    Empty,
+    ErrorBar,
+    Histogram,
+    Line,
+    MatplotlibCanvas,
+    PlotlyCanvas,
+    Point,
+    PointParameter,
+    Scatter,
+    StackedArea,
+    StackedHistogram,
+    ViolinPlot,
+    WeightedOpacityLine,
+    WeightedWidthLine,
+)
+
+RED = Color.from_name("red")
+BLUE = Color.from_name("blue")
+
+
+def _one_of_each() -> list:
+    """Return one representative element from every elementing submodule."""
+    return [
+        Point(0.0, 0.0, PointParameter(color=RED, marker="o", size=6.0)),  # pointing
+        Scatter([1, 2, 3], [1, 2, 3]),  # pointing
+        ErrorBar([1, 2], [1, 2], xerr=0.1, yerr=[0.1, 0.2]),  # pointing
+        Line([0, 1, 2], [0, 1, 0]),  # lining
+        WeightedWidthLine([0, 1, 2], [0, 1, 0], [1.0, 3.0]),  # lining
+        WeightedOpacityLine([0, 1, 2], [0, 1, 0], [0.3, 0.8]),  # lining
+        Area([0, 1, 2], [1, 2, 1], [0, 0, 0]),  # spanning
+        StackedArea([0, 1, 2], [[1, 1, 1], [1, 2, 1]]),  # spanning
+        Histogram([1, 2, 2, 3], bins=3),  # histograming
+        StackedHistogram([[1, 2], [2, 3]], bins=2),  # histograming
+        BoxPlot([1, 2, 3, 4, 5], "box"),  # boxing
+        ViolinPlot([1, 2, 3, 4, 5], "violin"),  # boxing
+        Empty(),  # grouping
+    ]
+
+
+def test_all_elements_render_matplotlib_round_trip(tmp_path: Path) -> None:
+    fig, ax = plt.subplots()
+    canvas = MatplotlibCanvas(ax)
+    try:
+        collection = Collection(_one_of_each())
+        collection.render_matplotlib(canvas)
+        path = tmp_path / "elements.png"
+        canvas.save(str(path))
+        assert path.exists() and path.stat().st_size > 0
+    finally:
+        plt.close(fig)
+
+
+def test_all_elements_render_plotly_round_trip() -> None:
+    canvas = PlotlyCanvas(go.Figure())
+    Collection(_one_of_each()).render_plotly(canvas)
+    # Every non-empty element contributes at least one trace.
+    assert len(canvas.fig().data) >= 12
+
+
+def test_plotly_save_round_trip(tmp_path: Path) -> None:
+    canvas = PlotlyCanvas(go.Figure())
+    Line([0, 1, 2], [0, 1, 0], None).render_plotly(canvas)
+    path = tmp_path / "line.png"
+    canvas.save(str(path))
+    assert path.exists() and path.stat().st_size > 0
+
+
+@pytest.mark.parametrize("backend", ["matplotlib", "plotly"])
+def test_dict_params_override_at_render(backend: str) -> None:
+    point = Point(1.0, 1.0)
+    if backend == "matplotlib":
+        fig, ax = plt.subplots()
+        try:
+            point.render_matplotlib(MatplotlibCanvas(ax), {"color": BLUE, "marker": "s"})
+            assert len(ax.lines) == 1
+        finally:
+            plt.close(fig)
+    else:
+        canvas = PlotlyCanvas(go.Figure())
+        point.render_plotly(canvas, {"color": BLUE, "size": 4.0})
+        assert canvas.fig().data[0].marker.color.startswith("rgba(")

@@ -1,0 +1,184 @@
+"""Per-class feature-density technique for classification row headers."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import numpy as np
+
+from fgx.coring.summarizing import FeatureKind
+from fgx.explaining.techniquing._shared import RenderRequest, as_list, merge_params, render_plotter
+from fgx.explaining.techniquing.Technique import Technique
+from fgx.visualizing import (
+    AreaParameter,
+    AreaUnderCurve,
+    Color,
+    StackedHistogram,
+    StackedHistogramParameter,
+)
+from fgx.visualizing.elementing.canvasing import Canvas, MatplotlibCanvas, PlotlyCanvas
+
+
+class ClassDensityTechnique(Technique):
+    """Draw, per predicted class, a smooth KDE of the study feature.
+
+    Each class contributes a filled density curve weighted by its share of the
+    data. All curves are normalized by the single largest density so the tallest
+    peak reaches the top; the y axis then carries no meaningful scale and its
+    ticks are hidden. A class-color legend is added. For a categorical study
+    feature the KDE is replaced by a stacked histogram of the class membership
+    per category.
+    """
+
+    def locality_name(self) -> str | None:
+        return None
+
+    def default_params(self) -> dict[str, Any]:
+        return {
+            "palette": "tab10",
+            "alpha": 0.6,
+            "n_points": 200,
+            "hide_yticks": True,
+            "legend": True,
+        }
+
+    def render(
+        self,
+        request: RenderRequest,
+        canvas: Canvas,
+        backend: str,
+        params: dict[str, Any] | None = None,
+    ) -> None:
+        if request.raw_x is None or request.raw_classes is None:
+            raise ValueError("ClassDensityTechnique requires raw_x and raw_classes")
+        style = merge_params(self.default_params(), params)
+        if request.feature_kind is FeatureKind.CATEGORICAL:
+            self._render_categorical(request, canvas, backend, style)
+            return
+        x = np.asarray(request.raw_x, dtype=float)
+        labels = np.asarray(request.raw_classes)
+        # Use the model class order (shared with the other techniques) for stable
+        # per-class colors; fall back to first appearance.
+        classes = request.classes if request.classes else list(dict.fromkeys(labels.tolist()))
+        grid = np.linspace(float(x.min()), float(x.max()), style["n_points"])
+        total = len(x)
+
+        densities = [
+            _kde(x[labels == name], grid) * (int(np.sum(labels == name)) / total)
+            for name in classes
+        ]
+        peak = max((float(d.max()) for d in densities), default=0.0) or 1.0
+        colors = [
+            Color.from_palette(style["palette"], index, max(len(classes), 2))
+            for index in range(len(classes))
+        ]
+        for density, color in zip(densities, colors, strict=True):
+            render_plotter(
+                AreaUnderCurve(
+                    as_list(grid),
+                    as_list(density / peak),
+                    params=AreaParameter(color=color, alpha=style["alpha"]),
+                ),
+                canvas,
+                backend,
+            )
+        self._finalize_axis(canvas, backend, classes, colors, style)
+
+    def _render_categorical(
+        self,
+        request: RenderRequest,
+        canvas: Canvas,
+        backend: str,
+        style: dict[str, Any],
+    ) -> None:
+        """Render a stacked histogram of the class membership per category."""
+        feature = np.asarray(
+            request.raw_feature if request.raw_feature is not None else request.raw_x
+        )
+        labels = np.asarray(request.raw_classes)
+        classes = request.classes if request.classes else list(dict.fromkeys(labels.tolist()))
+        categories = sorted(set(feature.tolist()))
+        index_of = {category: position for position, category in enumerate(categories)}
+        # Bin on category index with integer-centered edges so bars line up with
+        # the category ticks regardless of how the categories are encoded.
+        edges = [position - 0.5 for position in range(len(categories) + 1)]
+        datasets = [
+            [index_of[value] for value in feature[labels == name].tolist()] for name in classes
+        ]
+        # Normalize each category to sum to 1 so the composition (not the raw
+        # count) is shown, keeping the row on the same [0, 1] scale as the
+        # numerical KDE cells when the y axis is shared.
+        totals = {position: 0 for position in range(len(categories))}
+        for dataset in datasets:
+            for position in dataset:
+                totals[position] += 1
+        weights = [[1.0 / totals[position] for position in dataset] for dataset in datasets]
+        colors = [
+            Color.from_palette(style["palette"], index, max(len(classes), 2))
+            for index in range(len(classes))
+        ]
+        render_plotter(
+            StackedHistogram(
+                datasets,
+                bins=edges,
+                params=StackedHistogramParameter(colors=colors, alpha=style["alpha"]),
+                weights=weights,
+            ),
+            canvas,
+            backend,
+        )
+        self._finalize_categorical_axis(canvas, backend, categories, classes, colors, style)
+
+    @staticmethod
+    def _finalize_categorical_axis(
+        canvas: Canvas,
+        backend: str,
+        categories: list[Any],
+        classes: list[Any],
+        colors: list[Color],
+        style: dict[str, Any],
+    ) -> None:
+        if backend == "matplotlib" and isinstance(canvas, MatplotlibCanvas):
+            axes = canvas.ax()
+            axes.set_xticks(list(range(len(categories))))
+            axes.set_xticklabels([str(category) for category in categories])
+            if style["legend"]:
+                from matplotlib.patches import Patch
+
+                handles = [
+                    Patch(facecolor=color.to_rgba(), label=str(name))
+                    for name, color in zip(classes, colors, strict=True)
+                ]
+                axes.legend(handles=handles, loc="upper right", fontsize="x-small", framealpha=0.6)
+
+    @staticmethod
+    def _finalize_axis(
+        canvas: Canvas, backend: str, classes: list[Any], colors: list[Color], style: dict[str, Any]
+    ) -> None:
+        if backend == "matplotlib" and isinstance(canvas, MatplotlibCanvas):
+            axes = canvas.ax()
+            if style["hide_yticks"]:
+                axes.set_yticks([])
+            if style["legend"]:
+                from matplotlib.patches import Patch
+
+                handles = [
+                    Patch(facecolor=color.to_rgba(), label=str(name))
+                    for name, color in zip(classes, colors, strict=True)
+                ]
+                axes.legend(handles=handles, loc="upper right", fontsize="x-small", framealpha=0.6)
+        elif backend == "plotly" and isinstance(canvas, PlotlyCanvas):
+            if style["hide_yticks"]:
+                canvas.fig().update_yaxes(showticklabels=False)
+
+
+def _kde(samples: np.ndarray, grid: np.ndarray) -> np.ndarray:
+    samples = np.asarray(samples, dtype=float)
+    n = samples.size
+    if n == 0:
+        return np.zeros_like(grid)
+    sigma = float(np.std(samples)) or 1.0
+    bandwidth = 1.06 * sigma * n ** (-1.0 / 5.0) or 1.0
+    diffs = (grid[:, None] - samples[None, :]) / bandwidth
+    density = np.exp(-0.5 * diffs**2).sum(axis=1) / (n * bandwidth * np.sqrt(2.0 * np.pi))
+    return np.asarray(density, dtype=float)

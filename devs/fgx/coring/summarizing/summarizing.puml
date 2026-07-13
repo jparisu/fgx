@@ -1,0 +1,59 @@
+@startuml summarizing
+
+skinparam classAttributeIconSize 0
+
+package "fgx.coring" {
+    class FGXplanation {
+        + for_class(c) : FGXplanation
+        + predictions : HyperPlane
+        + localities : HyperPlane
+    }
+}
+
+package "fgx.coring.summarizing" {
+
+    enum FeatureKind {
+        NUMERICAL
+        CATEGORICAL
+    }
+
+    class Curve <<value object>> {
+        + x : sequence
+        + y : sequence
+    }
+
+    class ICEBundle <<value object>> {
+        + x : sequence
+        + curves : list<sequence>
+        + weights : sequence  'normalized [0,1]'
+    }
+
+    class Band <<value object>> {
+        + x : sequence
+        + lower : sequence
+        + upper : sequence
+    }
+
+    class ExplanationSummary {
+        + study_feature : str
+        + feature_kind() : FeatureKind
+        + pdp_curve() : Curve
+        + ice_curves() : ICEBundle
+        + band(mode) : Band
+        + feature_values() : sequence
+    }
+
+    ExplanationSummary ..> Curve : produces
+    ExplanationSummary ..> ICEBundle : produces
+    ExplanationSummary ..> Band : produces
+    ExplanationSummary ..> FeatureKind : reports
+}
+
+ExplanationSummary --> FGXplanation : summarizes
+
+note bottom of ExplanationSummary
+  Owns all locality-weighted aggregation.
+  Backend-agnostic: no matplotlib / plotly.
+end note
+
+@enduml

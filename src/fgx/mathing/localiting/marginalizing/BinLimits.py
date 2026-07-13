@@ -117,6 +117,36 @@ class BinLimits:
 
         return cls(limits_per_dim)
 
+    @classmethod
+    def from_silverman_bins(cls, data: ndarray) -> BinLimits:
+        """Build equal-width breakpoint arrays that exactly cover the data range.
+
+        The Silverman width sets the *number* of bins
+        (``round(range / width)``); the breakpoints are then evenly spaced from
+        the minimum to the maximum so every bin has the same width and the
+        partition starts at the leftmost value and ends at the rightmost one.
+        Unlike :meth:`from_silverman`, no bin overshoots the data range.
+
+        Args:
+            data: Two-dimensional sample matrix used to infer per-dimension
+                ranges and Silverman widths.
+
+        Raises:
+            ValueError: If ``data`` is not a valid two-dimensional sample
+                matrix with at least two rows.
+        """
+        samples = _coerce_two_dimensional_data(data)
+        widths = silverman_bandwidth(samples)
+
+        bins_per_dim: list[int] = []
+        for dim_index, width in enumerate(widths):
+            lower = float(np.min(samples[:, dim_index]))
+            upper = float(np.max(samples[:, dim_index]))
+            span = upper - lower
+            bins_per_dim.append(max(int(round(span / float(width))), 1) if width > 0.0 else 1)
+
+        return cls.from_nbins(samples, np.asarray(bins_per_dim, dtype=int))
+
 
 def _coerce_two_dimensional_data(data: ndarray) -> np.ndarray:
     """Return a finite two-dimensional sample matrix."""

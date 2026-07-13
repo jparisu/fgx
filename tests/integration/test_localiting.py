@@ -47,4 +47,6 @@ def test_silverman_bandwidth_aligns_with_bandwidth_public_workflow() -> None:
     per_dimension = silverman_bandwidth(data)
     bandwidth = Bandwidth.from_silverman(data)
 
-    assert np.allclose(per_dimension, np.diag(bandwidth.matrix))
+    # The Bandwidth matrix stores variances (squared Silverman bandwidths) under the
+    # covariance convention, so the effective bandwidth is its square root.
+    assert np.allclose(per_dimension, np.sqrt(np.diag(bandwidth.matrix)))

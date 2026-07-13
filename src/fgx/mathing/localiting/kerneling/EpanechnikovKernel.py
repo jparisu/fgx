@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from fgx.mathing.localiting.kerneling.Kernel import Kernel
+from fgx.mathing.localiting.kerneling.DegeneratedKernel import DegeneratedKernel
 
 
-class EpanechnikovKernel(Kernel):
+class EpanechnikovKernel(DegeneratedKernel):
     """Locality computed from the Epanechnikov kernel formula.
 
     The applied kernel is ``K(d) = 0.75 * (1 - d^2)`` for ``d <= 1`` and

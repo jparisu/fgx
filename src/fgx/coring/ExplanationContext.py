@@ -2,14 +2,10 @@
 
 from __future__ import annotations
 
-import numpy as np
-from pandas import DataFrame
-
 from fgx.coring.configuring import ConfigurationContext
 from fgx.coring.FGXplanation import FGXplanation
 from fgx.coring.LocalityContext import LocalityContext
 from fgx.coring.PredictionContext import PredictionContext
-from fgx.mathing.dataholding import HyperPlane
 
 
 class ExplanationContext:
@@ -40,26 +36,5 @@ class ExplanationContext:
         dataset-index axis.
         """
         predictions = self.prediction_context.predictions()
-        grid = predictions.grid()
-        grid_shape = predictions.shape()
-
-        base_dataframe = _base_dataframe(self.configuration_context)
-        localities_values = np.empty(grid_shape, dtype=float)
-        for dataset_index, point in enumerate(base_dataframe.to_numpy()):
-            weights = self.locality_context.weights(locality, np.asarray(point).reshape(-1))
-            localities_values[..., dataset_index] = weights._values[..., dataset_index]
-
-        localities = HyperPlane(grid, localities_values)
+        localities = self.locality_context.diagonal_weights(locality, predictions.grid())
         return FGXplanation(predictions=predictions, localities=localities)
-
-
-def _base_dataframe(configuration_context: ConfigurationContext) -> DataFrame:
-    """Return the configuration base dataset as a DataFrame."""
-    dataset = configuration_context.base_configuration.dataset
-    if isinstance(dataset, DataFrame):
-        return dataset.copy()
-
-    array_dataset = np.asarray(dataset)
-    if array_dataset.ndim == 1:
-        array_dataset = array_dataset.reshape(-1, 1)
-    return DataFrame(array_dataset, columns=configuration_context.base_configuration.features())

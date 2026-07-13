@@ -1,0 +1,93 @@
+# techniquing
+
+The extensible catalog of explanation-plot recipes (submodule of
+`fgx.explaining`). A **technique** knows which locality it needs, what its
+default visual style is, and how to turn an `ExplanationSummary` into a rendered
+cell by composing `fgx.visualizing.plotting` derived plotters.
+
+# Scope
+
+- `Technique` (abstract) — the recipe contract.
+- Built-in techniques: `PDPTechnique`, `LocalPDPTechnique`,
+  `MarginalPDPTechnique`, `RawDataTechnique`.
+- `TechniqueRegistry` — a module-level, extensible registry mapping friendly
+  names to techniques; users can register custom techniques.
+- Render-style resolution helpers (line vs area, continuous vs discrete,
+  regression vs classification).
+
+# Structure
+
+```
+src/fgx/explaining/techniquing/
+    __init__.py                # exports Technique, built-ins, TechniqueRegistry
+    Technique.py               # abstract
+    PDPTechnique.py
+    LocalPDPTechnique.py
+    MarginalPDPTechnique.py
+    RawDataTechnique.py
+    TechniqueRegistry.py       # module-level GenericRegistry instance + built-ins
+```
+
+# Technique contract
+
+Each technique exposes (high level):
+- `locality_name() -> str` — which named locality to `generate` (e.g. PDP →
+  `"uniform"`, l-PDP → `"kernel"`, m-PDP → `"marginal"`). Techniques that render
+  from raw data (RawData) declare no locality.
+- `default_params() -> dict` — its default render style (colors, line vs area,
+  opacity policy, etc.).
+- `render(summary, canvas, backend, params) -> None` — build the derived plotters
+  from the summary and draw them into the cell, honoring param overrides.
+
+`backend` selects `render_matplotlib` vs `render_plotly` on the plotters; the
+technique is written once against the backend-neutral plotters.
+
+# Built-in recipes (expressed with visualizing.plotting)
+
+- **PDPTechnique** (`"PDP"`, locality `uniform`) — `BandPlot` for the
+  uncertainty envelope plus a bold `LinePlot` for the PDP curve. Blue by default.
+- **LocalPDPTechnique** (`"l-PDP"`, locality `kernel`) — `WeightedLinePlot`
+  (opacity mode) or `MultiLinePlot` for the faint per-instance ICE lines (opacity
+  = normalized locality weight) plus a bold `LinePlot` for the weighted mean.
+  Orange lines, red mean by default.
+- **MarginalPDPTechnique** (`"m-PDP"`, locality `marginal`) — a step `LinePlot`
+  (numerical) or discrete markers/bars (categorical), optionally with a
+  `BandPlot`.
+- **RawDataTechnique** (`"raw"`, no locality) — a `ScatterPlot` of the base
+  dataset `(feature value, target or prediction)` points; grey by default.
+
+Classification variants: the PDP/mean curves may render via `BandPlot`/area
+recipes constrained to `[0, 1]` instead of a line, per params. Categorical
+features fall back to discrete markers, step lines, or bars.
+
+# Registry
+
+- Built on `fgx.utilizing.structuring.GenericRegistry`; do not reimplement
+  registry mechanics.
+- Ships the four built-ins registered under their friendly names.
+- Public API: register a custom technique under a name; look up by name; names
+  are what `ExplanationGridPlot` accepts.
+
+# Reuse
+
+- `fgx.visualizing.plotting`: `LinePlot`, `MultiLinePlot`, `WeightedLinePlot`,
+  `BandPlot`, `ScatterPlot` (primary reuse point for all drawing).
+- `fgx.visualizing.coloring.Color` for default palettes.
+- `fgx.coring.summarizing.ExplanationSummary` (`pdp_curve`, `ice_curves`,
+  `band`, feature kind).
+- `GenericRegistry` for the catalog.
+
+# Constraints
+
+- A technique never creates figures or cells; it only draws into a given
+  `Canvas` through derived plotters.
+- A technique never re-derives statistics; it consumes the summary only.
+- A technique does not call `elementing` primitives directly unless a plotter
+  cannot express the recipe; prefer `plotting`.
+- Default recipes must reproduce the reference image styling.
+
+# Open Questions
+
+- Whether the ICE opacity mapping should be linear in the normalized weight or
+  use a perceptual transform for very peaked kernels.
+- Default color palette source (fixed defaults vs sampling `coloring` palettes).

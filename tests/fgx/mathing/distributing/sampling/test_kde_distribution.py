@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from fgx.mathing.distributing.sampling import KDEDistribution
-from fgx.mathing.localiting.kerneling import Bandwidth, GaussianKernel
+from fgx.mathing.localiting.kerneling import Bandwidth, EpanechnikovKernel, GaussianKernel
 from fgx.mathing.randoming import RandomGenerator
 
 
@@ -73,7 +73,21 @@ def test_pdfs_and_cdfs_match_single_point_evaluation() -> None:
     assert np.allclose(distribution.cdfs(points), [distribution.cdf(np.array([x])) for x in points])
 
 
-def test_sample_returns_reproducible_rows_from_stored_samples() -> None:
+def test_pdfs_vectorized_matches_scalar_locality_loop_2d() -> None:
+    distribution = KDEDistribution(_samples_2d(), _kernel_2d())
+    points = np.array([[0.5, 0.5], [1.0, 2.0], [2.0, 0.0]])
+
+    expected = [
+        float(
+            np.mean([distribution.kernel.locality(sample, point) for sample in distribution.samples])
+        )
+        for point in points
+    ]
+
+    assert np.allclose(distribution.pdfs(points), expected)
+
+
+def test_sample_draws_reproducible_points_from_the_gaussian_kde() -> None:
     distribution = KDEDistribution(_samples_2d(), _kernel_2d())
 
     sample1 = distribution.sample(6, RandomGenerator(seed=13))
@@ -81,7 +95,31 @@ def test_sample_returns_reproducible_rows_from_stored_samples() -> None:
 
     assert sample1.shape == (6, 2)
     assert np.allclose(sample1, sample2)
-    assert all(any(np.allclose(row, source) for source in distribution.samples) for row in sample1)
+    assert np.all(np.isfinite(sample1))
+    # Gaussian KDE sampling adds kernel noise, so points are the smoothed density,
+    # not the raw stored rows.
+    assert not all(
+        any(np.allclose(row, source) for source in distribution.samples) for row in sample1
+    )
+
+
+def test_sample_mean_approximates_data_mean_for_gaussian_kde() -> None:
+    distribution = KDEDistribution(_samples_2d(), _kernel_2d())
+
+    drawn = distribution.sample(4000, RandomGenerator(seed=7))
+
+    # Gaussian kernel noise is zero-mean, so the sample mean tracks the data mean.
+    assert np.allclose(drawn.mean(axis=0), distribution.samples.mean(axis=0), atol=0.15)
+
+
+def test_sample_falls_back_to_bootstrap_for_non_gaussian_kernels() -> None:
+    kernel = EpanechnikovKernel(Bandwidth.from_diagonal(np.array([1.0, 1.0])))
+    distribution = KDEDistribution(_samples_2d(), kernel)
+
+    drawn = distribution.sample(6, RandomGenerator(seed=13))
+
+    # No kernel-specific jitter is implemented, so rows are resampled data points.
+    assert all(any(np.allclose(row, source) for source in distribution.samples) for row in drawn)
 
 
 def test_sample_zero_rows_returns_empty_matrix_with_feature_dimension() -> None:

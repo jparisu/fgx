@@ -1,0 +1,12 @@
+[] create src/fgx/visualizing/plotting/ package with __init__.py exporting all derived plotters
+[] implement LinePlot as a DataPlotter deriving from elementing, from x,y arrays and a from_hyperplane factory, rendering a single Line
+[] implement MultiLinePlot from multiple series (2-D array, list of series, or 2-D HyperPlane) with optional per-line colors, rendering one Line per series
+[] implement WeightedLinePlot from a curve plus per-item weights, rendering a weighted-opacity or weighted-width line by mode
+[] implement BandPlot from center plus lower/upper envelope, rendering an Area with an optional center Line
+[] implement DistributionPlot from a fgx.mathing.distributing.Distribution, rendering histogram, violin, box, or density area by kind
+[] implement RugPlot from 1-D samples, rendering rug ticks
+[] implement ScatterPlot from x,y arrays or two 1-D HyperPlanes, rendering a Scatter
+[] provide plain-array primary constructors and optional math-object bridging factories, keeping fgx.mathing a soft dependency
+[] export the plotting public surface from src/fgx/visualizing/__init__.py
+[] write unit tests for each plotter verifying the expected elementing primitives are produced for both backends, covering 2 sweet path, 1 edge, and 1 error case each
+[] write integration tests composing several derived plotters into one Canvas and into a Collection

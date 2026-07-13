@@ -72,3 +72,18 @@ def test_distributions_returns_distribution_instances() -> None:
     assert distributions.shape() == (2,)
     assert isinstance(distributions[0], Distribution)
     assert isinstance(distributions[1], Distribution)
+
+
+def test_histogram_distribution_is_not_degenerate_single_bin() -> None:
+    # Regression test: the histogram locality must build multiple bins so the
+    # density reflects where the predictions cluster instead of being flat.
+    grid = Grid({"feature": np.array([0.0]), "dataset_index": np.arange(6)})
+    predictions = HyperPlane(grid, np.array([[0.0, 0.0, 0.0, 0.0, 10.0, 10.0]], dtype=float))
+    localities = HyperPlane(grid, np.ones(grid.shape(), dtype=float))
+    explanation = FGXplanation(predictions=predictions, localities=localities)
+
+    distribution = explanation.distributions("histogram")[0]
+
+    # Dense region has positive density; the empty middle region does not.
+    assert distribution.pdf(np.array([0.0])) > 0.0
+    assert distribution.pdf(np.array([0.0])) > distribution.pdf(np.array([5.0]))

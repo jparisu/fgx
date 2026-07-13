@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from fgx.mathing.localiting.kerneling.Kernel import Kernel
+from fgx.mathing.localiting.kerneling.DegeneratedKernel import DegeneratedKernel
 
 
-class UniformKernel(Kernel):
+class UniformKernel(DegeneratedKernel):
     """Locality computed from the uniform box-kernel formula.
 
     The applied kernel is ``K(d) = 0.5`` for ``d <= 1`` and ``0`` otherwise,

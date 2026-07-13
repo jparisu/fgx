@@ -23,6 +23,7 @@ classifiers = [
 ]
 dependencies = [
   "PyYAML>=6.0",
+  "kaleido>=0.2.1",
   "matplotlib>=3.8.0",
   "numpy>=1.26.0",
   "pandas>=2.2.0",
@@ -116,7 +117,7 @@ mypy_path = "src"
 packages = ["fgx"]
 
 [[tool.mypy.overrides]]
-module = ["sklearn.*"]
+module = ["sklearn.*", "plotly.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
