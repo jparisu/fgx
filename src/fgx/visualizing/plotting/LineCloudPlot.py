@@ -1,0 +1,161 @@
+"""Many-curve plotter with count-adaptive opacity."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from typing import Any
+
+import numpy as np
+
+from fgx.visualizing.coloring import Color
+from fgx.visualizing.elementing import DataPlotter, DataPlotterParameter, LineParameter
+from fgx.visualizing.elementing.canvasing import MatplotlibCanvas, PlotlyCanvas
+from fgx.visualizing.elementing.lining.LineBundle import LineBundle
+
+_DEFAULT_COLOR = Color((0.0, 0.0, 0.0, 1.0))
+
+
+class LineCloudPlot(DataPlotter):
+    """Overlay many same-colored curves with automatic, count-aware opacity.
+
+    All curves share one x grid and one color and are drawn as a single
+    efficient :class:`LineBundle`. Curves may be masked, so each is clipped to
+    the region where its ``mask`` is true (contiguous runs become separate
+    segments); this reproduces per-bin or local ICE segments.
+
+    Opacity resolution:
+
+    - **Explicit** -- when ``alpha`` is given, every line uses it directly.
+    - **Adaptive** -- otherwise the opacity is derived from how many lines
+      effectively overlap, so a sparse overlay (few lines per x) is drawn more
+      opaque and stays visible, while a dense overlay converges to ``min_alpha``.
+      The value is ``clip(alpha_factor / overlap, min_alpha, max_alpha)`` where
+      ``overlap`` is the mean number of lines covering a populated x position.
+      This keeps techniques that draw fewer overlapping lines (e.g. m-ICE, whose
+      lines only span their own bin) as visible as a full ICE overlay.
+    """
+
+    _param_class = LineParameter
+
+    def __init__(
+        self,
+        series: Sequence[Sequence[float]],
+        x: Sequence[float] | None = None,
+        mask: Sequence[Sequence[bool]] | None = None,
+        color: Color | None = None,
+        alpha: float | None = None,
+        min_alpha: float = 0.15,
+        max_alpha: float = 1.0,
+        alpha_factor: float = 12.0,
+        linewidth: float | None = 0.8,
+        max_lines: int | None = None,
+        params: LineParameter | None = None,
+    ) -> None:
+        """Store the curves, mask, color, and opacity policy.
+
+        Args:
+            series: One inner sequence per curve; all share the same length.
+            x: Shared x values; defaults to ``0..len-1`` when omitted.
+            mask: Optional per-point boolean mask (same shape as ``series``);
+                a curve is only drawn where its mask is true. Defaults to all.
+            color: Shared line color; defaults to opaque black.
+            alpha: Explicit opacity for every line. When ``None`` the opacity is
+                computed adaptively from the effective line overlap.
+            min_alpha: Floor for the adaptive opacity (the dense-overlay value).
+            max_alpha: Ceiling for the adaptive opacity (the sparse-overlay value).
+            alpha_factor: Numerator of the inverse-overlap law; larger values
+                make the overlay less transparent overall.
+            linewidth: Shared line width in points.
+            max_lines: Optional cap; when the curve count exceeds it, an evenly
+                spaced subset is drawn (and the overlap is measured on it).
+            params: Optional base styling (currently unused beyond the explicit
+                arguments; kept for :class:`DataPlotter` symmetry).
+
+        Raises:
+            ValueError: If ``series`` is empty or not 2-D, or if ``x`` / ``mask``
+                shapes are inconsistent with ``series``.
+        """
+        super().__init__(params)
+        matrix = np.asarray([[float(v) for v in row] for row in series], dtype=float)
+        if matrix.ndim != 2 or matrix.shape[0] == 0:
+            raise ValueError("series must be a non-empty 2-D collection of curves")
+        length = matrix.shape[1]
+        if x is None:
+            xs = np.arange(length, dtype=float)
+        else:
+            xs = np.asarray([float(v) for v in x], dtype=float)
+            if xs.size != length:
+                raise ValueError("x length must match the curve length")
+        if mask is None:
+            mask_matrix = np.ones_like(matrix, dtype=bool)
+        else:
+            mask_matrix = np.asarray([[bool(v) for v in row] for row in mask], dtype=bool)
+            if mask_matrix.shape != matrix.shape:
+                raise ValueError("mask shape must match series shape")
+        self._x = xs
+        self._series = matrix
+        self._mask = mask_matrix
+        self._color = color if color is not None else _DEFAULT_COLOR
+        self._alpha = alpha
+        self._min_alpha = float(min_alpha)
+        self._max_alpha = float(max_alpha)
+        self._alpha_factor = float(alpha_factor)
+        self._linewidth = linewidth
+        self._max_lines = max_lines
+
+    def _selected_rows(self) -> np.ndarray:
+        count = self._series.shape[0]
+        if self._max_lines is None or count <= self._max_lines:
+            return np.arange(count)
+        return np.unique(np.linspace(0, count - 1, self._max_lines).astype(int))
+
+    def effective_overlap(self) -> float:
+        """Return the mean number of drawn lines covering a populated x position."""
+        mask = self._mask[self._selected_rows()]
+        column_counts = mask.sum(axis=0)
+        populated = column_counts[column_counts > 0]
+        return float(populated.mean()) if populated.size else 0.0
+
+    def effective_alpha(self) -> float:
+        """Return the opacity applied to every line (explicit or adaptive)."""
+        if self._alpha is not None:
+            return float(self._alpha)
+        overlap = self.effective_overlap()
+        if overlap <= 0.0:
+            return self._min_alpha
+        raw = self._alpha_factor / overlap
+        return float(min(self._max_alpha, max(self._min_alpha, raw)))
+
+    def _polylines(self) -> list[tuple[list[float], list[float]]]:
+        polylines: list[tuple[list[float], list[float]]] = []
+        for row in self._selected_rows():
+            active = np.flatnonzero(self._mask[row])
+            if active.size == 0:
+                continue
+            runs = np.split(active, np.flatnonzero(np.diff(active) != 1) + 1)
+            for run in runs:
+                if run.size >= 2:
+                    polylines.append((self._x[run].tolist(), self._series[row][run].tolist()))
+        return polylines
+
+    def _bundle(self) -> LineBundle:
+        params = LineParameter(
+            color=self._color,
+            linewidth=self._linewidth,
+            alpha=self.effective_alpha(),
+        )
+        return LineBundle(self._polylines(), params)
+
+    def render_matplotlib(
+        self,
+        canvas: MatplotlibCanvas,
+        params: DataPlotterParameter | dict[str, Any] | None = None,
+    ) -> None:
+        self._bundle().render_matplotlib(canvas, params)
+
+    def render_plotly(
+        self,
+        canvas: PlotlyCanvas,
+        params: DataPlotterParameter | dict[str, Any] | None = None,
+    ) -> None:
+        self._bundle().render_plotly(canvas, params)

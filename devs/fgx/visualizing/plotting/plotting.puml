@@ -10,6 +10,7 @@ package "fgx.mathing" {
 package "fgx.visualizing.elementing" {
     abstract class DataPlotter
     class Line
+    class LineBundle
     class Area
     class WeightedOpacityLine
     class Scatter
@@ -19,6 +20,7 @@ package "fgx.visualizing.elementing" {
 package "fgx.visualizing.plotting" {
     class LinePlot
     class MultiLinePlot
+    class LineCloudPlot
     class WeightedLinePlot
     class BandPlot
     class DistributionPlot
@@ -27,6 +29,7 @@ package "fgx.visualizing.plotting" {
 
     DataPlotter <|-- LinePlot
     DataPlotter <|-- MultiLinePlot
+    DataPlotter <|-- LineCloudPlot
     DataPlotter <|-- WeightedLinePlot
     DataPlotter <|-- BandPlot
     DataPlotter <|-- DistributionPlot
@@ -36,6 +39,7 @@ package "fgx.visualizing.plotting" {
 
 LinePlot ..> Line : builds
 MultiLinePlot ..> Line : builds many
+LineCloudPlot ..> LineBundle : builds
 WeightedLinePlot ..> WeightedOpacityLine : builds
 BandPlot ..> Area : builds
 DistributionPlot ..> Histogram : builds

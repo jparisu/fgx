@@ -70,8 +70,10 @@ features fall back to discrete markers, step lines, or bars.
 
 # Reuse
 
-- `fgx.visualizing.plotting`: `LinePlot`, `MultiLinePlot`, `WeightedLinePlot`,
-  `BandPlot`, `ScatterPlot` (primary reuse point for all drawing).
+- `fgx.visualizing.plotting`: `LinePlot`, `MultiLinePlot`, `LineCloudPlot`
+  (opacity-mode ICE lines as one count-adaptive-opacity overlay),
+  `WeightedLinePlot` (width-mode ICE lines), `BandPlot`, `ScatterPlot` (primary
+  reuse point for all drawing).
 - `fgx.visualizing.coloring.Color` for default palettes.
 - `fgx.coring.summarizing.ExplanationSummary` (`pdp_curve`, `ice_curves`,
   `band`, feature kind).

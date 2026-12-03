@@ -19,6 +19,7 @@ from fgx.visualizing import (
     AreaParameter,
     BandPlot,
     Color,
+    LineCloudPlot,
     LineParameter,
     LinePlot,
     ScatterParameter,
@@ -57,9 +58,18 @@ class ExpectationTechnique(Technique):
             "band_alpha": 0.25,
             "ice_color": self._ice_color,
             "ice_mode": "opacity",  # "opacity" or "width"
-            "ice_alpha": 0.15,
+            # ice_alpha None -> opacity auto-scales with the effective line
+            # overlap (fewer overlapping lines render more opaque, floored at
+            # ice_min_alpha); a float applies that opacity to every line.
+            "ice_alpha": None,
+            "ice_min_alpha": 0.15,
+            "ice_max_alpha": 1.0,
+            "ice_alpha_factor": 12.0,
             "ice_linewidth": 0.8,
-            "ice_width": 2.5,  # max line width in "width" mode
+            # "width" mode: each l-ICE line's width scales with its locality
+            # weight from ice_min_width (weight 0) to ice_max_width (weight 1).
+            "ice_min_width": 0.2,
+            "ice_max_width": 2.7,
             "ice_threshold": 0.05,
             "max_ice": None,
             "line_color": self._line_color,
@@ -129,33 +139,55 @@ class ExpectationTechnique(Technique):
         ice = summary.ice_curves()
         base = Color.from_name(style["ice_color"])
         threshold = style["ice_threshold"]
-        ice_alpha = style["ice_alpha"]
-        width_mode = style["ice_mode"] == "width"
         indices = _selected_rows(ice.curves.shape[0], style["max_ice"])
         x = np.asarray(ice.x, dtype=float)
+        if style["ice_mode"] == "width":
+            self._render_ice_width(ice, base, threshold, indices, x, canvas, backend, style)
+            return
+        # Opacity mode: draw every selected ICE line as one adaptive-opacity
+        # cloud. When ice_alpha is None the opacity scales with the effective
+        # line overlap, so techniques whose lines only span a bin (m-ICE) stay
+        # as visible as a full ICE overlay.
+        plotter = LineCloudPlot(
+            ice.curves[indices],
+            x=as_list(x),
+            mask=ice.weights[indices] >= threshold,
+            color=base,
+            alpha=style["ice_alpha"],
+            min_alpha=style["ice_min_alpha"],
+            max_alpha=style["ice_max_alpha"],
+            alpha_factor=style["ice_alpha_factor"],
+            linewidth=style["ice_linewidth"],
+        )
+        render_plotter(plotter, canvas, backend)
+
+    def _render_ice_width(
+        self,
+        ice: Any,
+        base: Color,
+        threshold: float,
+        indices: np.ndarray,
+        x: np.ndarray,
+        canvas: Canvas,
+        backend: str,
+        style: dict[str, Any],
+    ) -> None:
+        alpha = style["ice_alpha"] if style["ice_alpha"] is not None else style["ice_min_alpha"]
+        min_width = style["ice_min_width"]
+        width_span = style["ice_max_width"] - min_width
         for index in indices:
             weights = ice.weights[index]
             mask = weights >= threshold
             if not mask.any():
                 continue
-            xs = as_list(x[mask])
-            ys = as_list(ice.curves[index][mask])
-            if width_mode:
-                widths = as_list(0.2 + weights[mask] * style["ice_width"])
-                plotter: LinePlot | WeightedLinePlot = WeightedLinePlot(
-                    xs,
-                    ys,
-                    widths,
-                    mode="width",
-                    params=WeightedWidthLineParameter(color=base, alpha=ice_alpha),
-                )
-            else:
-                alpha = ice_alpha * float(np.max(weights))
-                plotter = LinePlot(
-                    xs,
-                    ys,
-                    LineParameter(color=base.set_opacity(alpha), linewidth=style["ice_linewidth"]),
-                )
+            widths = as_list(min_width + weights[mask] * width_span)
+            plotter = WeightedLinePlot(
+                as_list(x[mask]),
+                as_list(ice.curves[index][mask]),
+                widths,
+                mode="width",
+                params=WeightedWidthLineParameter(color=base, alpha=alpha),
+            )
             render_plotter(plotter, canvas, backend)
 
     def _render_mean(

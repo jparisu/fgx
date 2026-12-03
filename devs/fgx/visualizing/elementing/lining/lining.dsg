@@ -20,6 +20,21 @@ Attributes:
 - `linestyle: str | None` — matplotlib line-style string (e.g. `'-'`, `'--'`); mapped to plotly `dash` equivalent.
 - `alpha: float | None`
 
+## LineBundle
+
+Renders many polylines that share one style (color, width, opacity) as a single
+artist. Because the style is shared, matplotlib draws them as one `LineCollection`
+and plotly as a single `None`-separated `go.Scatter` trace — far cheaper than one
+artist per line for hundreds of lines (e.g. an ICE overlay). Polylines may differ
+in length (masked per-instance segments); polylines with fewer than two vertices
+are dropped.
+
+Data: `polylines: Sequence[tuple[Sequence[float], Sequence[float]]]` — one `(x, y)`
+pair per line, each pair with matching lengths.
+Parameter class: `LineParameter` (shared across all lines).
+Render: matplotlib `LineCollection` (single color/linewidth broadcast, alpha baked
+into the color); plotly one `go.Scatter` trace with `None`-separated coordinates.
+
 ## WeightedWidthLine
 
 Renders a polyline where each segment has an independently scaled width.

@@ -1,5 +1,6 @@
 [] implement LineParameter with color, linewidth, linestyle, alpha attributes in src/fgx/visualizing/elementing/lining/
 [] implement Line holding x, y arrays; render via ax.plot / go.Scatter mode='lines'
+[x] implement LineBundle holding many (x, y) polylines that share one LineParameter; drop polylines with <2 vertices; render as a single matplotlib LineCollection and a single None-separated plotly Scatter trace
 [] implement WeightedWidthLineParameter with color, alpha attributes
 [] implement WeightedWidthLine holding x, y, widths arrays; validate len(widths)==len(x)-1 at construction; render via matplotlib LineCollection and plotly per-segment Scatter traces
 [] implement WeightedOpacityLineParameter with color, linewidth attributes

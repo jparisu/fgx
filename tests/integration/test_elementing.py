@@ -21,6 +21,8 @@ from fgx.visualizing import (  # noqa: E402
     ErrorBar,
     Histogram,
     Line,
+    LineBundle,
+    LineParameter,
     MatplotlibCanvas,
     PlotlyCanvas,
     Point,
@@ -44,6 +46,7 @@ def _one_of_each() -> list:
         Scatter([1, 2, 3], [1, 2, 3]),  # pointing
         ErrorBar([1, 2], [1, 2], xerr=0.1, yerr=[0.1, 0.2]),  # pointing
         Line([0, 1, 2], [0, 1, 0]),  # lining
+        LineBundle([([0, 1, 2], [0, 1, 0]), ([0, 1], [1, 0])]),  # lining
         WeightedWidthLine([0, 1, 2], [0, 1, 0], [1.0, 3.0]),  # lining
         WeightedOpacityLine([0, 1, 2], [0, 1, 0], [0.3, 0.8]),  # lining
         Area([0, 1, 2], [1, 2, 1], [0, 0, 0]),  # spanning
@@ -82,6 +85,42 @@ def test_plotly_save_round_trip(tmp_path: Path) -> None:
     path = tmp_path / "line.png"
     canvas.save(str(path))
     assert path.exists() and path.stat().st_size > 0
+
+
+def test_line_bundle_is_one_matplotlib_collection() -> None:
+    fig, ax = plt.subplots()
+    try:
+        polylines = [([0, 1, 2], [0, 1, 0]) for _ in range(20)]
+        LineBundle(polylines, LineParameter(color=RED, alpha=0.3)).render_matplotlib(
+            MatplotlibCanvas(ax)
+        )
+        assert len(ax.collections) == 1
+        assert len(ax.lines) == 0
+    finally:
+        plt.close(fig)
+
+
+def test_line_bundle_is_one_plotly_trace() -> None:
+    canvas = PlotlyCanvas(go.Figure())
+    polylines = [([0, 1, 2], [0, 1, 0]) for _ in range(20)]
+    LineBundle(polylines, LineParameter(color=RED, alpha=0.3)).render_plotly(canvas)
+    assert len(canvas.fig().data) == 1
+
+
+def test_line_bundle_drops_degenerate_polylines() -> None:
+    fig, ax = plt.subplots()
+    try:
+        # A single-vertex polyline cannot form a segment and is dropped, leaving
+        # nothing to draw.
+        LineBundle([([0.0], [0.0])]).render_matplotlib(MatplotlibCanvas(ax))
+        assert len(ax.collections) == 0
+    finally:
+        plt.close(fig)
+
+
+def test_line_bundle_mismatched_lengths_raise() -> None:
+    with pytest.raises(ValueError):
+        LineBundle([([0, 1, 2], [0, 1])])
 
 
 @pytest.mark.parametrize("backend", ["matplotlib", "plotly"])

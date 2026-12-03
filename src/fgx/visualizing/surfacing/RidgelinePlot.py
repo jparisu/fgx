@@ -14,6 +14,7 @@ from fgx.visualizing.elementing.spanning.AreaParameter import AreaParameter
 from fgx.visualizing.surfacing.Line3D import Line3D
 from fgx.visualizing.surfacing.RidgeArea import RidgeArea
 from fgx.visualizing.surfacing.Scatter3D import Scatter3D
+from fgx.visualizing.surfacing.WallArea import WallArea
 
 _DEFAULT_AREA_ALPHA = 0.6
 _DEFAULT_OUTLINE_WIDTH = 1.5
@@ -21,6 +22,8 @@ _DEFAULT_SCATTER = ScatterParameter(color=Color.from_name("grey"), size=12.0, al
 _DEFAULT_GROUND_LINE = LineParameter(
     color=Color.from_name("darkgreen"), linewidth=2.0, linestyle="--"
 )
+_DEFAULT_WALL_LINE = LineParameter(color=Color.from_name("darkgreen"), linewidth=2.0)
+_DEFAULT_WALL_ALPHA = 0.3
 
 
 class RidgelinePlot(DataPlotter):
@@ -44,10 +47,16 @@ class RidgelinePlot(DataPlotter):
         baseline: float = 0.0,
         scatter: tuple[Sequence[float], Sequence[float]] | None = None,
         line: tuple[Sequence[float], Sequence[float]] | None = None,
+        wall: tuple[Sequence[float], Sequence[float]] | None = None,
+        wall_y: float | None = None,
+        wall_alpha: float = _DEFAULT_WALL_ALPHA,
+        wall_points: tuple[Sequence[float], Sequence[float]] | None = None,
         params: AreaParameter | None = None,
         outline_params: LineParameter | None = None,
         scatter_params: ScatterParameter | None = None,
         line_params: LineParameter | None = None,
+        wall_params: LineParameter | None = None,
+        wall_point_params: ScatterParameter | None = None,
     ) -> None:
         """Store the ridgeline data and the per-layer styling.
 
@@ -60,10 +69,18 @@ class RidgelinePlot(DataPlotter):
             baseline: Ground z level for the areas and ground layers.
             scatter: Optional ``(x, y)`` ground scatter placed at ``baseline``.
             line: Optional ``(x, y)`` ground line placed at ``baseline``.
+            wall: Optional ``(x, z)`` curve drawn as a filled back-wall curtain
+                (line + area) at a fixed y, e.g. a normalization-factor profile.
+            wall_y: y coordinate of the wall; defaults to the last ``y_grid`` value.
+            wall_alpha: Fill opacity of the wall area.
+            wall_points: Optional ``(x, z)`` markers drawn on the wall (e.g. the
+                sampled feature values on the curtain curve).
             params: Optional default area styling (fill opacity, edge).
             outline_params: Optional override for the ridge top outlines.
             scatter_params: Optional override for the ground scatter.
             line_params: Optional override for the ground line.
+            wall_params: Optional override for the wall line/area color.
+            wall_point_params: Optional override for the wall markers.
 
         Raises:
             ValueError: If ``z`` is not ``len(positions) x len(y_grid)``.
@@ -80,9 +97,15 @@ class RidgelinePlot(DataPlotter):
         self.baseline = baseline
         self._scatter = scatter
         self._line = line
+        self._wall = wall
+        self._wall_y = wall_y
+        self._wall_alpha = wall_alpha
+        self._wall_points = wall_points
         self._outline_params = outline_params
         self._scatter_params = scatter_params
         self._line_params = line_params
+        self._wall_params = wall_params
+        self._wall_point_params = wall_point_params
 
     def render_matplotlib(
         self,
@@ -103,21 +126,17 @@ class RidgelinePlot(DataPlotter):
     def _plotters(
         self, params: DataPlotterParameter | dict[str, Any] | None
     ) -> list[tuple[DataPlotter, DataPlotterParameter]]:
-        """Build the ordered ``(plotter, params)`` pairs for one render pass."""
+        """Build the ordered ``(plotter, params)`` pairs for one render pass.
+
+        Layers are drawn back-to-front so nearer content stays legible: the
+        ground scatter first, then the ground (mean) line, the back-wall curtain,
+        and finally the ridge areas from the far position to the near one.
+        """
         area_defaults = self._effective_params(params)
         alpha = getattr(area_defaults, "alpha", None) or _DEFAULT_AREA_ALPHA
         count = len(self.positions)
 
         plotters: list[tuple[DataPlotter, DataPlotterParameter]] = []
-        for index, position in enumerate(self.positions):
-            color = Color.from_palette(self.palette, index, amount=max(count, 2))
-            area = AreaParameter(color=color, alpha=alpha)
-            plotters.append((RidgeArea(position, self.y_grid, self.z[index], self.baseline), area))
-            outline = LineParameter(color=color, linewidth=_DEFAULT_OUTLINE_WIDTH)
-            if self._outline_params is not None:
-                outline = outline.merge_defaults(self._outline_params)
-            row = [float(position)] * len(self.y_grid)
-            plotters.append((Line3D(row, self.y_grid, self.z[index]), outline))
 
         if self._scatter is not None:
             scatter_x, scatter_y = self._scatter
@@ -131,4 +150,45 @@ class RidgelinePlot(DataPlotter):
             params_line = self._line_params or _DEFAULT_GROUND_LINE
             plotters.append((Line3D(line_x, line_y, ground), params_line))
 
+        if self._wall is not None:
+            plotters.extend(self._wall_plotters())
+
+        # Ridge areas from the far position to the near one, each with its outline.
+        for index in reversed(range(count)):
+            position = self.positions[index]
+            color = Color.from_palette(self.palette, index, amount=max(count, 2))
+            area = AreaParameter(color=color, alpha=alpha)
+            plotters.append((RidgeArea(position, self.y_grid, self.z[index], self.baseline), area))
+            # The palette default supplies the per-ridge color (and a fallback
+            # width); any explicit outline_params (width / alpha / linestyle) win.
+            palette_outline = LineParameter(color=color, linewidth=_DEFAULT_OUTLINE_WIDTH)
+            outline = (
+                self._outline_params.merge_defaults(palette_outline)
+                if self._outline_params is not None
+                else palette_outline
+            )
+            row = [float(position)] * len(self.y_grid)
+            plotters.append((Line3D(row, self.y_grid, self.z[index]), outline))
+
+        return plotters
+
+    def _wall_plotters(self) -> list[tuple[DataPlotter, DataPlotterParameter]]:
+        """Return the back-wall curtain (filled area + top line + markers) plotters."""
+        assert self._wall is not None
+        wall_x, wall_z = self._wall
+        wall_y = self._wall_y if self._wall_y is not None else float(self.y_grid[-1])
+        line = self._wall_params or _DEFAULT_WALL_LINE
+        fill = AreaParameter(color=line.color, alpha=self._wall_alpha)
+        plotters: list[tuple[DataPlotter, DataPlotterParameter]] = [
+            (WallArea(wall_x, wall_z, wall_y, self.baseline), fill),
+            (Line3D(list(wall_x), [wall_y] * len(wall_x), list(wall_z)), line),
+        ]
+        if self._wall_points is not None:
+            point_x, point_z = self._wall_points
+            point_params = self._wall_point_params or ScatterParameter(
+                color=line.color, size=18.0
+            )
+            plotters.append(
+                (Scatter3D(list(point_x), [wall_y] * len(point_x), list(point_z)), point_params)
+            )
         return plotters

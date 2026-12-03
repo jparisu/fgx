@@ -40,6 +40,14 @@ class ClassDensityTechnique(Technique):
             "n_points": 200,
             "hide_yticks": True,
             "legend": True,
+            # Categorical study feature: when True each category's stacked bar
+            # height is proportional to the number of instances in it (raw
+            # counts). When False each category is normalized to sum to 1 so the
+            # per-class composition is shown on a shared [0, 1] scale.
+            "categorical_counts": True,
+            # Relative bar width in [0, 1]; < 1 leaves a horizontal gap between
+            # adjacent category bars.
+            "bar_width": 0.8,
         }
 
     def render(
@@ -99,20 +107,30 @@ class ClassDensityTechnique(Technique):
         classes = request.classes if request.classes else list(dict.fromkeys(labels.tolist()))
         categories = sorted(set(feature.tolist()))
         index_of = {category: position for position, category in enumerate(categories)}
-        # Bin on category index with integer-centered edges so bars line up with
-        # the category ticks regardless of how the categories are encoded.
-        edges = [position - 0.5 for position in range(len(categories) + 1)]
+        # Center each category's bar on its integer index and separate adjacent
+        # bars with a gap: the edges alternate a bar bin of width ``bar_width``
+        # with an empty gap bin, so the gap renders as horizontal spacing.
+        half = 0.5 * float(style["bar_width"])
+        edges = [-half]
+        for position in range(len(categories)):
+            edges.append(position + half)
+            if position < len(categories) - 1:
+                edges.append(position + 1 - half)
         datasets = [
             [index_of[value] for value in feature[labels == name].tolist()] for name in classes
         ]
-        # Normalize each category to sum to 1 so the composition (not the raw
-        # count) is shown, keeping the row on the same [0, 1] scale as the
-        # numerical KDE cells when the y axis is shared.
-        totals = {position: 0 for position in range(len(categories))}
-        for dataset in datasets:
-            for position in dataset:
-                totals[position] += 1
-        weights = [[1.0 / totals[position] for position in dataset] for dataset in datasets]
+        if style["categorical_counts"]:
+            # Height proportional to the number of instances per category.
+            weights: list[list[float]] | None = None
+        else:
+            # Normalize each category to sum to 1 so the composition (not the raw
+            # count) is shown, keeping the row on the same [0, 1] scale as the
+            # numerical KDE cells when the y axis is shared.
+            totals = {position: 0 for position in range(len(categories))}
+            for dataset in datasets:
+                for position in dataset:
+                    totals[position] += 1
+            weights = [[1.0 / totals[position] for position in dataset] for dataset in datasets]
         colors = [
             Color.from_palette(style["palette"], index, max(len(classes), 2))
             for index in range(len(classes))

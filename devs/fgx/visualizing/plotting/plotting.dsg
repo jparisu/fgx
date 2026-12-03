@@ -25,10 +25,20 @@ feature reuses the same, tested math→visual mappings.
 - `LinePlot` — a single curve from `x, y` (or a 1-D `HyperPlane`).
 - `MultiLinePlot` — many curves over a shared x (2-D array, list of series, or a
   2-D `HyperPlane`), with optional per-line colors.
+- `LineCloudPlot` — many *same-colored* curves over a shared x with automatic,
+  count-aware opacity: an explicit `alpha` applies one flat opacity, otherwise
+  the opacity is derived from the effective line overlap (`min_alpha` /
+  `max_alpha` / `alpha_factor`), so a sparse overlay (few lines per x) stays as
+  visible as a dense one. Supports per-curve masks (contiguous runs become
+  separate segments) and `max_lines` sub-sampling. Delegates the actual drawing
+  to the `LineBundle` element (one collection/trace for the whole overlay).
 - `WeightedLinePlot` — a curve plus per-item weights, rendered as a
   weighted-opacity or weighted-width line (mode is a parameter).
 - `BandPlot` — a center curve with a lower/upper envelope, rendered as an `Area`
   (optionally with the center `Line`).
+- `FilledLinePlot` — a single curve drawn as a `Line` with the area under it
+  shaded to a baseline (composes `AreaUnderCurve` + `Line`); the fill defaults to
+  the line color at a reduced alpha.
 - `DistributionPlot` — a `fgx.mathing.distributing.Distribution` rendered as a
   histogram, violin, box, or density area (mode is a parameter).
 - `RugPlot` — 1-D samples rendered as rug ticks.
@@ -44,6 +54,7 @@ src/fgx/visualizing/plotting/
     __init__.py            # exports the derived plotters
     LinePlot.py
     MultiLinePlot.py
+    LineCloudPlot.py
     WeightedLinePlot.py
     BandPlot.py
     DistributionPlot.py
@@ -70,9 +81,9 @@ and broadly reusable.
 
 # Reuse
 
-- `elementing`: `Line`, `Area`, `AreaUnderCurve`, `WeightedOpacityLine`,
-  `WeightedWidthLine`, `Scatter`, `Histogram`, `BoxPlot`, `ViolinPlot`, and their
-  parameter classes; the `Canvas` types.
+- `elementing`: `Line`, `LineBundle`, `Area`, `AreaUnderCurve`,
+  `WeightedOpacityLine`, `WeightedWidthLine`, `Scatter`, `Histogram`, `BoxPlot`,
+  `ViolinPlot`, and their parameter classes; the `Canvas` types.
 - `coloring.Color` for all color inputs and palette sampling of multi-series.
 - `fgx.mathing.dataholding.HyperPlane` and `fgx.mathing.distributing.Distribution`
   in the optional bridging factories only.
@@ -83,11 +94,14 @@ and broadly reusable.
    internally a single `Line`.
 2. **Several curves** — `MultiLinePlot(series, colors=...)` → one `Line` per
    series, colors sampled from a palette when not given.
-3. **Weighted curve** — `WeightedLinePlot(x, y, weights, mode="opacity")` →
+3. **Curve overlay (ICE cloud)** — `LineCloudPlot(series, mask=..., color=...)` →
+   one `LineBundle` for the whole overlay, opacity auto-scaled to the effective
+   line overlap (or an explicit flat `alpha`).
+4. **Weighted curve** — `WeightedLinePlot(x, y, weights, mode="opacity")` →
    a `WeightedOpacityLine` (or `WeightedWidthLine` for `mode="width"`).
-4. **Band** — `BandPlot(x, lower, upper, center=...)` → an `Area` plus optional
+5. **Band** — `BandPlot(x, lower, upper, center=...)` → an `Area` plus optional
    center `Line`.
-5. **Distribution** — `DistributionPlot.from_distribution(dist, kind="histogram")`
+6. **Distribution** — `DistributionPlot.from_distribution(dist, kind="histogram")`
    → the matching distribution element.
 
 # Constraints

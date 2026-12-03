@@ -5,6 +5,7 @@ from fgx.visualizing.surfacing.RidgeArea import RidgeArea
 from fgx.visualizing.surfacing.RidgelinePlot import RidgelinePlot
 from fgx.visualizing.surfacing.Scatter3D import Scatter3D
 from fgx.visualizing.surfacing.SurfaceFigureBuilder import SurfaceFigureBuilder
+from fgx.visualizing.surfacing.WallArea import WallArea
 
 __all__ = [
     "Line3D",
@@ -12,4 +13,5 @@ __all__ = [
     "RidgelinePlot",
     "Scatter3D",
     "SurfaceFigureBuilder",
+    "WallArea",
 ]

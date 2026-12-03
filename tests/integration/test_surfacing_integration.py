@@ -50,5 +50,6 @@ def test_surface_plotly_structure(technique: str) -> None:
         _context(), "x1", technique=technique, backend="plotly"
     ).render()
     figure = plot.canvas().fig()
-    # mesh + outline per ridge, plus ground scatter and ground line.
-    assert len(figure.data) == 2 * N_BINS + 2
+    # mesh + outline per ridge, plus ground scatter, ground line, and the
+    # normalization-factor wall (mesh + line).
+    assert len(figure.data) == 2 * N_BINS + 4

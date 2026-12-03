@@ -21,6 +21,7 @@ from fgx.visualizing.elementing.histograming import (
 )
 from fgx.visualizing.elementing.lining import (
     Line,
+    LineBundle,
     LineParameter,
     SegmentedLine,
     WeightedOpacityLine,
@@ -62,6 +63,7 @@ __all__ = [
     "ErrorBarParameter",
     # lining
     "Line",
+    "LineBundle",
     "SegmentedLine",
     "LineParameter",
     "WeightedWidthLine",

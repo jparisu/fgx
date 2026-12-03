@@ -24,12 +24,17 @@ live here rather than being forced into the 2D elements. Everything else
   are out of scope (that stays `composing`).
 - `RidgeArea` — one filled vertical area at a fixed position along the ridge
   axis, spanning `(y, z)` from a baseline up to a curve.
+- `WallArea` — the perpendicular counterpart of `RidgeArea`: a filled area in the
+  `(x, z)` plane at a fixed `y`, used to draw a back-wall summary curtain (e.g. a
+  normalization-factor profile behind the ridges).
 - `Line3D` — a polyline in 3D; used for a ridge's top outline and for the ground
   line (dashed via its `LineParameter`).
 - `Scatter3D` — a point cloud in 3D; used for the ground scatter at `z = 0`.
 - `RidgelinePlot` — the composite: given positions, a shared `y` grid, and a
   probability matrix, emits one palette-colored `RidgeArea` (+ outline) per
-  position, with optional ground scatter and ground line.
+  position, with optional ground scatter, ground line and a back-wall curtain
+  (`wall`). Layers are drawn back-to-front (scatter, ground line, wall, then the
+  ridge areas from the far position to the near one) so nearer content stays on top.
 
 Out of scope: figure grids (`composing`), 2D elements (`elementing`), any
 explanation/domain semantics (`fgx.explaining`).

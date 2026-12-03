@@ -11,7 +11,10 @@ from fgx.visualizing import (
     BandPlot,
     Color,
     DistributionPlot,
+    FilledLinePlot,
     GroupedDistributionPlot,
+    LineCloudPlot,
+    LineParameter,
     LinePlot,
     MatplotlibCanvas,
     MultiLinePlot,
@@ -85,6 +88,103 @@ def test_multi_line_plot_empty_raises() -> None:
 def test_multi_line_plot_ragged_raises() -> None:
     with pytest.raises(ValueError):
         MultiLinePlot([[0, 1, 2], [0, 1]])
+
+
+# ---------------------------------------------------------------------------
+# LineCloudPlot
+# ---------------------------------------------------------------------------
+
+
+def _cloud_series(n_lines: int, n_x: int) -> list[list[float]]:
+    return [[float(i + j) for j in range(n_x)] for i in range(n_lines)]
+
+
+def test_line_cloud_renders_single_collection(mpl_canvas: MatplotlibCanvas) -> None:
+    LineCloudPlot(_cloud_series(50, 10)).render_matplotlib(mpl_canvas)
+    # All lines share one style, so they become one efficient collection.
+    assert len(mpl_canvas.ax().collections) == 1
+    assert len(mpl_canvas.ax().lines) == 0
+
+
+def test_line_cloud_renders_single_trace_plotly(plotly_canvas: PlotlyCanvas) -> None:
+    LineCloudPlot(_cloud_series(50, 10)).render_plotly(plotly_canvas)
+    assert len(plotly_canvas.fig().data) == 1
+
+
+def test_line_cloud_explicit_alpha_is_flat() -> None:
+    plot = LineCloudPlot(_cloud_series(50, 10), alpha=0.25)
+    assert plot.effective_alpha() == pytest.approx(0.25)
+
+
+def test_line_cloud_adaptive_alpha_floors_for_dense_overlay() -> None:
+    # Every line spans the full width -> overlap == line count -> min_alpha.
+    plot = LineCloudPlot(_cloud_series(500, 20), min_alpha=0.15, alpha_factor=12.0)
+    assert plot.effective_overlap() == pytest.approx(500.0)
+    assert plot.effective_alpha() == pytest.approx(0.15)
+
+
+def test_line_cloud_sparse_overlay_is_more_opaque_than_dense() -> None:
+    n_x, n_lines, n_bands = 50, 500, 10
+    dense = LineCloudPlot(_cloud_series(n_lines, n_x))  # full coverage -> floors
+    # Sparse: each line only spans one of 10 disjoint bands -> ~50 overlap.
+    mask = np.zeros((n_lines, n_x), dtype=bool)
+    band = n_x // n_bands
+    for i in range(n_lines):
+        start = (i % n_bands) * band
+        mask[i, start : start + band] = True
+    sparse = LineCloudPlot(_cloud_series(n_lines, n_x), mask=mask.tolist())
+    assert sparse.effective_overlap() < dense.effective_overlap()
+    assert sparse.effective_alpha() > dense.effective_alpha()
+    assert sparse.effective_alpha() <= 1.0
+
+
+def test_line_cloud_mask_splits_contiguous_runs() -> None:
+    # One line, mask true on two disjoint runs -> two polylines.
+    mask = [[True, True, False, True, True]]
+    plot = LineCloudPlot([[0.0, 1.0, 2.0, 3.0, 4.0]], mask=mask)
+    assert len(plot._polylines()) == 2
+
+
+def test_line_cloud_max_lines_subsamples(mpl_canvas: MatplotlibCanvas) -> None:
+    plot = LineCloudPlot(_cloud_series(100, 10), max_lines=10)
+    assert len(plot._polylines()) == 10
+
+
+def test_line_cloud_empty_raises() -> None:
+    with pytest.raises(ValueError):
+        LineCloudPlot([])
+
+
+def test_line_cloud_bad_x_length_raises() -> None:
+    with pytest.raises(ValueError):
+        LineCloudPlot(_cloud_series(3, 5), x=[0.0, 1.0])
+
+
+def test_line_cloud_bad_mask_shape_raises() -> None:
+    with pytest.raises(ValueError):
+        LineCloudPlot(_cloud_series(3, 5), mask=[[True, False]])
+
+
+# ---------------------------------------------------------------------------
+# FilledLinePlot
+# ---------------------------------------------------------------------------
+
+
+def test_filled_line_plot_draws_line_and_fill(mpl_canvas: MatplotlibCanvas) -> None:
+    FilledLinePlot(
+        [0.0, 1.0, 2.0, 3.0],
+        [0.0, 1.0, 0.5, 0.0],
+        fill_alpha=0.3,
+        params=LineParameter(color=Color.from_name("black")),
+    ).render_matplotlib(mpl_canvas)
+    assert len(mpl_canvas.ax().lines) == 1  # the line on top
+    # the shaded area under the curve (a filled polygon collection)
+    assert len(mpl_canvas.ax().collections) + len(mpl_canvas.ax().patches) >= 1
+
+
+def test_filled_line_plot_plotly(plotly_canvas: PlotlyCanvas) -> None:
+    FilledLinePlot([0.0, 1.0, 2.0], [0.0, 1.0, 0.0]).render_plotly(plotly_canvas)
+    assert len(plotly_canvas.fig().data) >= 1
 
 
 # ---------------------------------------------------------------------------

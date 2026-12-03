@@ -60,6 +60,13 @@ class ViolinPlot(DataPlotter):
                 body.set_facecolor(color.to_rgba())
                 if alpha is not None:
                     body.set_alpha(alpha)
+            # The extrema/median line-collections (cbars, cmins, cmaxes, ...) default
+            # to the next color in the property cycle -- a different color per violin.
+            # Tie them to the violin's own color so the min-max bar matches its body.
+            for part_name in ("cbars", "cmins", "cmaxes", "cmeans", "cmedians"):
+                part = artists.get(part_name)
+                if part is not None:
+                    part.set_color(color.to_rgba())
         if show_box:
             box_width = self.width * 0.2 if self.width is not None else 0.1
             ax.boxplot(

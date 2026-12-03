@@ -6,16 +6,24 @@ from typing import Any
 
 import numpy as np
 
-from fgx.coring.summarizing import FeatureKind
+from fgx.coring.summarizing import ExplanationSummary, FeatureKind
 from fgx.explaining.techniquing._shared import (
     RenderRequest,
+    SummarySource,
     as_list,
     grouped_class_probabilities,
     merge_params,
     render_plotter,
 )
 from fgx.explaining.techniquing.Technique import Technique
-from fgx.visualizing import Color, GroupedDistributionPlot, StackedArea, StackedAreaParameter
+from fgx.visualizing import (
+    Color,
+    GroupedDistributionPlot,
+    LineParameter,
+    LinePlot,
+    StackedArea,
+    StackedAreaParameter,
+)
 from fgx.visualizing.elementing.canvasing import Canvas
 
 
@@ -48,6 +56,12 @@ class StackedClassificationTechnique(Technique):
             "alpha": 0.85,
             "scale_by_reliability": self._scale_by_reliability,
             "categorical_kind": self._categorical_kind,
+            # Overlay, at each boundary between two stacked class areas, a pair of
+            # dashed lines at boundary +/- (std_k * std) of the cumulative class
+            # probability, each drawn in the neighboring area's color.
+            "show_boundary_std": False,
+            "std_k": 1.0,
+            "std_linewidth": 1.5,
         }
 
     def render(
@@ -89,6 +103,62 @@ class StackedClassificationTechnique(Technique):
             StackedAreaParameter(colors=colors, alpha=style["alpha"]),
         )
         render_plotter(plotter, canvas, backend)
+        if style["show_boundary_std"]:
+            scale = summaries[0].reliability() if style["scale_by_reliability"] else None
+            self._render_boundary_std(summaries, x, colors, scale, style, canvas, backend)
+
+    def _render_boundary_std(
+        self,
+        summaries: list[ExplanationSummary],
+        x: np.ndarray,
+        colors: list[Color],
+        scale: np.ndarray | None,
+        style: dict[str, Any],
+        canvas: Canvas,
+        backend: str,
+    ) -> None:
+        """Draw, at each internal stack boundary, dashed +/- std lines.
+
+        The boundary between stacked area ``j`` (below) and ``j + 1`` (above) sits
+        at the cumulative mean probability ``C_j``. Its spread is the locality-
+        weighted std of the per-instance cumulative probability up to class ``j``.
+        A dashed line is drawn at ``C_j - std`` (inside area ``j``, colored with
+        area ``j + 1``'s color) and at ``C_j + std`` (inside area ``j + 1``,
+        colored with area ``j``'s color), so each line contrasts with its fill.
+        """
+        ice = [summary.ice_curves() for summary in summaries]
+        # (K, n_instances, n_x) per-instance class probabilities and the shared
+        # locality weights (class-independent, so the first summary's suffice).
+        curves = np.stack([np.asarray(bundle.curves, dtype=float) for bundle in ice])
+        weights = np.asarray(ice[0].weights, dtype=float)
+        cumulative = np.cumsum(curves, axis=0)
+        weight_sum = weights.sum(axis=0)
+        safe = np.where(weight_sum > 0.0, weight_sum, 1.0)
+        mean_cum = (cumulative * weights[np.newaxis]).sum(axis=1) / safe
+        variance = (weights[np.newaxis] * (cumulative - mean_cum[:, np.newaxis, :]) ** 2).sum(
+            axis=1
+        ) / safe
+        std_cum = np.sqrt(np.clip(variance, 0.0, None))
+        if scale is not None:
+            mean_cum = mean_cum * scale
+            std_cum = std_cum * scale
+        top = float(mean_cum[-1].max()) if mean_cum.size else 1.0
+        spread = std_cum * float(style["std_k"])
+        width = float(style["std_linewidth"])
+        for boundary_index in range(len(summaries) - 1):
+            center = mean_cum[boundary_index]
+            lower = np.clip(center - spread[boundary_index], 0.0, top)
+            upper = np.clip(center + spread[boundary_index], 0.0, top)
+            for values, color in (
+                (lower, colors[boundary_index + 1]),
+                (upper, colors[boundary_index]),
+            ):
+                line = LinePlot(
+                    as_list(x),
+                    as_list(values),
+                    LineParameter(color=color, linewidth=width, linestyle="--"),
+                )
+                render_plotter(line, canvas, backend)
 
     def _render_categorical(
         self,
@@ -97,13 +167,30 @@ class StackedClassificationTechnique(Technique):
         backend: str,
         style: dict[str, Any],
     ) -> None:
-        """Render a grouped box/violin of per-class probability for a categorical feature."""
-        if request.raw_feature is None or request.raw_probabilities is None:
-            raise ValueError("StackedClassificationTechnique requires a classification model")
-        classes = request.classes or list(request.raw_probabilities.keys())
-        group_labels, data = grouped_class_probabilities(
-            request.raw_feature, request.raw_probabilities, classes
-        )
+        """Render a grouped box/violin of per-class probability for a categorical feature.
+
+        The distribution depends on the technique's locality:
+
+        * ``uniform`` (PDP-class): the *interventional* PDP distribution — for each
+          category, the predicted probability over **every** instance when the
+          study feature is forced to that category (from the per-instance ICE
+          curves).
+        * anything else (l-PDP-class): the Gaussian kernel is not meaningful on
+          category codes (it would treat ``0, 1, 2`` as ordered), so a categorical
+          indicator locality (weight ``1`` for the same category, ``0`` otherwise)
+          is used instead — i.e. the observed predicted-probability distribution of
+          the instances that actually belong to each category.
+        """
+        if request.source is not None and self._locality == "uniform":
+            classes = request.classes or request.source.classes()
+            group_labels, data = self._interventional_grouped(request.source, classes)
+        else:
+            if request.raw_feature is None or request.raw_probabilities is None:
+                raise ValueError("StackedClassificationTechnique requires a classification model")
+            classes = request.classes or list(request.raw_probabilities.keys())
+            group_labels, data = grouped_class_probabilities(
+                request.raw_feature, request.raw_probabilities, classes
+            )
         colors = [
             Color.from_palette(style["palette"], index, max(len(classes), 2))
             for index in range(len(classes))
@@ -117,3 +204,24 @@ class StackedClassificationTechnique(Technique):
             alpha=style["alpha"],
         )
         render_plotter(plotter, canvas, backend)
+
+    def _interventional_grouped(
+        self, source: SummarySource, classes: list[Any]
+    ) -> tuple[list[str], list[list[list[float]]]]:
+        """Group the interventional per-class probability by categorical value.
+
+        For each category value it collects, per class, the predicted probability
+        of every instance when the study feature is forced to that category (the
+        per-instance ICE curves of the ``uniform`` locality summary). Returns the
+        category labels and a ``data[category][class]`` matrix ready for a
+        :class:`GroupedDistributionPlot`.
+        """
+        summaries = [source.summary(self._locality, name) for name in classes]
+        feature_values = np.asarray(summaries[0].feature_values())
+        ice = [summary.ice_curves() for summary in summaries]
+        data = [
+            [series.curves[:, index].tolist() for series in ice]
+            for index in range(len(feature_values))
+        ]
+        labels = [str(value) for value in feature_values.tolist()]
+        return labels, data

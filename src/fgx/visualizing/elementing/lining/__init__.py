@@ -1,6 +1,7 @@
 """Line and weighted-line elements."""
 
 from fgx.visualizing.elementing.lining.Line import Line
+from fgx.visualizing.elementing.lining.LineBundle import LineBundle
 from fgx.visualizing.elementing.lining.LineParameter import LineParameter
 from fgx.visualizing.elementing.lining.SegmentedLine import SegmentedLine
 from fgx.visualizing.elementing.lining.WeightedOpacityLine import WeightedOpacityLine
@@ -14,6 +15,7 @@ from fgx.visualizing.elementing.lining.WeightedWidthLineParameter import (
 
 __all__ = [
     "Line",
+    "LineBundle",
     "LineParameter",
     "SegmentedLine",
     "WeightedOpacityLine",

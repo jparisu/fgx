@@ -104,6 +104,54 @@ def test_plain_stacked_with_reliability_line(classification_context: Explanation
     assert plot.panel().distribution_cell(0) is not None
 
 
+def test_distribution_shared_y_equalizes_ranges(regression_context: ExplanationContext) -> None:
+    plot = ExplanationGridPlot(
+        regression_context,
+        features=["x1", "x2"],
+        techniques=["PDP"],
+        distribution_shared_y=True,
+    ).render()
+    panel = plot.panel()
+    top0 = panel.distribution_cell(0).ax().get_ylim()  # type: ignore[union-attr]
+    top1 = panel.distribution_cell(1).ax().get_ylim()  # type: ignore[union-attr]
+    assert top0 == top1
+
+
+def test_top_space_factor_controls_headroom(regression_context: ExplanationContext) -> None:
+    tight = ExplanationGridPlot(
+        regression_context, features="x1", techniques=["PDP"], top_space_factor=0.05
+    ).render()
+    loose = ExplanationGridPlot(
+        regression_context, features="x1", techniques=["PDP"], top_space_factor=0.5
+    ).render()
+    tight_ax = tight.panel().distribution_cell(0).ax()  # type: ignore[union-attr]
+    loose_ax = loose.panel().distribution_cell(0).ax()  # type: ignore[union-attr]
+    tallest = max(patch.get_height() for patch in tight_ax.patches)
+    # 5% headroom -> the tallest bar fills 95% of the cell; more headroom raises the top.
+    assert tallest / tight_ax.get_ylim()[1] == pytest.approx(0.95, abs=0.02)
+    assert loose_ax.get_ylim()[1] > tight_ax.get_ylim()[1]
+
+
+def test_localities_override_is_used(regression_context: ExplanationContext) -> None:
+    import numpy as np
+
+    from fgx.mathing.localiting.marginalizing import MarginalLocality
+
+    # A fixed 3-bin marginal (x2 as one wide bin) overrides the per-dataset default.
+    custom = MarginalLocality(
+        [np.linspace(0.0, 6.0, 4), np.array([-1e6, 1e6])],
+        dimension_independence="multiplication",
+    )
+    plot = ExplanationGridPlot(
+        regression_context,
+        features="x1",
+        techniques=["m-PDP"],
+        localities={"marginal": custom},
+    ).render()
+    used = plot._feature_context("dataset", "x1").locality_context.registry.get("marginal")
+    assert used is custom
+
+
 def test_feature_bins_override(regression_context: ExplanationContext) -> None:
     plot = ExplanationGridPlot(
         regression_context, features="x1", techniques=["PDP"], feature_bins={"x1": 5}

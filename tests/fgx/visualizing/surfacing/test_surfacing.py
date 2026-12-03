@@ -21,6 +21,7 @@ from fgx.visualizing import (  # noqa: E402
     RidgelinePlot,
     Scatter3D,
     SurfaceFigureBuilder,
+    WallArea,
 )
 from fgx.visualizing.elementing.lining.LineParameter import LineParameter  # noqa: E402
 from fgx.visualizing.elementing.pointing.ScatterParameter import ScatterParameter  # noqa: E402
@@ -111,6 +112,27 @@ def test_ridge_area_length_mismatch_raises() -> None:
 
 
 # ---------------------------------------------------------------------------
+# WallArea
+# ---------------------------------------------------------------------------
+
+
+def test_wall_area_matplotlib_adds_collection(mpl3d_canvas: MatplotlibCanvas) -> None:
+    WallArea([0.0, 1.0, 2.0], Z[:3], y_position=3.0).render_matplotlib(mpl3d_canvas)
+    assert len(mpl3d_canvas.ax().collections) == 1
+
+
+def test_wall_area_plotly_adds_mesh(plotly_canvas: PlotlyCanvas) -> None:
+    params = AreaParameter(color=Color.from_name("darkgreen"), alpha=0.3)
+    WallArea([0.0, 1.0, 2.0], Z[:3], y_position=3.0, params=params).render_plotly(plotly_canvas)
+    assert isinstance(plotly_canvas.fig().data[0], go.Mesh3d)
+
+
+def test_wall_area_length_mismatch_raises() -> None:
+    with pytest.raises(ValueError):
+        WallArea([0.0, 1.0], [0.0], y_position=0.0)
+
+
+# ---------------------------------------------------------------------------
 # Line3D
 # ---------------------------------------------------------------------------
 
@@ -194,6 +216,27 @@ def test_ridgeline_with_ground_layers_matplotlib(mpl3d_canvas: MatplotlibCanvas)
     assert len(mpl3d_canvas.ax().collections) == len(POSITIONS) + 1
     # ridge outlines + ground line.
     assert len(mpl3d_canvas.ax().lines) == len(POSITIONS) + 1
+
+
+def test_ridgeline_wall_adds_area_and_line(mpl3d_canvas: MatplotlibCanvas) -> None:
+    RidgelinePlot(
+        POSITIONS, YGRID, ZMATRIX, wall=(POSITIONS, [0.1, 0.3, 0.2])
+    ).render_matplotlib(mpl3d_canvas)
+    # ridge areas + one wall area; ridge outlines + one wall line.
+    assert len(mpl3d_canvas.ax().collections) == len(POSITIONS) + 1
+    assert len(mpl3d_canvas.ax().lines) == len(POSITIONS) + 1
+
+
+def test_ridgeline_wall_points_add_scatter(mpl3d_canvas: MatplotlibCanvas) -> None:
+    RidgelinePlot(
+        POSITIONS,
+        YGRID,
+        ZMATRIX,
+        wall=(POSITIONS, [0.1, 0.3, 0.2]),
+        wall_points=(POSITIONS, [0.1, 0.3, 0.2]),
+    ).render_matplotlib(mpl3d_canvas)
+    # ridge areas + wall area + wall-point scatter.
+    assert len(mpl3d_canvas.ax().collections) == len(POSITIONS) + 2
 
 
 def test_ridgeline_plotly_trace_count(plotly_canvas: PlotlyCanvas) -> None:

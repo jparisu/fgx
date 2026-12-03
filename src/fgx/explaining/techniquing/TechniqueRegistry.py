@@ -38,7 +38,7 @@ def build_default_registry() -> GenericRegistry[Technique]:
     registry.register(
         "PDP-class",
         StackedClassificationTechnique(
-            "uniform", scale_by_reliability=False, categorical_kind="box"
+            "uniform", scale_by_reliability=False, categorical_kind="violin"
         ),
         aliases=["pdp-class"],
     )

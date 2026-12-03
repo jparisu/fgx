@@ -27,6 +27,7 @@ from fgx.explaining.binding import (
 from fgx.explaining.binding.GridBinding import Coordinate
 from fgx.explaining.FeatureDistributionBox import FeatureDistributionBox
 from fgx.explaining.techniquing import RenderRequest, SummarySource, TechniqueRegistry
+from fgx.mathing.localiting import Locality
 from fgx.mathing.localiting.marginalizing import BinLimits
 from fgx.utilizing.structuring import GenericRegistry
 from fgx.visualizing.composing import (
@@ -35,7 +36,7 @@ from fgx.visualizing.composing import (
     PanelGrid,
     PlotlyFigureBuilder,
 )
-from fgx.visualizing.elementing.canvasing import Canvas
+from fgx.visualizing.elementing.canvasing import Canvas, MatplotlibCanvas
 
 _DEFAULT_TECHNIQUES = ["PDP", "l-PDP", "m-PDP"]
 _DEFAULT_DATASET_LABEL = "dataset"
@@ -59,6 +60,9 @@ class ExplanationGridPlot:
         distribution: bool = True,
         distribution_pdf: bool = False,
         distribution_reliability: bool = False,
+        distribution_shared_y: bool = False,
+        top_space_factor: float = 0.05,
+        rug_size: float = 20.0,
         feature_bins: dict[str, Any] | None = None,
         categorical_features: Sequence[str] | None = None,
         shared_y: bool = True,
@@ -67,6 +71,7 @@ class ExplanationGridPlot:
         class_selector: str | int | None = None,
         backend: str = "matplotlib",
         band_mode: str = "std",
+        localities: dict[str, Locality] | None = None,
         registry: GenericRegistry[Any] | None = None,
     ) -> None:
         """Configure the grid plot.
@@ -85,6 +90,15 @@ class ExplanationGridPlot:
             distribution_pdf: Overlay a KDE density curve on the distribution row.
             distribution_reliability: Overlay the l-PDP reliability (K) line on
                 the distribution row.
+            distribution_shared_y: Give every distribution cell the same y range
+                (scaled to the tallest bar across all columns). Only meaningful
+                when the columns share a feature (e.g. ``cols="dataset"``); leave
+                off when columns are different features. Matplotlib only.
+            top_space_factor: Headroom above the tallest distribution bar; the
+                tallest bar occupies ``1 - top_space_factor`` of the cell height
+                (``0.05`` -> 95%).
+            rug_size: Marker size (points^2) of the per-instance rug ticks in the
+                distribution row.
             feature_bins: Optional per-feature histogram bin spec (int or edges);
                 numerical features default to the marginal Silverman bins.
             categorical_features: Feature names to treat as categorical even when
@@ -97,10 +111,16 @@ class ExplanationGridPlot:
                 default.
             backend: ``"matplotlib"`` or ``"plotly"``.
             band_mode: Band mode passed to techniques that draw a band.
+            localities: Optional locality objects that override the built-in ones
+                (``"uniform"`` / ``"marginal"`` / ``"kernel"``) on every cell, by
+                name. Use it to force a fixed binning/bandwidth across columns
+                (e.g. one shared ``marginal`` so every column bins the studied
+                feature identically) instead of each dataset's own Silverman fit.
             registry: Technique registry; the built-in registry by default.
         """
         self._backend = backend
         self._registry = registry if registry is not None else TechniqueRegistry
+        self._localities = dict(localities) if localities else {}
         self._class_selector = class_selector
         self._band_mode = band_mode
         self._rows_kind = rows
@@ -117,6 +137,9 @@ class ExplanationGridPlot:
         self._distribution = distribution and self._pregenerated is None
         self._distribution_pdf = distribution_pdf
         self._distribution_reliability = distribution_reliability
+        self._distribution_shared_y = distribution_shared_y
+        self._top_space_factor = top_space_factor
+        self._rug_size = rug_size
         self._feature_bins = feature_bins or {}
         self._categorical_features = set(categorical_features or ())
         self._shared_y = shared_y
@@ -163,6 +186,8 @@ class ExplanationGridPlot:
                 cell = panel.distribution_cell(col)
                 if cell is not None:
                     self._render_distribution(binding.coordinate(0, col), cell, box)
+            if self._distribution_shared_y:
+                self._share_distribution_y(panel, binding.cols())
 
         self._panel = panel
         return self
@@ -245,12 +270,50 @@ class ExplanationGridPlot:
         params: dict[str, Any] = {
             "pdf": self._distribution_pdf,
             "bins": self._distribution_bins(coord.dataset, coord.feature, kind),
+            "top_space_factor": self._top_space_factor,
+            "rug_size": self._rug_size,
         }
         if self._distribution_reliability and kind is FeatureKind.NUMERICAL:
             # The reliability (K) line is a numerical-feature concept; a
             # categorical feature has no continuous locality mass to overlay.
             params["reliability"] = self._reliability_curve(coord.dataset, coord.feature)
+        if self._distribution_pdf and kind is FeatureKind.NUMERICAL:
+            # Span the KDE line over the studied-feature grid (what the cells
+            # above plot), not just where the samples fall.
+            grid = np.asarray(
+                self._feature_configuration(
+                    self._context(coord.dataset).configuration_context, coord.feature
+                ).feature_values,
+                dtype=float,
+            )
+            if grid.size:
+                params["pdf_range"] = (float(grid.min()), float(grid.max()))
         box.render(list(column), canvas, self._backend, feature_kind=kind, params=params)
+
+    def _share_distribution_y(self, panel: PanelGrid, cols: int) -> None:
+        """Give every distribution cell one common y range (the tallest column).
+
+        Independent auto-scaling rescales each histogram, so a bar of the same
+        height means a different count per column. With a shared range (and equal
+        N) the columns become directly comparable. Matplotlib only; the range is
+        read from the drawn data limits so it covers bars and overlaid curves.
+        """
+        if self._backend != "matplotlib":
+            return
+        factor = self._top_space_factor
+        axes = [
+            cell.ax()
+            for col in range(cols)
+            if isinstance((cell := panel.distribution_cell(col)), MatplotlibCanvas)
+        ]
+        if not axes:
+            return
+        ymax = max(float(ax.dataLim.ymax) for ax in axes)
+        if ymax <= 0.0:
+            return
+        top = ymax / (1.0 - factor) if 0.0 < factor < 1.0 else ymax
+        for ax in axes:
+            ax.set_ylim(0.0, top)
 
     def _distribution_bins(self, dataset_label: str, feature: str, kind: FeatureKind) -> Any:
         if feature in self._feature_bins:
@@ -378,7 +441,13 @@ class ExplanationGridPlot:
             configuration = self._context(dataset_label).configuration_context
             feature_configuration = self._feature_configuration(configuration, feature)
             single = ConfigurationContext(configuration.base_configuration, [feature_configuration])
-            self._feature_context_cache[key] = ExplanationContext(single)
+            context = ExplanationContext(single)
+            for name, locality in self._localities.items():
+                registry = context.locality_context.registry
+                if registry.contains(name):
+                    registry.remove(name)
+                context.locality_context.register(name, locality)
+            self._feature_context_cache[key] = context
         return self._feature_context_cache[key]
 
     def _feature_configuration(

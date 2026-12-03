@@ -25,6 +25,7 @@ from fgx.visualizing.elementing import (
     Histogram,
     HistogramParameter,
     Line,
+    LineBundle,
     LineParameter,
     MatplotlibCanvas,
     PlotlyCanvas,
@@ -47,7 +48,9 @@ from fgx.visualizing.elementing import (
 from fgx.visualizing.plotting import (
     BandPlot,
     DistributionPlot,
+    FilledLinePlot,
     GroupedDistributionPlot,
+    LineCloudPlot,
     LinePlot,
     MultiLinePlot,
     RugPlot,
@@ -60,6 +63,7 @@ from fgx.visualizing.surfacing import (
     RidgelinePlot,
     Scatter3D,
     SurfaceFigureBuilder,
+    WallArea,
 )
 
 __all__ = [
@@ -81,6 +85,7 @@ __all__ = [
     "Histogram",
     "HistogramParameter",
     "Line",
+    "LineBundle",
     "LineParameter",
     "SegmentedLine",
     "MatplotlibCanvas",
@@ -108,7 +113,9 @@ __all__ = [
     # plotting (derived math -> visual)
     "BandPlot",
     "DistributionPlot",
+    "FilledLinePlot",
     "GroupedDistributionPlot",
+    "LineCloudPlot",
     "LinePlot",
     "MultiLinePlot",
     "RugPlot",
@@ -120,4 +127,5 @@ __all__ = [
     "RidgelinePlot",
     "Scatter3D",
     "SurfaceFigureBuilder",
+    "WallArea",
 ]

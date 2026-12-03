@@ -61,9 +61,10 @@ def test_surface_render_matplotlib_layer_counts() -> None:
 
     FeatureDistributionSurface().render(explanation, summary, raw_x, raw_y, canvas, "matplotlib")
 
-    # one area + one outline per feature value, plus a ground scatter and line.
-    assert len(axes.collections) == N_BINS + 1
-    assert len(axes.lines) == N_BINS + 1
+    # one area + one outline per feature value, plus a ground scatter, a ground
+    # line, and the normalization-factor wall (one area + one line).
+    assert len(axes.collections) == N_BINS + 2
+    assert len(axes.lines) == N_BINS + 2
     matplotlib.pyplot.close(figure)
 
 
@@ -77,8 +78,9 @@ def test_surface_render_plotly_trace_count() -> None:
 
     FeatureDistributionSurface().render(explanation, summary, raw_x, raw_y, canvas, "plotly")
 
-    # mesh + outline per ridge, plus ground scatter and ground line.
-    assert len(canvas.fig().data) == 2 * N_BINS + 2
+    # mesh + outline per ridge, plus ground scatter, ground line, and the
+    # normalization-factor wall (mesh + line).
+    assert len(canvas.fig().data) == 2 * N_BINS + 4
 
 
 def test_surface_render_respects_param_override() -> None:
@@ -94,7 +96,26 @@ def test_surface_render_respects_param_override() -> None:
     FeatureDistributionSurface().render(
         explanation, summary, raw_x, raw_y, canvas, "matplotlib", params={"y_points": 20}
     )
+    assert len(axes.collections) == N_BINS + 2
+    matplotlib.pyplot.close(figure)
+
+
+def test_surface_wall_can_be_disabled() -> None:
+    figure = matplotlib.pyplot.figure()
+    axes = figure.add_subplot(projection="3d")
+    canvas = MatplotlibCanvas(axes)
+    context = _context()
+    explanation = context.generate("kernel")
+    summary = ExplanationSummary(explanation, "x1")
+    raw_x = context.configuration_context.base_configuration.dataset["x1"].to_numpy(float)
+    raw_y = np.sin(raw_x)
+
+    FeatureDistributionSurface().render(
+        explanation, summary, raw_x, raw_y, canvas, "matplotlib", params={"show_wall": False}
+    )
+    # without the wall: one fewer area collection and one fewer line.
     assert len(axes.collections) == N_BINS + 1
+    assert len(axes.lines) == N_BINS + 1
     matplotlib.pyplot.close(figure)
 
 
@@ -122,7 +143,7 @@ def test_facade_matplotlib_renders(technique: str) -> None:
     plot = FeatureDistributionSurfacePlot(_context(), "x1", technique=technique).render()
     canvas = plot.canvas()
     assert isinstance(canvas, MatplotlibCanvas)
-    assert len(canvas.ax().collections) == N_BINS + 1
+    assert len(canvas.ax().collections) == N_BINS + 2
     matplotlib.pyplot.close(canvas.ax().get_figure())
 
 
@@ -131,7 +152,7 @@ def test_facade_plotly_renders() -> None:
         _context(), "x1", technique="l-PDP", backend="plotly"
     ).render()
     assert isinstance(plot.canvas(), PlotlyCanvas)
-    assert len(plot.canvas().fig().data) == 2 * N_BINS + 2
+    assert len(plot.canvas().fig().data) == 2 * N_BINS + 4
 
 
 def test_facade_title_is_technique_matplotlib() -> None:
@@ -178,6 +199,6 @@ def test_surface_caps_ridges_on_fine_grid() -> None:
     FeatureDistributionSurface().render(
         explanation, summary, raw_x, raw_y, canvas, "matplotlib", params={"n_ridges": 12}
     )
-    # 12 subsampled ridge areas (+ ground scatter); not the 40 feature values.
-    assert len(axes.collections) == 12 + 1
+    # 12 subsampled ridge areas (+ ground scatter + wall area); not 40 values.
+    assert len(axes.collections) == 12 + 2
     matplotlib.pyplot.close(figure)

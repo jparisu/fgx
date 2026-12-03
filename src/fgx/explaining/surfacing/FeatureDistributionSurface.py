@@ -32,6 +32,10 @@ class FeatureDistributionSurface:
         return {
             "palette": "viridis",
             "area_alpha": 0.6,
+            # Per-ridge PDF outline (the curve on top of each filled area). Its
+            # color always follows the palette; only width/opacity are styled here.
+            "outline_width": 1.5,
+            "outline_alpha": 1.0,
             "line_color": "darkgreen",
             "line_width": 2.0,
             "scatter_color": "grey",
@@ -40,6 +44,26 @@ class FeatureDistributionSurface:
             "y_points": 200,
             "y_pad": 0.1,
             "n_ridges": 15,
+            # Scale each PDF's area by its normalization factor K (the max-K value
+            # keeps integral 1, the rest shrink in proportion).
+            "scale_by_reliability": True,
+            # Back-wall curtain of the normalization factor K over the feature.
+            "show_wall": True,
+            "wall_alpha": 0.3,
+            "wall_color": "darkgreen",
+            "wall_line_width": 1.0,
+            # y (prediction) coordinate of the wall; None -> this plot's own
+            # prediction-grid max. Pass a shared value so the wall sits on the
+            # common back plane when several plots share the prediction axis.
+            "wall_y": None,
+            # z value that K=1 maps to on the wall; None -> this plot's tallest
+            # ridge. Pass a shared value to make several plots' walls comparable.
+            "wall_scale": None,
+            # Markers at each sampled feature value on the wall curtain.
+            "show_feature_points": False,
+            "feature_point_size": 18.0,
+            "feature_point_color": "darkgreen",
+            "feature_point_alpha": 1.0,
         }
 
     def render(
@@ -67,18 +91,35 @@ class FeatureDistributionSurface:
         style = merge_params(self.default_params(), params)
         all_positions = np.asarray(summary.feature_values(), dtype=float)
         all_distributions = list(explanation.distributions("weighted_kde")._values)
+        # Normalization factor K(x_S) in [0, 1] (locality mass, max scaled to 1).
+        reliability = np.asarray(summary.reliability(), dtype=float)
         # A dense study grid would pack the areas into a solid surface; keep a
         # limited number of evenly spaced feature values so the PDFs render as
         # distinct parallel areas (one per studied value).
         indices = _ridge_indices(len(all_positions), style["n_ridges"])
         positions = all_positions[indices]
         y_grid = self._prediction_grid(raw_y, int(style["y_points"]), float(style["y_pad"]))
-        # True (un-normalized) densities so peak heights stay comparable across
-        # the parallel PDFs.
-        z = [
-            np.asarray(_pdfs(all_distributions[index], y_grid), dtype=float).tolist()
-            for index in indices
-        ]
+        # Each weighted-KDE PDF integrates to 1; scaling by K makes its area equal
+        # to the normalization factor, so poorly supported feature values shrink
+        # while the best-supported one keeps a unit area.
+        z = []
+        for index in indices:
+            pdf = np.asarray(_pdfs(all_distributions[index], y_grid), dtype=float)
+            if style["scale_by_reliability"]:
+                pdf = pdf * float(reliability[index])
+            z.append(pdf.tolist())
+
+        wall = None
+        wall_points = None
+        if style["show_wall"]:
+            # The K profile over the whole feature, scaled so K=1 maps to wall_scale
+            # (default this plot's tallest ridge). Passing a shared wall_scale makes
+            # several plots' walls directly comparable on a shared z-axis.
+            z_peak = max((max(row) for row in z if row), default=0.0)
+            scale = float(style["wall_scale"]) if style["wall_scale"] is not None else z_peak
+            wall = (all_positions.tolist(), (reliability * scale).tolist())
+            if style["show_feature_points"]:
+                wall_points = (positions.tolist(), (reliability[indices] * scale).tolist())
 
         mean = summary.pdp_curve()
         ridgeline = RidgelinePlot(
@@ -94,7 +135,15 @@ class FeatureDistributionSurface:
                 np.asarray(mean.x, dtype=float).tolist(),
                 np.asarray(mean.y, dtype=float).tolist(),
             ),
+            wall=wall,
+            wall_alpha=float(style["wall_alpha"]),
+            wall_y=(float(style["wall_y"]) if style["wall_y"] is not None else None),
+            wall_points=wall_points,
             params=AreaParameter(alpha=float(style["area_alpha"])),
+            outline_params=LineParameter(
+                linewidth=float(style["outline_width"]),
+                alpha=float(style["outline_alpha"]),
+            ),
             scatter_params=ScatterParameter(
                 color=Color.from_name(str(style["scatter_color"])),
                 size=float(style["scatter_size"]),
@@ -104,6 +153,15 @@ class FeatureDistributionSurface:
                 color=Color.from_name(str(style["line_color"])),
                 linewidth=float(style["line_width"]),
                 linestyle="--",
+            ),
+            wall_params=LineParameter(
+                color=Color.from_name(str(style["wall_color"])),
+                linewidth=float(style["wall_line_width"]),
+            ),
+            wall_point_params=ScatterParameter(
+                color=Color.from_name(str(style["feature_point_color"])),
+                size=float(style["feature_point_size"]),
+                alpha=float(style["feature_point_alpha"]),
             ),
         )
         render_plotter(ridgeline, canvas, backend)

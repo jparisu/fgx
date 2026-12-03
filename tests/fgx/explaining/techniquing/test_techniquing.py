@@ -71,6 +71,19 @@ def test_expectation_techniques_draw_something(
         plt.close(fig)
 
 
+def test_local_pdp_accepts_custom_ice_widths(regression_context: ExplanationContext) -> None:
+    context = _single_feature_context(regression_context)
+    fig, canvas = _canvas()
+    try:
+        request = RenderRequest(source=_source(context))
+        LocalPDPTechnique().render(
+            request, canvas, "matplotlib", {"ice_min_width": 0.5, "ice_max_width": 5.0}
+        )
+        assert _drawn(canvas.ax()) > 1  # width-mode ICE lines plus a mean curve
+    finally:
+        plt.close(fig)
+
+
 def test_pdp_can_hide_ice_and_show_band(regression_context: ExplanationContext) -> None:
     context = _single_feature_context(regression_context)
     fig, canvas = _canvas()
