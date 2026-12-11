@@ -6,3 +6,5 @@
 [] validate the data shape against the group and series labels and reject unknown kinds
 [] export GroupedDistributionPlot from plotting/__init__ and the visualizing package
 [] write unit tests on both backends covering violin and box, group ticks, empty-cell skipping, and the shape/kind error cases
+[x] add optional weights (same shape as data) drawn through the weighted-quantile equivalent sample of Kish effective size; validate shape, finiteness and non-negativity
+[x] test binary weights keep the weighted subset, smooth weights shift the distribution, zero weights give an empty cell, and invalid weights raise

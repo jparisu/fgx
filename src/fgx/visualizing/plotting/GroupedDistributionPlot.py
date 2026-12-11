@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any
 
+import numpy as np
 import plotly.graph_objects as go
 
 from fgx.visualizing.coloring import Color
@@ -28,6 +29,12 @@ class GroupedDistributionPlot(DataPlotter):
     drawn side by side, colored by series and sharing a per-series legend. This
     is the multi-series analogue of a single :class:`BoxPlot` / :class:`ViolinPlot`,
     used for example to show, per category, one distribution per class.
+
+    With ``weights`` each cell is a weighted sample. It is drawn through an
+    equivalent unweighted sample: the weighted quantiles at ``(k + 0.5) / m``
+    for ``k = 0 .. m - 1``, where ``m`` is the Kish effective sample size
+    ``(sum w)^2 / sum w^2``. With ``0``/``1`` weights this is exactly the
+    subset of samples with weight ``1``.
     """
 
     def __init__(
@@ -42,6 +49,7 @@ class GroupedDistributionPlot(DataPlotter):
         show_box: bool | None = None,
         show_outliers: bool | None = None,
         legend: bool = True,
+        weights: Sequence[Sequence[Sequence[float]]] | None = None,
     ) -> None:
         """Build the grouped distribution plot.
 
@@ -56,10 +64,14 @@ class GroupedDistributionPlot(DataPlotter):
             show_box: For ``"violin"``, overlay a mini box inside each violin.
             show_outliers: For ``"box"``, render individual outlier points.
             legend: Whether to draw a per-series color legend.
+            weights: Optional non-negative weights with the same shape as
+                ``data``. When given, each cell is drawn as its weighted
+                distribution; a cell whose weights sum to ``0`` is empty.
 
         Raises:
-            ValueError: If ``kind`` is unsupported or ``data`` does not match the
-                ``group_labels`` x ``series_labels`` shape.
+            ValueError: If ``kind`` is unsupported, ``data`` does not match the
+                ``group_labels`` x ``series_labels`` shape, or ``weights`` does
+                not match ``data`` or holds negative or non-finite values.
         """
         super().__init__(None)
         if kind not in ("violin", "box"):
@@ -71,7 +83,7 @@ class GroupedDistributionPlot(DataPlotter):
         self._param_class = ViolinPlotParameter if kind == "violin" else BoxPlotParameter
         self.group_labels = list(group_labels)
         self.series_labels = list(series_labels)
-        self.data = data
+        self.data = data if weights is None else _weighted_data(data, weights)
         self.kind = kind
         self._alpha = alpha
         self._show_box = show_box
@@ -164,6 +176,47 @@ class GroupedDistributionPlot(DataPlotter):
             for label, color in zip(self.series_labels, self._colors, strict=True)
         ]
         canvas.ax().legend(handles=handles, loc="upper right", fontsize="x-small", framealpha=0.6)
+
+
+def _weighted_data(
+    data: Sequence[Sequence[Sequence[float]]],
+    weights: Sequence[Sequence[Sequence[float]]],
+) -> list[list[list[float]]]:
+    """Return ``data`` with each cell replaced by its weighted equivalent sample."""
+    if len(weights) != len(data) or any(
+        len(weight_row) != len(row) for weight_row, row in zip(weights, data, strict=True)
+    ):
+        raise ValueError("weights must have the same shape as data")
+    return [
+        [
+            _weighted_sample(samples, cell_weights)
+            for samples, cell_weights in zip(row, weight_row, strict=True)
+        ]
+        for row, weight_row in zip(data, weights, strict=True)
+    ]
+
+
+def _weighted_sample(samples: Sequence[float], weights: Sequence[float]) -> list[float]:
+    """Return the weighted quantiles of ``samples`` at ``(k + 0.5) / m``.
+
+    ``m`` is the Kish effective sample size ``(sum w)^2 / sum w^2`` (rounded,
+    at least ``1``). An empty list is returned when every weight is ``0``.
+    """
+    values = np.asarray(samples, dtype=float).reshape(-1)
+    cell_weights = np.asarray(weights, dtype=float).reshape(-1)
+    if values.shape != cell_weights.shape:
+        raise ValueError("weights must have the same shape as data")
+    if not np.all(np.isfinite(cell_weights)) or np.any(cell_weights < 0.0):
+        raise ValueError("weights must be finite and non-negative")
+    total = float(cell_weights.sum())
+    if total <= 0.0:
+        return []
+    size = max(1, round(total * total / float(np.sum(cell_weights * cell_weights))))
+    order = np.argsort(values, kind="stable")
+    cumulative = np.cumsum(cell_weights[order]) / total
+    quantiles = (np.arange(size) + 0.5) / size
+    indices = np.minimum(np.searchsorted(cumulative, quantiles, side="left"), values.size - 1)
+    return [float(value) for value in values[order][indices]]
 
 
 def _palette_colors(palette: str, count: int) -> list[Color]:

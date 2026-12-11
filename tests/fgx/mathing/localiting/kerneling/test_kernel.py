@@ -207,3 +207,52 @@ def test_localities_matches_scalar_locality_row_by_row() -> None:
         expected = np.array([kernel.locality(point, row) for row in references])
 
         assert np.allclose(kernel.localities(point, references), expected)
+
+
+# --- marginal ---------------------------------------------------------------
+
+
+def test_marginal_keeps_type_and_selects_diagonal_entry() -> None:
+    kernel = EpanechnikovKernel(Bandwidth.from_diagonal(np.array([1.0, 4.0, 9.0])))
+
+    marginal = kernel.marginal(1)
+
+    assert type(marginal) is EpanechnikovKernel
+    np.testing.assert_allclose(marginal.bandwidth.matrix, [[4.0]])
+
+
+def test_marginal_equals_one_dimensional_kernel() -> None:
+    kernel = GaussianKernel(Bandwidth.from_diagonal(np.array([2.0, 3.0])))
+    expected = GaussianKernel(Bandwidth.from_value(3.0))
+
+    marginal = kernel.marginal(1)
+
+    assert isclose(
+        marginal.locality(np.array([0.0]), np.array([1.5])),
+        expected.locality(np.array([0.0]), np.array([1.5])),
+    )
+
+
+def test_marginal_of_one_dimensional_kernel_is_equivalent() -> None:
+    kernel = TriangularKernel(Bandwidth.from_value(2.0))
+
+    marginal = kernel.marginal(0)
+
+    assert marginal is not kernel
+    np.testing.assert_allclose(marginal.bandwidth.matrix, kernel.bandwidth.matrix)
+
+
+def test_marginal_rejects_out_of_range_dimension() -> None:
+    kernel = GaussianKernel(Bandwidth.from_diagonal(np.array([1.0, 1.0])))
+
+    with pytest.raises(ValueError):
+        kernel.marginal(2)
+    with pytest.raises(ValueError):
+        kernel.marginal(-1)
+
+
+def test_marginal_rejects_non_integer_dimension() -> None:
+    kernel = GaussianKernel(Bandwidth.from_value(1.0))
+
+    with pytest.raises(TypeError):
+        kernel.marginal(0.0)  # type: ignore[arg-type]

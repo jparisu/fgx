@@ -331,3 +331,94 @@ def test_class_density_categorical_renders_stacked_histogram() -> None:
     labels = [t.get_text() for t in canvas.ax().get_xticklabels()]
     assert labels == ["0.0", "1.0", "2.0"]
     plt.close(fig)  # type: ignore[arg-type]
+
+
+# ---------------------------------------------------------------------------
+# Locality-weighted categorical rendering (CategoricalKernel)
+# ---------------------------------------------------------------------------
+
+
+def _island_context(smoothing: float) -> ExplanationContext:
+    import pandas as pd
+
+    from fgx.coring.configuring.basing import ClassificationBaseConfiguration
+    from fgx.coring.configuring.featuring import CategoricalFeatureConfiguration
+    from fgx.mathing.localiting.kerneling import Bandwidth, CategoricalKernel, GaussianKernel
+
+    dataset = pd.DataFrame({"island": np.array([0.0, 0.0, 1.0, 1.0, 1.0, 2.0])})
+
+    def model(frame: pd.DataFrame) -> np.ndarray:
+        codes = frame["island"].to_numpy(float)
+        probability = np.where(codes == 0.0, 0.9, np.where(codes == 1.0, 0.4, 0.1))
+        return np.column_stack([probability, 1.0 - probability])
+
+    context = ExplanationContext(
+        ConfigurationContext(
+            ClassificationBaseConfiguration(model=model, dataset=dataset, class_names=["A", "B"]),
+            [CategoricalFeatureConfiguration.from_default(dataset, "island")],
+        )
+    )
+    kernel = CategoricalKernel(
+        GaussianKernel(Bandwidth.from_value(1.0)), levels=[3], lambdas=[smoothing]
+    )
+    context.locality_context.registry.remove("kernel")
+    context.locality_context.register("kernel", kernel)
+    return context
+
+
+def _island_source(context: ExplanationContext) -> SummarySource:
+    def summary_fn(locality: str, class_selector: str | int | None) -> ExplanationSummary:
+        return ExplanationSummary(context.generate(locality), "island", class_selector)
+
+    return SummarySource(summary_fn, lambda: ["A", "B"])
+
+
+def test_stacked_weighted_grouped_zero_lambda_matches_indicator() -> None:
+    technique = StackedClassificationTechnique("kernel")
+    _, data, weights = technique._weighted_grouped(_island_source(_island_context(0.0)), ["A"])
+    # instance i keeps weight only at its own island: 2, 3 and 1 instances.
+    assert [sum(1 for w in row[0] if w > 0.0) for row in weights] == [2, 3, 1]
+    assert [row[0][0] for row in data] == pytest.approx([0.9, 0.4, 0.1])
+
+
+def test_stacked_weighted_grouped_positive_lambda_weights_every_instance() -> None:
+    technique = StackedClassificationTechnique("kernel")
+    _, _, weights = technique._weighted_grouped(_island_source(_island_context(0.1)), ["A"])
+    assert len(weights) == 3
+    for row in weights:
+        column = np.asarray(row[0])
+        assert np.all(column > 0.0)
+        assert column.max() / column.min() == pytest.approx(0.9 / 0.05)
+
+
+def test_stacked_categorical_weighted_renders_grouped() -> None:
+    context = _island_context(0.1)
+    fig, canvas = _canvas()
+    request = RenderRequest(
+        source=_island_source(context),
+        classes=["A", "B"],
+        feature_kind=FeatureKind.CATEGORICAL,
+    )
+    StackedClassificationTechnique("kernel").render(
+        request, canvas, "matplotlib", {"categorical_weighted": True}
+    )
+    assert len(canvas.ax().get_xticklabels()) == 3
+    assert len(canvas.ax().collections) > 0
+    plt.close(fig)  # type: ignore[arg-type]
+
+
+def test_stacked_categorical_weighted_is_off_by_default() -> None:
+    params = StackedClassificationTechnique("kernel").default_params()
+    assert params["categorical_weighted"] is False
+
+
+def test_stacked_categorical_unweighted_requires_raw_probabilities() -> None:
+    fig, canvas = _canvas()
+    request = RenderRequest(
+        source=_island_source(_island_context(0.1)),
+        classes=["A", "B"],
+        feature_kind=FeatureKind.CATEGORICAL,
+    )
+    with pytest.raises(ValueError):
+        StackedClassificationTechnique("kernel").render(request, canvas, "matplotlib")
+    plt.close(fig)  # type: ignore[arg-type]

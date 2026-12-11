@@ -1,0 +1,47 @@
+# CategoricalKernel
+
+Class `CategoricalKernel` extends `DegeneratedKernel` and wraps another kernel so that selected dimensions are categorical. On a categorical dimension the locality uses the Aitchison and Aitken (1976) discrete kernel instead of a distance.
+
+Motivation: features such as penguins `island` are integer-encoded (`0, 1, 2`) but have no order. A Gaussian kernel on the codes treats island `0` as closer to `1` than to `2`. The discrete kernel only asks whether both categories are equal.
+
+## Formula
+
+For a categorical dimension `j` with `gamma_j` categories and smoothing `lambda_j`:
+
+    K_j(x_j, y_j) = 1 - lambda_j               if x_j == y_j
+                    lambda_j / (gamma_j - 1)   otherwise
+
+The full locality is the product of the wrapped kernel on the non-categorical dimensions and every `K_j`:
+
+    K(x, y) = kernel(d_c, 0) * prod_j K_j(x_j, y_j)
+
+where `d_c` is the difference `x - y` with every categorical component set to `0`.
+
+`lambda_j` lies in `[0, (gamma_j - 1) / gamma_j]`:
+
+- `lambda_j = 0`: indicator kernel (`1` same category, `0` otherwise).
+- `lambda_j = (gamma_j - 1) / gamma_j`: every category weighs the same (no locality on that dimension; plain PDP once normalized).
+
+## Constructor
+
+- `kernel: DegeneratedKernel`: kernel for the non-categorical dimensions. Its `bandwidth` becomes the default bandwidth and must match the full dimension.
+- `levels: Sequence[int | None]`: one entry per dimension. An integer `>= 2` is the number of categories `gamma_j`; `None` keeps the dimension continuous.
+- `lambdas: Sequence[float | None]`: one entry per dimension. A real in `[0, (gamma_j - 1) / gamma_j]` for each categorical dimension; `None` for continuous ones.
+
+Errors: `TypeError` when `kernel` is not a `DegeneratedKernel`, a level is not `None` nor an integer, or a lambda is not `None` nor a real number. `ValueError` when the number of levels or lambdas differs from the bandwidth dimension, a level is lower than `2`, a lambda is out of range, or `None` entries of `levels` and `lambdas` do not match.
+
+## Methods
+
+- `locality(point1, point2, bandwidth=None) -> float`: product formula above. Non-finite categorical components give `min_locality()`.
+- `localities(point, references, bandwidth=None) -> ndarray`: vectorized counterpart.
+- `marginal(dimension) -> CategoricalKernel`: the wrapped kernel's marginal, wrapped with that dimension's level and lambda.
+- `max_locality()`: wrapped maximum times `prod_j (1 - lambda_j)`.
+- `min_locality()`: wrapped minimum times `prod_j lambda_j / (gamma_j - 1)`.
+- `kernel` / `levels` / `lambdas`: read-only properties.
+- `_apply`, `_apply_array`, `_max_locality`: delegate to the wrapped kernel.
+
+## Notes
+
+- Category equality is exact float equality of the encoded values. Codes are expected to be integers in `[0, gamma_j)`, but any encoding works as long as equal categories share one value.
+- With a non-diagonal bandwidth, zeroing the categorical components evaluates the wrapped kernel on a slice of the joint kernel. This does not matter for local-PDP weighting, where localities are normalized downstream.
+- `CategoricalKernel` composes with `CyclicKernel` (wrap a `CyclicKernel` as the inner kernel).

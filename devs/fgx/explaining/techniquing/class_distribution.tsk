@@ -5,3 +5,5 @@
 [] register the technique as class-violin (default) and class-box in the default technique registry
 [] export ClassDistributionTechnique from techniquing/__init__
 [] write unit tests for the technique (violin and box, group ticks, classification and categorical requirements, bad kind) and a grid-level test on a categorical classification feature
+[x] add the categorical_weighted param to StackedClassificationTechnique (default False): group every instance's ICE value per category with its locality weight and pass the weights to GroupedDistributionPlot
+[x] test the weighted grouping (lambda = 0 matches the indicator, lambda > 0 weights every instance), the weighted render, the default and a grid-level test with a CategoricalKernel locality

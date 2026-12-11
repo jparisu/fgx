@@ -16,6 +16,8 @@ composite itself is domain-agnostic.
 - `kind` selects `"violin"` (default) or `"box"`.
 - Per-series colors (sampled from a palette when omitted), shared `alpha`, and
   the kind-specific `show_box` (violin) / `show_outliers` (box) options.
+- Optional `weights` with the same shape as `data`: each cell is then drawn as
+  its weighted distribution.
 
 # Design
 
@@ -27,6 +29,11 @@ composite itself is domain-agnostic.
 - plotly: emits one grouped `go.Violin` / `go.Box` trace per series (category on
   the x axis) and sets `violinmode`/`boxmode` to `"group"`.
 - Empty cells are skipped so a category/class with no samples does not error.
+- Weighted cells are converted at construction into an equivalent unweighted
+  sample: the weighted quantiles at `(k + 0.5) / m`, `k = 0 .. m - 1`, with `m`
+  the Kish effective sample size `(sum w)^2 / sum w^2`. Both backends and the
+  `elementing` `BoxPlot` / `ViolinPlot` stay unchanged. With `0`/`1` weights this
+  is exactly the weight-`1` subset; a cell whose weights sum to `0` is empty.
 
 # Reuse
 

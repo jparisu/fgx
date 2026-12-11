@@ -4,3 +4,7 @@
 `kerneling` module is a specific submodule of `locating` that focuses on kernel-density-estimation methods to measure locality.
 
 It is divided in `Kernel` abstract class, that implements `Locality` interface, and is parametrized by a `Bandwidth` instance.
+
+`CyclicKernel` wraps any kernel to make selected dimensions cyclic (periodic), for features such as month or hour. See `CyclicKernel.dsg`.
+
+`CategoricalKernel` wraps any kernel to make selected dimensions categorical, using the Aitchison-Aitken discrete kernel on them, for unordered features such as penguins `island`. See `CategoricalKernel.dsg`.

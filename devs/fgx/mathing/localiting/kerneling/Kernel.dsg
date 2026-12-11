@@ -10,6 +10,7 @@ Requires a `Bandwidth` instance as the default bandwidth for all locality comput
 ## Methods
 
 - `locality(point1: ndarray, point2: ndarray, bandwidth=None) -> float`: overrides the `locality` method from `Locality`. If `bandwidth` is not provided, the one given at construction is used. Computes the Mahalanobis-style scaled distance `d = sqrt((p1-p2)^T H^{-1} (p1-p2))` where `H` is the bandwidth matrix, then applies the kernel function to `d`. Handles zero-distance and infinite values explicitly.
+- `marginal(dimension: int) -> DegeneratedKernel`: (on `DegeneratedKernel`) returns the 1-D kernel of one dimension: same type, bandwidth `[[H[d, d]]]`. Subclasses with a constructor other than `(bandwidth)` override it (`CyclicKernel` keeps the dimension's period; `CategoricalKernel` keeps its level and lambda). Used for single-feature densities such as the distribution-row KDE line.
 - `_apply(distance: float) -> float`: abstract method to be implemented by each kernel subclass; applies the kernel function to the given scaled distance and returns the locality value.
 
 ## Implementations

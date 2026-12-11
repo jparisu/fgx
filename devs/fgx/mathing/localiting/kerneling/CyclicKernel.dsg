@@ -1,0 +1,29 @@
+# CyclicKernel
+
+Class `CyclicKernel` extends `DegeneratedKernel` and wraps another kernel so that selected dimensions are cyclic (periodic). Distances on a cyclic dimension take the shortest way around the cycle.
+
+Motivation: features such as month (`1..12`) or hour (`0..23`) where the first and last values are neighbours. With period `12`, January and December are at distance `1`, not `11`.
+
+## Constructor
+
+- `kernel: DegeneratedKernel`: kernel that computes the locality. Its `bandwidth` becomes the default bandwidth.
+- `periods: Sequence[float | None]`: one entry per dimension. A positive finite number makes the dimension cyclic with that period; `None` keeps it linear.
+
+Errors: `TypeError` when `kernel` is not a `DegeneratedKernel` or a period is not `None` nor a real number. `ValueError` when the number of periods differs from the bandwidth dimension, or a period is not positive and finite.
+
+## Behaviour
+
+Each cyclic component `d` of the difference `p1 - p2` is replaced by `d - P * round(d / P)`, so `|d| <= P / 2`. The wrapped kernel is then evaluated on the wrapped difference against the origin. A kernel depends only on the difference, so its formula, bandwidth scaling and (for `Kernel` subclasses) density normalization are reused unchanged.
+
+## Methods
+
+- `locality(point1, point2, bandwidth=None) -> float`: wraps the difference and delegates to `kernel.locality`.
+- `localities(point, references, bandwidth=None) -> ndarray`: vectorized counterpart; wraps every row difference and delegates to `kernel.localities`.
+- `marginal(dimension) -> CyclicKernel`: the wrapped kernel's marginal, wrapped with that dimension's period (`None` stays linear).
+- `max_locality()` / `min_locality()`: delegate to the wrapped kernel.
+- `kernel` / `periods`: read-only properties.
+- `_apply`, `_apply_array`, `_max_locality`: delegate to the wrapped kernel.
+
+## Notes
+
+On a cycle the kernel is no longer an exact density (tails beyond `P / 2` are folded away). This does not matter for local-PDP weighting, where localities are normalized downstream.

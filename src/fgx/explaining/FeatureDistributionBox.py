@@ -9,6 +9,8 @@ import numpy as np
 
 from fgx.coring.summarizing import FeatureKind
 from fgx.explaining.techniquing._shared import merge_params, render_plotter
+from fgx.mathing.distributing.sampling import KDEDistribution
+from fgx.mathing.localiting.kerneling import Bandwidth, DegeneratedKernel, GaussianKernel
 from fgx.visualizing import (
     Color,
     DistributionPlot,
@@ -51,6 +53,10 @@ class FeatureDistributionBox:
             # to the studied-feature grid range so the line reaches the plot edges
             # instead of stopping where the samples end.
             "pdf_range": None,
+            # One-dimensional kernel of the KDE line (a DegeneratedKernel, e.g. the
+            # marginal of the l-PDP "kernel" locality, so a cyclic feature gets a
+            # cyclic density). None -> GaussianKernel with Bandwidth.from_silverman.
+            "pdf_kernel": None,
             "reliability": None,  # optional (x, values) tuple for a l-PDP K line
             "reliability_color": "darkgreen",
             "reliability_fill": True,  # shade the area under the normalization (K) line
@@ -96,7 +102,7 @@ class FeatureDistributionBox:
             pdf_range = style["pdf_range"]
             lo = float(pdf_range[0]) if pdf_range is not None else float(np.min(numeric))
             hi = float(pdf_range[1]) if pdf_range is not None else float(np.max(numeric))
-            grid, density = _kde_curve(numeric, lo, hi)
+            grid, density = _kde_curve(numeric, lo, hi, kernel=style["pdf_kernel"])
             data_max = max(data_max, max(density) if density else 0.0)
             pdf_color = Color.from_name(style["pdf_color"])
             if style["pdf_fill"]:
@@ -190,20 +196,32 @@ def _kde_curve(
     lo: float | None = None,
     hi: float | None = None,
     n_points: int = 200,
+    kernel: DegeneratedKernel | None = None,
 ) -> tuple[list[float], list[float]]:
-    """Return a Silverman-bandwidth Gaussian KDE density curve for ``data``.
+    """Return a KDE density curve for ``data`` computed with the library.
+
+    The density is :meth:`KDEDistribution.pdfs` of ``data`` with ``kernel``, a
+    one-dimensional :class:`DegeneratedKernel`. Without a kernel it uses a
+    :class:`GaussianKernel` with :meth:`Bandwidth.from_silverman` (unit
+    bandwidth when the data has fewer than two distinct values).
 
     The curve is evaluated over ``[lo, hi]`` (defaulting to the data min/max), so
     passing a wider range extends the (tapering) KDE tails to the plot edges
     instead of stopping where the samples end.
     """
-    samples = np.asarray(data, dtype=float)
-    n = samples.size
-    sigma = float(np.std(samples)) or 1.0
-    bandwidth = 1.06 * sigma * n ** (-1.0 / 5.0)
+    samples = np.asarray(data, dtype=float).reshape(-1)
+    if kernel is None:
+        kernel = GaussianKernel(_default_bandwidth(samples))
     lower = float(samples.min()) if lo is None else lo
     upper = float(samples.max()) if hi is None else hi
     grid = np.linspace(lower, upper, n_points)
-    diffs = (grid[:, None] - samples[None, :]) / bandwidth
-    density = np.exp(-0.5 * diffs**2).sum(axis=1) / (n * bandwidth * np.sqrt(2.0 * np.pi))
+    density = KDEDistribution(samples.reshape(-1, 1), kernel).pdfs(grid)
     return list(grid), list(density)
+
+
+def _default_bandwidth(samples: np.ndarray) -> Bandwidth:
+    """Return the Silverman bandwidth of ``samples``, or a unit one if degenerate."""
+    try:
+        return Bandwidth.from_silverman(samples.reshape(-1, 1))
+    except ValueError:
+        return Bandwidth.from_value(1.0)

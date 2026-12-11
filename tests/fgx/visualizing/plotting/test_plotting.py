@@ -337,3 +337,47 @@ def test_grouped_unknown_kind_raises() -> None:
 def test_grouped_wrong_shape_raises() -> None:
     with pytest.raises(ValueError):
         GroupedDistributionPlot(_GROUPS, _SERIES, _GROUP_DATA[:1], kind="violin")
+
+
+def test_grouped_binary_weights_keep_weighted_subset() -> None:
+    data = [[[0.1, 0.2, 0.3, 0.4], [0.5, 0.6]], [[0.7, 0.8], [0.9, 1.0]], [[0.2], [0.3]]]
+    weights = [[[1.0, 0.0, 1.0, 0.0], [1.0, 1.0]], [[0.0, 1.0], [1.0, 1.0]], [[1.0], [1.0]]]
+    plot = GroupedDistributionPlot(_GROUPS, _SERIES, data, weights=weights)
+    assert plot.data[0][0] == [0.1, 0.3]
+    assert plot.data[0][1] == [0.5, 0.6]
+    assert plot.data[1][0] == [0.8]
+
+
+def test_grouped_smooth_weights_favor_heavy_samples(mpl_canvas: MatplotlibCanvas) -> None:
+    samples = [0.0, 1.0, 2.0, 3.0]
+    data = [[samples, samples]] * 3
+    weights = [[[9.0, 1.0, 1.0, 1.0], [1.0, 1.0, 1.0, 1.0]]] * 3
+    plot = GroupedDistributionPlot(_GROUPS, _SERIES, data, weights=weights)
+    assert np.mean(plot.data[0][0]) < np.mean(plot.data[0][1])
+    assert plot.data[0][1] == samples
+    plot.render_matplotlib(mpl_canvas)
+    assert len(mpl_canvas.ax().collections) > 0
+
+
+def test_grouped_zero_weights_give_empty_cell(mpl_canvas: MatplotlibCanvas) -> None:
+    weights = [[[0.0, 0.0, 0.0], [1.0, 1.0, 1.0]]] + [[[1.0] * 3, [1.0] * 3]] * 2
+    data = [[[0.1, 0.2, 0.3], [0.4, 0.5, 0.6]]] * 3
+    plot = GroupedDistributionPlot(_GROUPS, _SERIES, data, weights=weights)
+    assert plot.data[0][0] == []
+    plot.render_matplotlib(mpl_canvas)
+    assert [t.get_text() for t in mpl_canvas.ax().get_xticklabels()] == _GROUPS
+
+
+@pytest.mark.parametrize(
+    "weights",
+    [
+        [[[1.0, 1.0], [1.0, 1.0]]] * 3,
+        [[[-1.0, 1.0, 1.0], [1.0, 1.0, 1.0]]] * 3,
+        [[[np.nan, 1.0, 1.0], [1.0, 1.0, 1.0]]] * 3,
+        [[[1.0, 1.0, 1.0], [1.0, 1.0, 1.0]]] * 2,
+    ],
+)
+def test_grouped_invalid_weights_raise(weights: list[list[list[float]]]) -> None:
+    data = [[[0.1, 0.2, 0.3], [0.4, 0.5, 0.6]]] * 3
+    with pytest.raises(ValueError):
+        GroupedDistributionPlot(_GROUPS, _SERIES, data, weights=weights)

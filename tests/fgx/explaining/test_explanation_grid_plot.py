@@ -273,3 +273,69 @@ def test_categorical_class_distribution_technique(technique: str) -> None:
         distribution=False,
     ).render()
     assert plot.panel().cell(0, 0) is not None
+
+
+def test_pdf_kernel_is_marginal_of_default_kernel(regression_context: ExplanationContext) -> None:
+    import numpy as np
+
+    plot = ExplanationGridPlot(regression_context, features="x2", distribution_pdf=True)
+    label = plot._dataset_labels[0]
+
+    pdf_kernel = plot._pdf_kernel(label, "x2")
+
+    kernel = plot._feature_context(label, "x2").locality_context.registry.get("kernel")
+    assert pdf_kernel is not None
+    np.testing.assert_allclose(pdf_kernel.bandwidth.matrix, kernel.marginal(1).bandwidth.matrix)
+
+
+def test_pdf_kernel_follows_cyclic_localities_override(
+    regression_context: ExplanationContext,
+) -> None:
+    from fgx.mathing.localiting.kerneling import Bandwidth, CyclicKernel, GaussianKernel
+
+    cyclic = CyclicKernel(GaussianKernel(Bandwidth.from_diagonal([1.0, 0.5])), periods=[6.0, None])
+    plot = ExplanationGridPlot(
+        regression_context,
+        features="x1",
+        techniques=["l-PDP"],
+        distribution_pdf=True,
+        localities={"kernel": cyclic},
+    )
+
+    pdf_kernel = plot._pdf_kernel(plot._dataset_labels[0], "x1")
+
+    assert isinstance(pdf_kernel, CyclicKernel)
+    assert pdf_kernel.periods == (6.0,)
+    assert plot.render().panel().distribution_cell(0) is not None
+
+
+def test_pdf_kernel_is_none_without_a_kernel_locality(
+    regression_context: ExplanationContext,
+) -> None:
+    from fgx.mathing.localiting import UniformLocality
+
+    plot = ExplanationGridPlot(
+        regression_context,
+        features="x1",
+        techniques=["PDP"],
+        distribution_pdf=True,
+        localities={"kernel": UniformLocality()},
+    )
+
+    assert plot._pdf_kernel(plot._dataset_labels[0], "x1") is None
+    assert plot.render().panel().distribution_cell(0) is not None
+
+
+def test_categorical_lpdp_class_weighted_by_categorical_kernel() -> None:
+    from fgx.mathing.localiting.kerneling import Bandwidth, CategoricalKernel, GaussianKernel
+
+    kernel = CategoricalKernel(GaussianKernel(Bandwidth.from_value(1.0)), levels=[3], lambdas=[0.1])
+    plot = ExplanationGridPlot(
+        _categorical_classification_context(),
+        features="island",
+        techniques=[("l-PDP-class", {"categorical_weighted": True})],
+        categorical_features=["island"],
+        localities={"kernel": kernel},
+        distribution=False,
+    ).render()
+    assert plot.panel().cell(0, 0) is not None

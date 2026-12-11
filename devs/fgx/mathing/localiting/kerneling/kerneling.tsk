@@ -53,3 +53,27 @@
 [x] Document the Mahalanobis-style distance formula in `Kernel.locality`
 [x] Write docstrings for each kernel implementation stating its `_apply` formula
 [x] Update module docstring in `kerneling/__init__.py`
+
+## CyclicKernel
+
+[x] Design `CyclicKernel` in `kerneling/CyclicKernel.dsg`
+[x] Implement `CyclicKernel(kernel, periods)` in `kerneling/CyclicKernel.py` wrapping cyclic differences with `d - P * round(d / P)`
+[x] Delegate `locality`, `localities`, `max_locality`, `min_locality`, `_apply`, `_apply_array`, `_max_locality` to the wrapped kernel
+[x] Export `CyclicKernel` from `fgx.mathing.localiting.kerneling`
+[x] Test wrapping (JAN-DEC equals JAN-FEB), linear dimensions, normalized inner kernel, bandwidth override, non-finite inputs and invalid arguments
+[x] Test `localities` matches `locality` row by row
+[x] Use `CyclicKernel` for the bikes `mnth` feature in `tests/manual/lpdp_paper_experiments.ipynb`
+[x] Add `DegeneratedKernel.marginal(dimension)` and `CyclicKernel.marginal(dimension)` (1-D kernel of one dimension)
+[x] Bug: the distribution-row KDE line (`FeatureDistributionBox._kde_curve`) used an inline Gaussian/Silverman formula, so it ignored the l-PDP kernel (a cyclic `mnth` still dipped at JAN/DEC). Fixed: it uses `KDEDistribution` with `pdf_kernel`, which `ExplanationGridPlot` sets to the marginal of the `"kernel"` locality
+[] Replace the same inline KDE formula in `ClassDensityTechnique` (`class-dist`) with the library kernel
+
+## CategoricalKernel
+
+[x] Design `CategoricalKernel` in `kerneling/CategoricalKernel.dsg`
+[x] Implement `CategoricalKernel(kernel, levels, lambdas)` in `kerneling/CategoricalKernel.py`: wrapped kernel on the non-categorical difference times the Aitchison-Aitken factor `1 - lambda` (same category) or `lambda / (gamma - 1)` (other) per categorical dimension
+[x] Validate `levels >= 2`, `lambda` in `[0, (gamma - 1) / gamma]` and matching `None` entries
+[x] Implement `localities`, `marginal`, `max_locality`, `min_locality` and delegate `_apply`, `_apply_array`, `_max_locality` to the wrapped kernel
+[x] Export `CategoricalKernel` from `fgx.mathing.localiting.kerneling`
+[x] Test construction errors, same/other category factors, indicator (`lambda = 0`) and uniform (`lambda = (gamma - 1) / gamma`) limits, mixed continuous/categorical product, bandwidth override, non-finite inputs, `localities` vs `locality`, composition with `CyclicKernel` and `marginal`
+[x] Use `CategoricalKernel` for the penguins `island` feature in `tests/manual/lpdp_paper_experiments_categorical.ipynb` (`ISLAND_LAMBDA = 0.1`)
+[] Optional: choose `lambda` by cross-validated likelihood (Aitchison and Aitken) instead of an explicit value

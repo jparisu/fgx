@@ -28,6 +28,7 @@ from fgx.explaining.binding.GridBinding import Coordinate
 from fgx.explaining.FeatureDistributionBox import FeatureDistributionBox
 from fgx.explaining.techniquing import RenderRequest, SummarySource, TechniqueRegistry
 from fgx.mathing.localiting import Locality
+from fgx.mathing.localiting.kerneling import DegeneratedKernel
 from fgx.mathing.localiting.marginalizing import BinLimits
 from fgx.utilizing.structuring import GenericRegistry
 from fgx.visualizing.composing import (
@@ -88,6 +89,9 @@ class ExplanationGridPlot:
             cols: Coordinate kind bound to columns.
             distribution: Whether to add a per-column distribution row.
             distribution_pdf: Overlay a KDE density curve on the distribution row.
+                The curve uses the marginal of the ``"kernel"`` locality on the
+                studied feature (the same kernel as l-PDP, including a
+                ``localities`` override such as a cyclic kernel).
             distribution_reliability: Overlay the l-PDP reliability (K) line on
                 the distribution row.
             distribution_shared_y: Give every distribution cell the same y range
@@ -288,6 +292,7 @@ class ExplanationGridPlot:
             )
             if grid.size:
                 params["pdf_range"] = (float(grid.min()), float(grid.max()))
+            params["pdf_kernel"] = self._pdf_kernel(coord.dataset, coord.feature)
         box.render(list(column), canvas, self._backend, feature_kind=kind, params=params)
 
     def _share_distribution_y(self, panel: PanelGrid, cols: int) -> None:
@@ -325,6 +330,20 @@ class ExplanationGridPlot:
             return list(BinLimits.from_silverman_bins(column).limits[0])
         except (ValueError, ZeroDivisionError, OverflowError):
             return "auto"
+
+    def _pdf_kernel(self, dataset_label: str, feature: str) -> DegeneratedKernel | None:
+        """Return the 1-D kernel of the distribution-row KDE line for ``feature``.
+
+        It is the marginal, on ``feature``'s dimension, of the ``"kernel"``
+        locality the l-PDP cells use. ``None`` (library default KDE) when that
+        locality is not a kernel.
+        """
+        registry = self._feature_context(dataset_label, feature).locality_context.registry
+        kernel = registry.get("kernel") if registry.contains("kernel") else None
+        if not isinstance(kernel, DegeneratedKernel):
+            return None
+        columns = list(self._base_dataframe(dataset_label).columns)
+        return kernel.marginal(columns.index(feature))
 
     def _reliability_curve(self, dataset_label: str, feature: str) -> tuple[Any, Any]:
         summary = self._make_source(dataset_label, feature).summary("kernel")

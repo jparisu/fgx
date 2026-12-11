@@ -152,6 +152,28 @@ class DegeneratedKernel(Locality):
         """Return the maximum locality value under the default bandwidth."""
         return self._apply_bandwidth(self._max_locality(), self.bandwidth)
 
+    def marginal(self, dimension: int) -> DegeneratedKernel:
+        """Return the one-dimensional kernel of a single dimension.
+
+        The returned kernel has the same type and formula as this one, with the
+        ``1 x 1`` bandwidth ``[[H[dimension, dimension]]]``. It is the kernel to
+        use for a density of that one feature (for example a distribution-row
+        KDE line), so the line follows the same locality as the l-PDP.
+
+        Subclasses whose constructor takes more than a :class:`Bandwidth` must
+        override this method.
+
+        Args:
+            dimension: Index of the dimension, in ``[0, d)``.
+
+        Raises:
+            TypeError: If ``dimension`` is not an integer.
+            ValueError: If ``dimension`` is out of range.
+        """
+        index = _validate_dimension(dimension, self.bandwidth.matrix.shape[0])
+        matrix = self.bandwidth.matrix[index : index + 1, index : index + 1]
+        return type(self)(Bandwidth(matrix))
+
     @abstractmethod
     def _apply(self, distance: float) -> float:
         """Return the kernel value for a non-negative scaled distance."""
@@ -177,3 +199,13 @@ class DegeneratedKernel(Locality):
     def _apply_bandwidth(self, value: float, bandwidth: Bandwidth) -> float:
         """Scale a kernel value by the bandwidth determinant."""
         return float(value) / bandwidth.sqrt_determinant
+
+
+def _validate_dimension(dimension: int, size: int) -> int:
+    """Return ``dimension`` when it is an integer index in ``[0, size)``."""
+    if isinstance(dimension, bool) or not isinstance(dimension, (int, np.integer)):
+        raise TypeError("dimension must be an integer")
+    index = int(dimension)
+    if not 0 <= index < size:
+        raise ValueError(f"dimension must be in [0, {size})")
+    return index

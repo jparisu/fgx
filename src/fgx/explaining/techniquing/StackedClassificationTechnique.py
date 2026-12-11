@@ -34,7 +34,9 @@ class StackedClassificationTechnique(Technique):
     per-region reliability, so poorly supported regions render as shorter total
     area. For a categorical study feature the continuous stack is replaced by a
     grouped box/violin (``categorical_kind``): one distribution per class per
-    category of predicted probability.
+    category of predicted probability. Set the ``categorical_weighted`` param to
+    weight those distributions by the technique's locality (for example a
+    :class:`~fgx.mathing.localiting.kerneling.CategoricalKernel`).
     """
 
     def __init__(
@@ -56,6 +58,11 @@ class StackedClassificationTechnique(Technique):
             "alpha": 0.85,
             "scale_by_reliability": self._scale_by_reliability,
             "categorical_kind": self._categorical_kind,
+            # Categorical study feature with a non-uniform locality: when True each
+            # category's violin/box is the locality-weighted distribution of every
+            # instance's prediction with the feature forced to that category; when
+            # False the observed predictions of the instances in that category.
+            "categorical_weighted": False,
             # Overlay, at each boundary between two stacked class areas, a pair of
             # dashed lines at boundary +/- (std_k * std) of the cumulative class
             # probability, each drawn in the neighboring area's color.
@@ -180,10 +187,19 @@ class StackedClassificationTechnique(Technique):
           indicator locality (weight ``1`` for the same category, ``0`` otherwise)
           is used instead — i.e. the observed predicted-probability distribution of
           the instances that actually belong to each category.
+        * with the ``categorical_weighted`` param, a non-uniform locality is used
+          as is: for each category, the predicted probability of every instance
+          with the study feature forced to that category, weighted by its
+          locality (for a ``CategoricalKernel`` with ``lambda = 0`` this equals the
+          indicator distribution above).
         """
+        weights: list[list[list[float]]] | None = None
         if request.source is not None and self._locality == "uniform":
             classes = request.classes or request.source.classes()
             group_labels, data = self._interventional_grouped(request.source, classes)
+        elif request.source is not None and style["categorical_weighted"]:
+            classes = request.classes or request.source.classes()
+            group_labels, data, weights = self._weighted_grouped(request.source, classes)
         else:
             if request.raw_feature is None or request.raw_probabilities is None:
                 raise ValueError("StackedClassificationTechnique requires a classification model")
@@ -202,8 +218,35 @@ class StackedClassificationTechnique(Technique):
             kind=str(style["categorical_kind"]),
             colors=colors,
             alpha=style["alpha"],
+            weights=weights,
         )
         render_plotter(plotter, canvas, backend)
+
+    def _weighted_grouped(
+        self, source: SummarySource, classes: list[Any]
+    ) -> tuple[list[str], list[list[list[float]]], list[list[list[float]]]]:
+        """Group the locality-weighted per-class probability by categorical value.
+
+        Like :meth:`_interventional_grouped`, but each instance's predicted
+        probability at a category also carries its locality weight at that
+        category (the ICE weights of the technique's locality summary). Returns
+        the category labels and matching ``data[category][class]`` and
+        ``weights[category][class]`` matrices for a
+        :class:`GroupedDistributionPlot`.
+        """
+        summaries = [source.summary(self._locality, name) for name in classes]
+        feature_values = np.asarray(summaries[0].feature_values())
+        ice = [summary.ice_curves() for summary in summaries]
+        data = [
+            [series.curves[:, index].tolist() for series in ice]
+            for index in range(len(feature_values))
+        ]
+        weights = [
+            [np.asarray(series.weights)[:, index].tolist() for series in ice]
+            for index in range(len(feature_values))
+        ]
+        labels = [str(value) for value in feature_values.tolist()]
+        return labels, data, weights
 
     def _interventional_grouped(
         self, source: SummarySource, classes: list[Any]

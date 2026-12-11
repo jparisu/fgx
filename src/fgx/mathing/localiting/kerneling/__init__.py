@@ -13,9 +13,16 @@ derived from the Mahalanobis-style distance between two points:
 - :class:`UniformKernel`
 - :class:`TriangularKernel`
 - :class:`NormalizedGaussianKernel`
+
+:class:`CyclicKernel` wraps any of them to make selected dimensions cyclic
+(periodic), so distances on those dimensions take the shortest way around.
+:class:`CategoricalKernel` wraps any of them to make selected dimensions
+categorical, using the Aitchison-Aitken discrete kernel on those dimensions.
 """
 
 from fgx.mathing.localiting.kerneling.Bandwidth import Bandwidth
+from fgx.mathing.localiting.kerneling.CategoricalKernel import CategoricalKernel
+from fgx.mathing.localiting.kerneling.CyclicKernel import CyclicKernel
 from fgx.mathing.localiting.kerneling.DegeneratedKernel import DegeneratedKernel
 from fgx.mathing.localiting.kerneling.EpanechnikovKernel import EpanechnikovKernel
 from fgx.mathing.localiting.kerneling.GaussianKernel import GaussianKernel
@@ -26,6 +33,8 @@ from fgx.mathing.localiting.kerneling.UniformKernel import UniformKernel
 
 __all__ = [
     "Bandwidth",
+    "CategoricalKernel",
+    "CyclicKernel",
     "DegeneratedKernel",
     "EpanechnikovKernel",
     "GaussianKernel",

@@ -35,7 +35,12 @@ m-PDP of one feature with a distribution box underneath).
   be bound to any of {technique, feature, dataset}.
 - `FeatureDistributionBox` — renders the optional per-column distribution cell by
   reusing `plotting.DistributionPlot` + `plotting.RugPlot` on the study-feature
-  column of the base dataset (not on predictions).
+  column of the base dataset (not on predictions). The optional KDE line is
+  computed with the library (`KDEDistribution` + a 1-D `DegeneratedKernel`), never
+  with an inline formula: `ExplanationGridPlot` passes `pdf_kernel`, the
+  `marginal(dimension)` of the cell's `"kernel"` locality, so the line follows the
+  same kernel as l-PDP (a cyclic `CyclicKernel` gives a cyclic density). Without
+  a kernel it defaults to `GaussianKernel` + `Bandwidth.from_silverman`.
 
 # Structure
 

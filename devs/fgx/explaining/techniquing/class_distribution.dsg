@@ -58,12 +58,17 @@ single ``ExplanationGridPlot`` can mix numerical and categorical columns:
   (via ``StackedHistogram`` per-sample ``weights``); numerical: the KDE density.
 - ``StackedClassificationTechnique`` (``PDP-class`` / ``l-PDP-class``) —
   categorical: a grouped box / violin (``categorical_kind``) of per-class
-  predicted probability; numerical: the stacked area.
+  predicted probability; numerical: the stacked area. With the
+  ``categorical_weighted`` param (default ``False``) a non-uniform locality is
+  used as is: for each category, every instance's predicted probability with the
+  feature forced to that category (its ICE value), weighted by its locality
+  weight (``GroupedDistributionPlot`` ``weights``). With a ``CategoricalKernel``
+  of ``lambda = 0`` this equals the default per-category instances.
 
 The dedicated ``class-violin`` / ``class-box`` remain for a categorical-only view.
 
 # Open Questions
 
-- Whether to optionally weight the per-category distributions by a locality
-  (PDP/l-PDP) instead of using the real per-category instances; the current
-  design is a locality-agnostic distribution view.
+- Resolved: ``StackedClassificationTechnique`` weights the per-category
+  distributions by its locality when ``categorical_weighted`` is set (see Grid
+  integration). ``ClassDistributionTechnique`` stays locality-agnostic.
