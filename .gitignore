@@ -223,3 +223,12 @@ validation_reports/
 #################
 # Temporal files
 tmp/
+
+#################
+# Backups (kept locally, not tracked)
+backup/
+
+#################
+# Internal files
+devs/
+paper/

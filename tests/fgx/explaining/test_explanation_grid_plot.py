@@ -94,6 +94,228 @@ def test_width_height_and_class_density(classification_context: ExplanationConte
     assert plot.panel().cell(0, 0) is not None
 
 
+def test_axis_font_size_applies_to_every_cell(regression_context: ExplanationContext) -> None:
+    plot = ExplanationGridPlot(
+        regression_context, features=["x1", "x2"], techniques=["PDP"], axis_font_size=18.0
+    ).render()
+    panel = plot.panel()
+    for canvas in (panel.cell(0, 0), panel.cell(0, 1), panel.distribution_cell(1)):
+        axes = canvas.ax()  # type: ignore[union-attr]
+        assert axes.xaxis.label.get_fontsize() == 18.0
+        assert axes.yaxis.label.get_fontsize() == 18.0
+        assert all(tick.get_fontsize() == 18.0 for tick in axes.get_yticklabels())
+
+
+def test_legend_font_size_applies_to_technique_legends(
+    classification_context: ExplanationContext,
+) -> None:
+    plot = ExplanationGridPlot(
+        classification_context, features="x1", techniques=["class-dist"], legend_font_size=14.0
+    ).render()
+    legend = plot.panel().cell(0, 0).ax().get_legend()  # type: ignore[union-attr]
+    assert legend is not None
+    assert all(text.get_fontsize() == 14.0 for text in legend.get_texts())
+
+
+def test_axis_font_size_plotly_backend(regression_context: ExplanationContext) -> None:
+    plot = ExplanationGridPlot(
+        regression_context,
+        features="x1",
+        techniques=["PDP"],
+        backend="plotly",
+        axis_font_size=12.0,
+        legend_font_size=12.0,  # plotly grid hides legends: accepted, no effect
+    ).render()
+    layout = plot.panel().canvas().fig().layout
+    assert layout.xaxis.tickfont.size == 12.0
+    assert layout.yaxis.title.font.size == 12.0
+
+
+def test_font_sizes_default_keep_technique_legend_size(
+    classification_context: ExplanationContext,
+) -> None:
+    import matplotlib as mpl
+
+    plot = ExplanationGridPlot(classification_context, features="x1", techniques=["class-dist"])
+    legend = plot.render().panel().cell(0, 0).ax().get_legend()  # type: ignore[union-attr]
+    x_small = mpl.font_manager.FontProperties(size="x-small").get_size()
+    assert all(text.get_fontsize() == x_small for text in legend.get_texts())
+
+
+@pytest.mark.parametrize("name", ["axis_font_size", "legend_font_size"])
+@pytest.mark.parametrize("size", [0.0, -3.0])
+def test_non_positive_font_size_raises(
+    regression_context: ExplanationContext, name: str, size: float
+) -> None:
+    with pytest.raises(ValueError, match=name):
+        ExplanationGridPlot(regression_context, features="x1", **{name: size})
+
+
+def test_axis_labels_replace_feature_and_technique_names(
+    regression_context: ExplanationContext,
+) -> None:
+    plot = ExplanationGridPlot(
+        regression_context,
+        features=["x1", "x2"],
+        techniques=["PDP", "l-PDP-std"],
+        axis_labels={"x1": "$x_1$", "l-PDP-std": "l-PDP ± std"},
+    ).render()
+    panel = plot.panel()
+    assert panel.distribution_cell(0).ax().get_xlabel() == "$x_1$"  # type: ignore[union-attr]
+    assert panel.distribution_cell(1).ax().get_xlabel() == "x2"  # type: ignore[union-attr]
+    assert panel.cell(0, 0).ax().get_ylabel() == "PDP"  # type: ignore[union-attr]
+    assert panel.cell(1, 0).ax().get_ylabel() == "l-PDP ± std"  # type: ignore[union-attr]
+
+
+def test_axis_labels_plotly_backend(regression_context: ExplanationContext) -> None:
+    plot = ExplanationGridPlot(
+        regression_context,
+        features="x1",
+        techniques=["PDP"],
+        backend="plotly",
+        axis_labels={"x1": "$x_1$", "PDP": "partial dependence"},
+    ).render()
+    layout = plot.panel().canvas().fig().layout
+    assert layout.xaxis2.title.text == "$x_1$"  # bottom (distribution) row
+    assert layout.yaxis.title.text == "partial dependence"
+
+
+def test_axis_labels_unknown_names_are_ignored(regression_context: ExplanationContext) -> None:
+    plot = ExplanationGridPlot(
+        regression_context,
+        features="x1",
+        techniques=["PDP"],
+        axis_labels={"not-a-feature": "unused", "bikes": "unused"},
+    ).render()
+    assert plot.panel().distribution_cell(0).ax().get_xlabel() == "x1"  # type: ignore[union-attr]
+
+
+def test_axis_labels_non_string_text_raises(regression_context: ExplanationContext) -> None:
+    with pytest.raises(TypeError, match="axis_labels"):
+        ExplanationGridPlot(regression_context, features="x1", axis_labels={"x1": 1})  # type: ignore[dict-item]
+
+
+def test_axis_labels_texttt_becomes_mathtext_and_draws(
+    regression_context: ExplanationContext,
+) -> None:
+    plot = ExplanationGridPlot(
+        regression_context,
+        features="x1",
+        techniques=["l-PDP-std"],
+        axis_labels={"x1": r"Feature \texttt{bill\_length mm}", "l-PDP-std": r"\texttt{l-PDP}"},
+    ).render()
+    panel = plot.panel()
+    xlabel = panel.distribution_cell(0).ax().get_xlabel()  # type: ignore[union-attr]
+    assert xlabel == r"Feature $\mathtt{bill\_length\ mm}$"
+    assert panel.cell(0, 0).ax().get_ylabel() == r"$\mathtt{l\text{-}PDP}$"  # type: ignore[union-attr]
+    panel.cell(0, 0).ax().get_figure().canvas.draw()  # type: ignore[union-attr]  # mathtext parses
+
+
+def test_text_font_commands_inside_math_and_in_ticks(
+    regression_context: ExplanationContext,
+) -> None:
+    plot = ExplanationGridPlot(
+        regression_context,
+        features="x1",
+        techniques=["PDP"],
+        axis_labels={"x1": r"$\textbf{x}_1 + \textit{a}$"},
+        feature_ticks={"x1": {0: r"\texttt{low_x}", 5: r"\textsf{high}"}},
+    ).render()
+    axes = plot.panel().distribution_cell(0).ax()  # type: ignore[union-attr]
+    assert axes.get_xlabel() == r"$\mathbf{x}_1 + \mathit{a}$"
+    texts = [tick.get_text() for tick in axes.get_xticklabels()]
+    assert texts == [r"$\mathtt{low\_x}$", r"$\mathsf{high}$"]
+    axes.get_figure().canvas.draw()
+
+
+def test_text_font_commands_edge_cases_keep_text(regression_context: ExplanationContext) -> None:
+    plot = ExplanationGridPlot(
+        regression_context,
+        features=["x1", "x2"],
+        techniques=["PDP"],
+        # an odd number of $ is plain text for matplotlib; no command -> untouched
+        axis_labels={"x1": r"cost in $ \texttt{x}", "x2": "plain_name"},
+    ).render()
+    panel = plot.panel()
+    assert panel.distribution_cell(0).ax().get_xlabel() == r"cost in $ \texttt{x}"  # type: ignore[union-attr]
+    assert panel.distribution_cell(1).ax().get_xlabel() == "plain_name"  # type: ignore[union-attr]
+
+
+@pytest.mark.parametrize("text", [r"\texttt{unclosed", r"\textbf{nested {braces}}"])
+def test_unclosed_text_font_command_raises(
+    regression_context: ExplanationContext, text: str
+) -> None:
+    with pytest.raises(ValueError, match="text-font command"):
+        ExplanationGridPlot(regression_context, features="x1", axis_labels={"x1": text})
+
+
+def test_feature_ticks_set_every_cell_of_the_column(
+    regression_context: ExplanationContext,
+) -> None:
+    plot = ExplanationGridPlot(
+        regression_context,
+        features=["x1", "x2"],
+        techniques=["PDP", "l-PDP"],
+        feature_ticks={"x1": {0: "low", 2.5: "mid", 5: "high"}},
+    ).render()
+    panel = plot.panel()
+    for canvas in (panel.cell(0, 0), panel.cell(1, 0), panel.distribution_cell(0)):
+        assert list(canvas.ax().get_xticks()) == [0.0, 2.5, 5.0]  # type: ignore[union-attr]
+    # Inner cells hide their tick texts; the bottom (distribution) cell shows them.
+    bottom_ticks = panel.distribution_cell(0).ax().get_xticklabels()  # type: ignore[union-attr]
+    assert [tick.get_text() for tick in bottom_ticks] == ["low", "mid", "high"]
+    x2_ticks = panel.distribution_cell(1).ax().get_xticklabels()  # type: ignore[union-attr]
+    assert [tick.get_text() for tick in x2_ticks] != ["low", "mid", "high"]
+
+
+def test_feature_ticks_replace_categorical_technique_ticks() -> None:
+    names = {0: "Biscoe", 1: "Dream", 2: "Torgersen"}
+    plot = ExplanationGridPlot(
+        _categorical_classification_context(),
+        features="island",
+        techniques=["class-violin"],
+        categorical_features=["island"],
+        distribution=False,
+        feature_ticks={"island": names},
+    ).render()
+    axes = plot.panel().cell(0, 0).ax()  # type: ignore[union-attr]
+    assert [tick.get_text() for tick in axes.get_xticklabels()] == list(names.values())
+
+
+def test_feature_ticks_unknown_feature_and_plotly_are_ignored(
+    regression_context: ExplanationContext,
+) -> None:
+    matplotlib_plot = ExplanationGridPlot(
+        regression_context, features="x1", techniques=["PDP"], feature_ticks={"mnth": {1: "Jan"}}
+    ).render()
+    labels = matplotlib_plot.panel().distribution_cell(0).ax().get_xticklabels()  # type: ignore[union-attr]
+    assert "Jan" not in [tick.get_text() for tick in labels]
+    plotly_plot = ExplanationGridPlot(
+        regression_context,
+        features="x1",
+        techniques=["PDP"],
+        backend="plotly",
+        feature_ticks={"x1": {0: "low"}},
+    ).render()
+    assert plotly_plot.panel().canvas().fig().layout.xaxis.ticktext is None
+
+
+@pytest.mark.parametrize(
+    "ticks",
+    [
+        {"x1": [0, 1]},  # not a mapping
+        {"x1": {"0": "zero"}},  # position is not a number
+        {"x1": {True: "yes"}},  # booleans are not positions
+        {"x1": {0: 1}},  # text is not a string
+    ],
+)
+def test_feature_ticks_invalid_entries_raise(
+    regression_context: ExplanationContext, ticks: dict[str, object]
+) -> None:
+    with pytest.raises(TypeError, match="feature_ticks"):
+        ExplanationGridPlot(regression_context, features="x1", feature_ticks=ticks)  # type: ignore[arg-type]
+
+
 def test_plain_stacked_with_reliability_line(classification_context: ExplanationContext) -> None:
     plot = ExplanationGridPlot(
         classification_context,

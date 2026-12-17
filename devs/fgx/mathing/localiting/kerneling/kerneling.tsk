@@ -75,5 +75,5 @@
 [x] Implement `localities`, `marginal`, `max_locality`, `min_locality` and delegate `_apply`, `_apply_array`, `_max_locality` to the wrapped kernel
 [x] Export `CategoricalKernel` from `fgx.mathing.localiting.kerneling`
 [x] Test construction errors, same/other category factors, indicator (`lambda = 0`) and uniform (`lambda = (gamma - 1) / gamma`) limits, mixed continuous/categorical product, bandwidth override, non-finite inputs, `localities` vs `locality`, composition with `CyclicKernel` and `marginal`
-[x] Use `CategoricalKernel` for the penguins `island` feature in `tests/manual/lpdp_paper_experiments_categorical.ipynb` (`ISLAND_LAMBDA = 0.1`)
+[x] Use `CategoricalKernel` for the penguins `island` feature in `tests/manual/lpdp_paper_experiments.ipynb` (`ISLAND_LAMBDA = 0.1`)
 [] Optional: choose `lambda` by cross-validated likelihood (Aitchison and Aitken) instead of an explicit value

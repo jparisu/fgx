@@ -64,9 +64,17 @@ class MatplotlibFigureBuilder(FigureBuilder):
 def _apply_labels(
     axes_by_cell: dict[tuple[int, int], Any], shape: GridShape, total_rows: int
 ) -> None:
-    """Hide inner tick labels and draw axis labels only on the outer plots."""
+    """Hide inner tick labels and draw axis labels only on the outer plots.
+
+    With ``shape.axis_font_size`` set, every cell's axis labels and tick numbers
+    use that size, including labels and ticks drawn later on the same axes.
+    """
     bottom = total_rows - 1
     for (row, col), axes in axes_by_cell.items():
+        if shape.axis_font_size is not None:
+            axes.tick_params(axis="both", labelsize=shape.axis_font_size)
+            axes.xaxis.label.set_fontsize(shape.axis_font_size)
+            axes.yaxis.label.set_fontsize(shape.axis_font_size)
         if row != bottom:
             axes.tick_params(labelbottom=False)
         if col != 0:

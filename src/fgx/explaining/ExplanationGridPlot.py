@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+import re
+from collections.abc import Mapping, Sequence
+from numbers import Real
 from typing import Any
 
 import numpy as np
@@ -42,6 +44,18 @@ from fgx.visualizing.elementing.canvasing import Canvas, MatplotlibCanvas
 _DEFAULT_TECHNIQUES = ["PDP", "l-PDP", "m-PDP"]
 _DEFAULT_DATASET_LABEL = "dataset"
 
+# LaTeX text-font commands -> the matplotlib mathtext font command that draws them.
+_TEXT_FONT_COMMANDS = {
+    "texttt": "mathtt",
+    "textbf": "mathbf",
+    "textit": "mathit",
+    "textrm": "mathrm",
+    "textsf": "mathsf",
+}
+_TEXT_FONT_OPEN = re.compile(r"\\(" + "|".join(_TEXT_FONT_COMMANDS) + r")\{")
+_TEXT_FONT_COMMAND = re.compile(r"\\(" + "|".join(_TEXT_FONT_COMMANDS) + r")\{((?:[^{}\\]|\\.)*)\}")
+_UNESCAPED_DOLLAR = re.compile(r"(?<!\\)\$")
+
 
 class ExplanationGridPlot:
     """Plot explanation techniques over a customizable grid of subplots.
@@ -74,8 +88,12 @@ class ExplanationGridPlot:
         band_mode: str = "std",
         localities: dict[str, Locality] | None = None,
         registry: GenericRegistry[Any] | None = None,
+        axis_font_size: float | None = None,
+        legend_font_size: float | None = None,
+        axis_labels: Mapping[str, str] | None = None,
+        feature_ticks: Mapping[str, Mapping[float, str]] | None = None,
     ) -> None:
-        """Configure the grid plot.
+        r"""Configure the grid plot.
 
         Args:
             source: An ``ExplanationContext`` (single dataset), a mapping of
@@ -121,7 +139,42 @@ class ExplanationGridPlot:
                 (e.g. one shared ``marginal`` so every column bins the studied
                 feature identically) instead of each dataset's own Silverman fit.
             registry: Technique registry; the built-in registry by default.
+            axis_font_size: Font size (points) of the axis labels and tick
+                numbers of every cell; the backend default when omitted.
+            legend_font_size: Font size (points) of the legend text drawn in
+                any cell (e.g. the class legends of classification techniques);
+                the technique default when omitted. Matplotlib only (the plotly
+                grid hides legends).
+            axis_labels: Optional text drawn on the axes in place of a row or
+                column name (a technique, feature or dataset name), e.g.
+                ``{"x1": "$x_1$", "l-PDP-std": "l-PDP ± std"}``. Matplotlib
+                mathtext (``$...$``) is supported, plus the LaTeX text-font
+                commands ``\texttt{...}``, ``\textbf{...}``, ``\textit{...}``,
+                ``\textrm{...}`` and ``\textsf{...}`` (rewritten into mathtext;
+                write them in raw strings, ``r"\texttt{...}"``). Names not in the
+                mapping keep their own name, so one mapping can serve several
+                figures.
+            feature_ticks: Optional x ticks per study feature: a mapping of tick
+                position to tick text, applied to every cell of that feature's
+                column, e.g. ``{"mnth": {1: "Jan", 4: "Apr", 7: "Jul"}}``. It
+                replaces the ticks the techniques draw (e.g. the category codes
+                of a categorical feature). Features not in the mapping keep their
+                ticks. Tick texts accept the same text-font commands as
+                ``axis_labels``. Matplotlib only.
+
+        Raises:
+            ValueError: If ``axis_font_size`` or ``legend_font_size`` is not
+                positive.
+            TypeError: If an ``axis_labels`` text is not a string, or a
+                ``feature_ticks`` entry is not a mapping of real tick positions
+                to string texts.
+            ValueError: If an ``axis_labels`` or ``feature_ticks`` text has an
+                unclosed text-font command (e.g. ``\texttt{abc``).
         """
+        _validate_font_size("axis_font_size", axis_font_size)
+        _validate_font_size("legend_font_size", legend_font_size)
+        self._axis_labels = _resolve_axis_labels(axis_labels)
+        self._feature_ticks = _resolve_feature_ticks(feature_ticks)
         self._backend = backend
         self._registry = registry if registry is not None else TechniqueRegistry
         self._localities = dict(localities) if localities else {}
@@ -149,6 +202,8 @@ class ExplanationGridPlot:
         self._shared_y = shared_y
         self._width = width
         self._height = height
+        self._axis_font_size = axis_font_size
+        self._legend_font_size = legend_font_size
 
         self._explanation_cache: dict[tuple[str, str, str], FGXplanation] = {}
         self._feature_context_cache: dict[tuple[str, str], ExplanationContext] = {}
@@ -175,8 +230,9 @@ class ExplanationGridPlot:
             distribution_row=self._distribution,
             shared_y=self._shared_y,
             figsize=figsize,
-            col_labels=col_features,
-            row_labels=binding.row_labels(),
+            col_labels=[self._axis_labels.get(feature, feature) for feature in col_features],
+            row_labels=[self._axis_labels.get(label, label) for label in binding.row_labels()],
+            axis_font_size=self._axis_font_size,
         )
         panel = self._builder().build(shape)
 
@@ -193,6 +249,8 @@ class ExplanationGridPlot:
             if self._distribution_shared_y:
                 self._share_distribution_y(panel, binding.cols())
 
+        self._apply_legend_font_size(panel, binding.rows(), binding.cols())
+        self._apply_feature_ticks(panel, binding)
         self._panel = panel
         return self
 
@@ -319,6 +377,52 @@ class ExplanationGridPlot:
         top = ymax / (1.0 - factor) if 0.0 < factor < 1.0 else ymax
         for ax in axes:
             ax.set_ylim(0.0, top)
+
+    def _apply_legend_font_size(self, panel: PanelGrid, rows: int, cols: int) -> None:
+        """Resize the legend text of every cell to ``legend_font_size``.
+
+        The techniques draw their legends while the cells render, so the legends
+        are resized afterwards. Matplotlib only: the plotly grid hides legends.
+        """
+        size = self._legend_font_size
+        if size is None or self._backend != "matplotlib":
+            return
+        canvases: list[Canvas | None] = [
+            panel.cell(row, col) for row in range(rows) for col in range(cols)
+        ]
+        canvases += [panel.distribution_cell(col) for col in range(cols)]
+        for canvas in canvases:
+            if not isinstance(canvas, MatplotlibCanvas):
+                continue
+            legend = canvas.ax().get_legend()
+            if legend is None:
+                continue
+            for text in legend.get_texts():
+                text.set_fontsize(size)
+            legend.get_title().set_fontsize(size)
+
+    def _apply_feature_ticks(self, panel: PanelGrid, binding: GridBinding) -> None:
+        """Set the ``feature_ticks`` x ticks on every cell of each listed feature.
+
+        The techniques set their own ticks while the cells render (e.g. the
+        category codes of a categorical feature), so the ticks are set afterwards.
+        Matplotlib only.
+        """
+        if not self._feature_ticks or self._backend != "matplotlib":
+            return
+        cells: list[tuple[Canvas | None, str]] = [
+            (panel.cell(row, col), binding.coordinate(row, col).feature)
+            for row in range(binding.rows())
+            for col in range(binding.cols())
+        ]
+        cells += [
+            (panel.distribution_cell(col), binding.coordinate(0, col).feature)
+            for col in range(binding.cols())
+        ]
+        for canvas, feature in cells:
+            ticks = self._feature_ticks.get(feature)
+            if ticks is not None and isinstance(canvas, MatplotlibCanvas):
+                canvas.ax().set_xticks(list(ticks.keys()), list(ticks.values()))
 
     def _distribution_bins(self, dataset_label: str, feature: str, kind: FeatureKind) -> Any:
         if feature in self._feature_bins:
@@ -497,6 +601,86 @@ class ExplanationGridPlot:
     def _base_dataframe(self, dataset_label: str) -> DataFrame:
         base = self._context(dataset_label).configuration_context.base_configuration
         return _dataframe_of(base)
+
+
+def _validate_font_size(name: str, size: float | None) -> None:
+    if size is not None and size <= 0:
+        raise ValueError(f"{name} must be positive, got {size!r}")
+
+
+def _resolve_axis_labels(labels: Mapping[str, str] | None) -> dict[str, str]:
+    if labels is None:
+        return {}
+    for name, text in labels.items():
+        if not isinstance(text, str):
+            raise TypeError(f"axis_labels[{name!r}] must be a string, got {type(text).__name__}")
+    return {
+        name: _latex_text_to_mathtext(text, f"axis_labels[{name!r}]")
+        for name, text in labels.items()
+    }
+
+
+def _resolve_feature_ticks(
+    ticks: Mapping[str, Mapping[float, str]] | None,
+) -> dict[str, dict[float, str]]:
+    if ticks is None:
+        return {}
+    resolved: dict[str, dict[float, str]] = {}
+    for feature, feature_ticks in ticks.items():
+        if not isinstance(feature_ticks, Mapping):
+            raise TypeError(f"feature_ticks[{feature!r}] must map tick positions to tick texts")
+        for position, text in feature_ticks.items():
+            if isinstance(position, bool) or not isinstance(position, Real):
+                raise TypeError(
+                    f"feature_ticks[{feature!r}] tick positions must be real numbers, "
+                    f"got {position!r}"
+                )
+            if not isinstance(text, str):
+                raise TypeError(
+                    f"feature_ticks[{feature!r}][{position!r}] must be a string, "
+                    f"got {type(text).__name__}"
+                )
+        resolved[feature] = {
+            float(position): _latex_text_to_mathtext(
+                text, f"feature_ticks[{feature!r}][{position!r}]"
+            )
+            for position, text in feature_ticks.items()
+        }
+    return resolved
+
+
+def _latex_text_to_mathtext(text: str, name: str) -> str:
+    r"""Rewrite LaTeX text-font commands (e.g. ``\texttt{...}``) into mathtext.
+
+    Matplotlib mathtext has no ``\texttt`` / ``\textbf`` / ``\textit`` /
+    ``\textrm`` / ``\textsf``, so each becomes its ``\math..`` font command:
+    ``$\mathtt{...}$`` outside ``$...$`` and ``\mathtt{...}`` inside it. In the
+    argument, bare ``_`` and spaces are escaped and ``-`` stays a hyphen (not a
+    minus), so the text prints as typed. Text with an odd number of unescaped
+    ``$`` is drawn as plain text by matplotlib, so it is returned unchanged.
+
+    Raises:
+        ValueError: If a text-font command is not closed or has nested braces.
+    """
+    segments = _UNESCAPED_DOLLAR.split(text)
+    if len(segments) % 2 == 0:
+        return text
+    converted: list[str] = []
+    for index, segment in enumerate(segments):
+        in_math = index % 2 == 1
+
+        def to_mathtext(match: re.Match[str], in_math: bool = in_math) -> str:
+            argument = re.sub(r"(?<!\\)_", r"\\_", match.group(2))
+            argument = re.sub(r"(?<!\\) ", r"\\ ", argument)
+            argument = argument.replace("-", r"\text{-}")
+            command = rf"\{_TEXT_FONT_COMMANDS[match.group(1)]}{{{argument}}}"
+            return command if in_math else f"${command}$"
+
+        segment = _TEXT_FONT_COMMAND.sub(to_mathtext, segment)
+        if _TEXT_FONT_OPEN.search(segment):
+            raise ValueError(f"{name} has an unclosed text-font command or nested braces: {text!r}")
+        converted.append(segment)
+    return "$".join(converted)
 
 
 def _normalize_techniques(

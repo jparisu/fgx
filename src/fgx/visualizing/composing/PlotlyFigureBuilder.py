@@ -80,6 +80,9 @@ def _merge(master: Any, staging: Any, row: int, col: int) -> None:
 
 
 def _apply_labels(master: Any, shape: GridShape, total_rows: int) -> None:
+    if shape.axis_font_size is not None:
+        for update_axes in (master.update_xaxes, master.update_yaxes):
+            update_axes(tickfont_size=shape.axis_font_size, title_font_size=shape.axis_font_size)
     if shape.col_labels is not None:
         for col, label in enumerate(shape.col_labels):
             master.update_xaxes(title_text=label, row=total_rows, col=col + 1)

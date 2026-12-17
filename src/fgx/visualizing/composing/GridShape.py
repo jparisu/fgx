@@ -27,6 +27,8 @@ class GridShape:
             derived from the grid size is used when omitted.
         col_labels: Optional per-column labels drawn on the bottom row only.
         row_labels: Optional per-main-row labels drawn on the left column only.
+        axis_font_size: Optional font size (points) of the axis labels and tick
+            numbers of every cell; the backend default is used when omitted.
     """
 
     rows: int
@@ -39,6 +41,7 @@ class GridShape:
     figsize: tuple[float, float] | None = None
     col_labels: Sequence[str] | None = None
     row_labels: Sequence[str] | None = None
+    axis_font_size: float | None = None
 
     def total_rows(self) -> int:
         """Return the number of rendered rows, including any distribution row."""
