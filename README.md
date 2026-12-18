@@ -30,21 +30,31 @@ For the interactive plotly backend, use `pip install "fgx[plotly] @ git+https://
 ```python
 import fgx
 
-model = fgx.SklearnModelBuilder.from_preset("random_forest", "regression", rng=0)
-data = fgx.DatasetPipeline(fgx.BikeSharingDatasetAsset(), model, test_size=1 / 3, rng=0).fit()
-context = fgx.ExplanationContext(fgx.ConfigurationContext(data.base_configuration()))
+dataset = fgx.BikeSharingDatasetAsset()
+builder = fgx.SklearnModelBuilder.from_preset("random_forest", "regression", rng=0)
+pipeline = fgx.DatasetPipeline(dataset, builder, test_size=1 / 3, rng=0).fit()
+
+context = fgx.ExplanationContext(fgx.ConfigurationContext(pipeline.base_configuration()))
 plot = fgx.ExplanationGridPlot(context, ["temp", "hum", "mnth"], cyclic_features={"mnth": 12})
 plot.save("bike_sharing.png")
 ```
 
 This trains a random forest on the bundled bike-sharing data and writes the figure above:
 one column per feature, one row per technique (PDP, l-PDP, m-PDP) and the data distribution at the bottom.
-To explain your own model, pass its prediction function and your DataFrame:
+To explain your own fitted model, pass its prediction function and your DataFrame `X`
+(for a classifier, `predict_proba` and `ClassificationBaseConfiguration`):
 
 ```python
-context = fgx.ExplanationContext(fgx.ConfigurationContext(fgx.RegressionBaseConfiguration(model.predict, X)))
+base = fgx.RegressionBaseConfiguration(model.predict, X)
+context = fgx.ExplanationContext(fgx.ConfigurationContext(base))
 fgx.ExplanationGridPlot(context, ["feature_a", "feature_b"]).save("my_model.png")
 ```
+
+**Command line:** `fgx plot --dataset penguins` trains, explains and saves the figure in one command
+(`--csv FILE --target COLUMN` for your own data); `fgx datasets` lists the bundled datasets.
+
+**Reproduce the paper:** from a clone of the repository, `python apps/paper/reproduce.py`
+redraws the eleven figures of the paper.
 
 ## Highlights
 
@@ -62,6 +72,8 @@ fgx.ExplanationGridPlot(context, ["feature_a", "feature_b"]).save("my_model.png"
 - Documentation: <https://fgx.readthedocs.io>
 - Web app: <https://jparisu.github.io/fgx/>
 - Method and paper equations: <https://fgx.readthedocs.io/en/latest/method/>
+- Command line: <https://fgx.readthedocs.io/en/latest/cli/>
+- Reproducing the paper: <https://fgx.readthedocs.io/en/latest/paper/>
 - Changelog: [CHANGELOG.md](CHANGELOG.md)
 - Contributing: [CONTRIBUTING.md](CONTRIBUTING.md)
 - Dataset credits: [DATASETS.md](DATASETS.md)

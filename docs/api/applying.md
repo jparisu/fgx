@@ -3,6 +3,8 @@
 The runner behind the [command line](../cli.md) and the [web app](../web-app.md):
 one call loads the data, fits a model preset, explains it and returns the
 figure with a Python script that repeats the run.
+`run_application` and `ApplicationConfiguration` are also available as
+`fgx.run_application` and `fgx.ApplicationConfiguration`.
 
 ```python
 from pathlib import Path

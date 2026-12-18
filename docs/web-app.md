@@ -29,8 +29,9 @@ Pyodide with its packages, from the jsDelivr CDN.
 3. **Columns.** One row per column: tick the features to explain, set their
    type (numerical, categorical, or cyclic with a period, such as 12 for a
    month) or drop them. The types start from a suggestion: the dataset's own
-   metadata, or for a CSV file, text and 0/1 columns as categorical. With no
-   feature ticked, the app explains up to three.
+   metadata, or for a CSV file, text columns and 0/1 flags (numeric columns
+   with two whole values) as categorical. With no feature ticked, the app
+   explains up to three.
 4. **Model.** A preset (random forest, gradient boosting, k-nearest neighbors,
    neural network or linear model) and its hyperparameters, the share of test
    rows, what to do with missing values, and the largest number of rows to train on.

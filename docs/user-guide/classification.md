@@ -24,19 +24,20 @@ import numpy as np
 import pandas as pd
 from sklearn.ensemble import RandomForestClassifier
 
-from fgx.coring.configuring.basing import ClassificationBaseConfiguration
+import fgx
 
 rng = np.random.default_rng(0)
 data = pd.DataFrame({"x1": rng.normal(size=200), "x2": rng.normal(size=200)})
 labels = np.where(data["x1"] > 0.0, "high", "low")
 model = RandomForestClassifier(n_estimators=20, random_state=0).fit(data, labels)
 
-print(ClassificationBaseConfiguration(model.predict_proba, data).classes())
+print(fgx.ClassificationBaseConfiguration(model.predict_proba, data).classes())
 # ['high', 'low']: taken from model.classes_
-print(ClassificationBaseConfiguration(lambda X: model.predict_proba(X), data).classes())
+print(fgx.ClassificationBaseConfiguration(lambda X: model.predict_proba(X), data).classes())
 # ['class_0', 'class_1']: a plain function has no classes_
 names = ["high x1", "low x1"]
-print(ClassificationBaseConfiguration(model.predict_proba, data, class_names=names).classes())
+print(fgx.ClassificationBaseConfiguration(model.predict_proba, data, class_names=names).classes())
+# ['high x1', 'low x1']: your own names, in the order of the columns
 ```
 
 ## Techniques for classifiers
@@ -45,7 +46,7 @@ print(ClassificationBaseConfiguration(model.predict_proba, data, class_names=nam
 |------|-------|
 | `PDP-class` | Stacked per-class PDP. Always one unit tall. |
 | `l-PDP-class` | Stacked per-class l-PDP. Always one unit tall, as in the paper (Eq. 8); the distribution row shows where data supports it. |
-| `class-dist` | Density of the feature among the rows predicted as each class, weighted by the class share. Text features get stacked bars. |
+| `class-dist` | Density of the feature among the rows predicted as each class, weighted by the class share. Categorical features get stacked bars. |
 | `class-violin` | Per category of a categorical feature, one violin per class of the predicted probability of the rows in that category. |
 | `class-box` | As `class-violin`, with box plots. |
 | `raw` | The data points, colored by predicted class. |
@@ -53,16 +54,14 @@ print(ClassificationBaseConfiguration(model.predict_proba, data, class_names=nam
 For a categorical feature, `PDP-class` and `l-PDP-class` draw one violin per class and category instead of a stack.
 
 ```python
-from fgx.coring import ExplanationContext
-from fgx.coring.configuring import ConfigurationContext
-from fgx.datasetting import DatasetPipeline, PenguinsDatasetAsset, SklearnModelBuilder
-from fgx.explaining import ExplanationGridPlot
+import fgx
 
-builder = SklearnModelBuilder.from_preset("random_forest", "classification", rng=0)
-pipeline = DatasetPipeline(PenguinsDatasetAsset(), builder, test_size=0.5, rng=0).fit()
-context = ExplanationContext(ConfigurationContext(pipeline.base_configuration()))
+dataset = fgx.PenguinsDatasetAsset()
+builder = fgx.SklearnModelBuilder.from_preset("random_forest", "classification", rng=0)
+pipeline = fgx.DatasetPipeline(dataset, builder, test_size=0.5, rng=0).fit()
+context = fgx.ExplanationContext(fgx.ConfigurationContext(pipeline.base_configuration()))
 
-plot = ExplanationGridPlot(
+plot = fgx.ExplanationGridPlot(
     context,
     ["bill_length_mm", "flipper_length_mm", "island"],
     techniques=["class-dist", "PDP-class", "l-PDP-class"],
@@ -89,16 +88,14 @@ the stack is multiplied by \(\mathcal{K}_{\mathbf{x}_S} / \max \mathcal{K}\),
 so it gets shorter where little data supports it.
 
 ```python
-from fgx.coring import ExplanationContext
-from fgx.coring.configuring import ConfigurationContext
-from fgx.datasetting import DatasetPipeline, PenguinsDatasetAsset, SklearnModelBuilder
-from fgx.explaining import ExplanationGridPlot
+import fgx
 
-builder = SklearnModelBuilder.from_preset("random_forest", "classification", rng=0)
-pipeline = DatasetPipeline(PenguinsDatasetAsset(), builder, test_size=0.5, rng=0).fit()
-context = ExplanationContext(ConfigurationContext(pipeline.base_configuration()))
+dataset = fgx.PenguinsDatasetAsset()
+builder = fgx.SklearnModelBuilder.from_preset("random_forest", "classification", rng=0)
+pipeline = fgx.DatasetPipeline(dataset, builder, test_size=0.5, rng=0).fit()
+context = fgx.ExplanationContext(fgx.ConfigurationContext(pipeline.base_configuration()))
 
-plot = ExplanationGridPlot(
+plot = fgx.ExplanationGridPlot(
     context,
     ["bill_length_mm", "flipper_length_mm"],
     techniques=[("l-PDP-class", {"scale_by_reliability": True})],
@@ -113,16 +110,14 @@ The y axis is then the probability of that class.
 By default it is the first class.
 
 ```python
-from fgx.coring import ExplanationContext
-from fgx.coring.configuring import ConfigurationContext
-from fgx.datasetting import DatasetPipeline, PenguinsDatasetAsset, SklearnModelBuilder
-from fgx.explaining import ExplanationGridPlot
+import fgx
 
-builder = SklearnModelBuilder.from_preset("random_forest", "classification", rng=0)
-pipeline = DatasetPipeline(PenguinsDatasetAsset(), builder, test_size=0.5, rng=0).fit()
-context = ExplanationContext(ConfigurationContext(pipeline.base_configuration()))
+dataset = fgx.PenguinsDatasetAsset()
+builder = fgx.SklearnModelBuilder.from_preset("random_forest", "classification", rng=0)
+pipeline = fgx.DatasetPipeline(dataset, builder, test_size=0.5, rng=0).fit()
+context = fgx.ExplanationContext(fgx.ConfigurationContext(pipeline.base_configuration()))
 
-plot = ExplanationGridPlot(
+plot = fgx.ExplanationGridPlot(
     context,
     ["bill_length_mm", "island"],
     techniques=["PDP", "l-PDP-std"],
@@ -140,16 +135,13 @@ so one band describes both.
 `show_boundary_std` draws it on the stack, as dashed lines around the boundary between the two areas:
 
 ```python
-from fgx.coring import ExplanationContext
-from fgx.coring.configuring import ConfigurationContext
-from fgx.datasetting import DatasetPipeline, SyntheticClassificationDatasetAsset
-from fgx.explaining import ExplanationGridPlot
+import fgx
 
-asset = SyntheticClassificationDatasetAsset("correlation", rng=0)
-pipeline = DatasetPipeline(asset, asset.model_builder()).fit()
-context = ExplanationContext(ConfigurationContext(pipeline.base_configuration()))
+asset = fgx.SyntheticClassificationDatasetAsset("correlation", rng=0)
+pipeline = fgx.DatasetPipeline(asset, asset.model_builder()).fit()
+context = fgx.ExplanationContext(fgx.ConfigurationContext(pipeline.base_configuration()))
 
-plot = ExplanationGridPlot(
+plot = fgx.ExplanationGridPlot(
     context,
     "x1",
     techniques=["raw", "PDP-class", ("l-PDP-class", {"show_boundary_std": True})],
@@ -176,16 +168,14 @@ For a categorical feature, these techniques draw one violin (or box) per categor
 - `class-violin` and `class-box` draw that same unweighted data.
 
 ```python
-from fgx.coring import ExplanationContext
-from fgx.coring.configuring import ConfigurationContext
-from fgx.datasetting import DatasetPipeline, PenguinsDatasetAsset, SklearnModelBuilder
-from fgx.explaining import ExplanationGridPlot
+import fgx
 
-builder = SklearnModelBuilder.from_preset("random_forest", "classification", rng=0)
-pipeline = DatasetPipeline(PenguinsDatasetAsset(), builder, test_size=0.5, rng=0).fit()
-context = ExplanationContext(ConfigurationContext(pipeline.base_configuration()))
+dataset = fgx.PenguinsDatasetAsset()
+builder = fgx.SklearnModelBuilder.from_preset("random_forest", "classification", rng=0)
+pipeline = fgx.DatasetPipeline(dataset, builder, test_size=0.5, rng=0).fit()
+context = fgx.ExplanationContext(fgx.ConfigurationContext(pipeline.base_configuration()))
 
-plot = ExplanationGridPlot(
+plot = fgx.ExplanationGridPlot(
     context,
     "island",
     techniques=["PDP-class", "l-PDP-class"],

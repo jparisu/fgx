@@ -48,6 +48,10 @@ plugins:
             extensions:
               - docs/scripts/griffe_sphinx_roles.py
             docstring_style: google
+            docstring_options:
+              # A Google "Returns:" or "Yields:" block describes one value, so its
+              # wrapped lines stay one item instead of one table row each.
+              returns_multiple_items: false
             heading_level: 3
             show_root_heading: true
             show_root_full_path: false

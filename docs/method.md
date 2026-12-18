@@ -475,6 +475,12 @@ PDP and l-PDP share all the code except the weights.
   \(|S|\) in Silverman's rule counts only the numerical ones.
 - **No support.** Where \(\mathcal{K}_{\mathbf{x}_S} = 0\), l-PDP, m-PDP and the bands are undefined;
   fgx returns NaN and the plots leave a gap.
+- **Other kernels.** The Epanechnikov, triangular and uniform kernels and a factor on the Silverman width
+  are options (`kernel`, `bandwidth_factor`; see [Kernels](user-guide/kernels.md#other-kernels)).
+  The defaults are the paper's Gaussian and Silverman's width.
+- **Normalization factor in the distribution row.** `distribution_reliability=True` draws
+  \(\mathcal{K}_{\mathbf{x}_S}\) in the units of the histogram, the expected count of a bin.
+  `reliability_units="relative"` scales its peak to the tallest bar instead.
 - **Stacked l-PDP height.** `l-PDP-class` draws the stack one unit tall, as the paper does.
   `scale_by_reliability=True` multiplies it by \(\mathcal{K}_{\mathbf{x}_S} / \max \mathcal{K}\) instead.
 

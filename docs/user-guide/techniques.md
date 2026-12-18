@@ -46,19 +46,14 @@ The last five are for classifiers; [Classification](classification.md) covers th
 The default is `["PDP", "l-PDP", "m-PDP"]`.
 
 ```python
-from fgx.coring import ExplanationContext
-from fgx.coring.configuring import ConfigurationContext
-from fgx.coring.configuring.basing import RegressionBaseConfiguration
-from fgx.datasetting import SyntheticRegressionDatasetAsset
+import fgx
 from fgx.datasetting.synthetic_scenarios import toy_regression_model
-from fgx.explaining import ExplanationGridPlot
 
-data = SyntheticRegressionDatasetAsset("correlation", rng=0).feature_dataframe()
-context = ExplanationContext(
-    ConfigurationContext(RegressionBaseConfiguration(toy_regression_model, data))
-)
+data = fgx.SyntheticRegressionDatasetAsset("correlation", rng=0).feature_dataframe()
+base = fgx.RegressionBaseConfiguration(toy_regression_model, data)
+context = fgx.ExplanationContext(fgx.ConfigurationContext(base))
 techniques = ["raw", "PDP", "m-PDP", "l-PDP-std", "all"]
-plot = ExplanationGridPlot(
+plot = fgx.ExplanationGridPlot(
     context, "x1", techniques, rows="feature", cols="technique", column_titles=techniques
 )
 plot.save("techniques.png")
@@ -76,7 +71,7 @@ m-PDP and l-PDP follow the data; l-PDP is smooth and m-PDP is not.
 Each thin line is one row \(i\): the prediction \(\hat{f}(\mathbf{x}_S, \mathbf{x}_C^{(i)})\) as \(\mathbf{x}_S\) moves.
 PDP draws them all, whole.
 m-PDP draws each line only over its own bin.
-l-PDP draws each line with a width proportional to its kernel weight,
+l-PDP draws each line with a width that grows with its kernel weight,
 so a line is visible near the row's own value and fades away from it.
 Turn them off with `("l-PDP", {"show_ice": False})`.
 
@@ -111,32 +106,29 @@ close to \(0\) where few rows support the estimate.
 - The l-PDP line is drawn thinner where the reliability is low.
   Turn this off with `("l-PDP", {"reliability_width": False})`.
 - `ExplanationGridPlot(..., distribution_reliability=True)` draws \(\mathcal{K}_{\mathbf{x}_S}\) over the histogram
-  of the distribution row, in the units of its bars.
+  of the distribution row, in the units of its bars
+  (`reliability_units`, see [Plotting](plotting.md#the-distribution-row)).
 - Where \(\mathcal{K}_{\mathbf{x}_S} = 0\) the curve is undefined and fgx leaves a gap.
-  With the default Gaussian kernel this does not happen inside the range of the data;
-  with m-PDP it happens in empty bins.
+  With the default Gaussian kernel this practically never happens.
+  It can happen with a [bounded kernel](kernels.md#bounded-kernels) in the sparse tails of the data,
+  and with m-PDP in empty bins.
 
 ## Changing the style
 
 Give a technique as a `(name, params)` pair to override its defaults:
 
 ```python
-from fgx.coring import ExplanationContext
-from fgx.coring.configuring import ConfigurationContext
-from fgx.coring.configuring.basing import RegressionBaseConfiguration
-from fgx.datasetting import SyntheticRegressionDatasetAsset
+import fgx
 from fgx.datasetting.synthetic_scenarios import toy_regression_model
-from fgx.explaining import ExplanationGridPlot
 
-data = SyntheticRegressionDatasetAsset("correlation", rng=0).feature_dataframe()
-context = ExplanationContext(
-    ConfigurationContext(RegressionBaseConfiguration(toy_regression_model, data))
-)
+data = fgx.SyntheticRegressionDatasetAsset("correlation", rng=0).feature_dataframe()
+base = fgx.RegressionBaseConfiguration(toy_regression_model, data)
+context = fgx.ExplanationContext(fgx.ConfigurationContext(base))
 techniques = [
     ("PDP", {"show_ice": False, "show_band": True}),
     ("l-PDP", {"line_color": "black", "ice_color": "orange", "show_points": True}),
 ]
-ExplanationGridPlot(context, "x1", techniques=techniques).save("styled.png")
+fgx.ExplanationGridPlot(context, "x1", techniques=techniques).save("styled.png")
 ```
 
 Common parameters of `PDP`, `m-PDP`, `l-PDP` and `l-PDP-std`:
@@ -169,28 +161,22 @@ and summarize it:
 ```python
 import numpy as np
 
-from fgx.coring import ExplanationContext
-from fgx.coring.configuring import ConfigurationContext
-from fgx.coring.configuring.basing import RegressionBaseConfiguration
-from fgx.coring.configuring.featuring import NumericalFeatureConfiguration
-from fgx.coring.summarizing import ExplanationSummary
-from fgx.datasetting import SyntheticRegressionDatasetAsset
+import fgx
 from fgx.datasetting.synthetic_scenarios import toy_regression_model
 
-data = SyntheticRegressionDatasetAsset("correlation", rng=0).feature_dataframe()
-grid = np.linspace(-3.0, 3.0, 7)
-base = RegressionBaseConfiguration(toy_regression_model, data)
-x1 = NumericalFeatureConfiguration("x1", grid)
-context = ExplanationContext(ConfigurationContext(base, [x1]))
+data = fgx.SyntheticRegressionDatasetAsset("correlation", rng=0).feature_dataframe()
+base = fgx.RegressionBaseConfiguration(toy_regression_model, data)
+x1 = fgx.NumericalFeatureConfiguration("x1", np.linspace(-3.0, 3.0, 7))
+context = fgx.ExplanationContext(fgx.ConfigurationContext(base, [x1]))
 
 for locality in ("uniform", "marginal", "kernel"):
-    summary = ExplanationSummary(context.generate(locality), "x1")
+    summary = fgx.ExplanationSummary(context.generate(locality), "x1")
     print(f"{locality:>8}", summary.pdp_curve().y.round(2))
 #  uniform [ 0.03 -0.74 -0.67  0.17  1.02  1.08  0.31]
 # marginal [-2.27 -2.51 -1.87 -0.15  2.05  2.73  2.36]
 #   kernel [-2.18 -2.58 -1.66  0.01  1.79  2.57  2.23]
 
-lpdp = ExplanationSummary(context.generate("kernel"), "x1")
+lpdp = fgx.ExplanationSummary(context.generate("kernel"), "x1")
 print(lpdp.reliability().round(2))
 # [0.49 0.79 0.83 0.96 1.   1.   0.64]
 band = lpdp.band("std", k=2.0)  # band.lower and band.upper, one value per grid point

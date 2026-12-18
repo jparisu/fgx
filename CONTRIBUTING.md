@@ -14,25 +14,37 @@ python -m pip install -e ".[dev]"
 pre-commit install
 ```
 
+On Linux and macOS, `make install` creates `.venv` and installs fgx into it.
+
 ## Everyday commands
+
+The `make` targets run the tools of `.venv`; `make help` lists them.
 
 | Command | What it does |
 |---------|--------------|
-| `make test` | Run the test suite. |
-| `make coverage` | Run the tests with the coverage report and threshold. |
+| `make install` | Create `.venv` if needed (`make venv` does only that) and install fgx in editable mode with every development extra. |
+| `make test` | Run the test suite; `make test TEST_ARGS=tests/fgx/coring` runs part of it. |
+| `make coverage` | Run the tests with the coverage report; fails under 85 %. |
 | `make lint` | Ruff (style, complexity, docstrings), format check, mypy and codespell. |
 | `make format` | Apply ruff fixes and formatting. |
-| `make docs` | Build the documentation strictly (warnings fail). |
+| `make precommit` | Run every pre-commit hook on all files. |
+| `make docs` | Build the documentation into `site/`; warnings fail. |
 | `make serve-docs` | Preview the documentation at `http://127.0.0.1:8000`. |
+| `make docs-check` | Run every code example of the documentation. |
+| `make docs-figures` | Regenerate the figures of the documentation in `docs/images/`. |
 | `make build` | Build the sdist and the wheel into `dist/`. |
-| `make web` | Build the web app with a fresh wheel and serve it locally. |
+| `make web` | Build a fresh wheel and serve the web app at `http://127.0.0.1:8000`. |
+| `make web-test` | Run the unit tests of the web app (needs Node.js 22). |
+| `make paper-figures` | Redraw the figures of the paper into `paper_figures/`. |
+| `make clean` | Remove build, test, coverage and documentation outputs. |
 
 ## Pull requests
 
 1. Open an issue first for large changes, so we can agree on the design.
 2. Keep each pull request focused on one change.
 3. Add or update tests for every behavior change.
-4. Update the user docs in `docs/` when behavior changes.
+4. Update the user docs in `docs/` when behavior changes,
+   and check them with `make docs` and `make docs-check`.
 5. Add an entry to `CHANGELOG.md` under "Unreleased".
 6. Make sure `make lint` and `make test` pass.
 
@@ -73,7 +85,7 @@ pre-commit install
 ## Releases
 
 1. Move the "Unreleased" entries of `CHANGELOG.md` under the new version.
-2. Bump the version in `pyproject.toml` and `src/fgx/_version.py`.
+2. Bump the version in `pyproject.toml`, `src/fgx/_version.py` and `CITATION.cff`.
 3. Tag the commit as `vX.Y.Z` and push the tag.
    The release workflow builds the package and attaches it to a GitHub release.
 

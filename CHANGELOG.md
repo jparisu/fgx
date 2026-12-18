@@ -23,11 +23,15 @@ It contains breaking changes with respect to 0.5.0; they are listed below.
   `fgx datasets` (with credits), `fgx trim-borders` and `python -m fgx`.
 - Web app (`web/`): runs fgx in the browser with Pyodide on a bundled dataset or an uploaded CSV file;
   deployed to GitHub Pages.
-- Paper reproduction: `python apps/paper/reproduce.py` regenerates the eleven figures of the paper with the exact
-  published settings (seed, point clouds, splits, grid searches, layout); see "Reproducing the paper" in the docs.
+- Paper reproduction: `python apps/paper/reproduce.py` redraws the eleven figures of the paper pixel for pixel.
+  It pins the published settings (seed, point clouds, splits, grid searches, layout) and three published choices
+  that differ from the library defaults: Silverman's rounded constant 1.06 (`PUBLISHED_BANDWIDTH_FACTOR`),
+  13 bins for the bike-sharing `hum` histogram and a relative normalization-factor line.
+  See "Reproducing the paper" in the docs.
 - `ExplanationGridPlot`: `cyclic_features`, `categorical_features` with the observed categories,
   `categorical_smoothing`, `grid_size`, `kernel`, `bandwidth_factor`, per-feature `localities`,
-  `panel_labels`, `column_titles`, `legend_cell`, `to_bytes()` and `figure`.
+  `panel_labels`, `column_titles`, `legend_cell`, `reliability_units`, `to_bytes()` and `figure`.
+  `reliability_units` (`"auto"`, `"count"` or `"relative"`) sets the units of the normalization-factor line.
 - Feature types on the configurations: `NumericalFeatureConfiguration(period=...)` for cyclic features and
   `CategoricalFeatureConfiguration(smoothing=...)` for the Aitchison-Aitken kernel. Text columns work end to end.
 - `ExplanationSummary.normalization_factor()`: the absolute normalization factor `K` of the paper.
@@ -136,5 +140,6 @@ It contains breaking changes with respect to 0.5.0; they are listed below.
 - `fgx.mathing.dataholding` package with `Grid` (ordered N-dimensional axis arrays with integer or named keys) and `HyperPlane` (values defined at every grid point, with a `from_function` factory)
 - bike-sharing and validation-suite example resources under `resources/`, plus the datasetting walkthrough in `docs/getting-started.md`
 
-[Unreleased]: https://github.com/jparisu/fgx/compare/v0.5.0...HEAD
-[0.5.0]: https://github.com/jparisu/fgx/compare/v0.1.0...v0.5.0
+[Unreleased]: https://github.com/jparisu/fgx/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/jparisu/fgx/releases/tag/v1.0.0
+[0.5.0]: https://github.com/jparisu/fgx/tree/jparisu/v0.5.0

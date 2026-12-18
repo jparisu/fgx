@@ -72,7 +72,8 @@ Every option is optional. Left out, it takes the default below.
 
 Text columns are always categorical. Without `--categorical` and `--cyclic`,
 a bundled dataset uses its own metadata (for bike sharing, `mnth` and `weekday`
-are cyclic), and a CSV file treats numeric 0/1 columns as categorical.
+are cyclic), and a CSV file treats numeric columns with at most two distinct
+whole numbers, such as 0/1 flags, as categorical.
 When you give `--categorical` or `--cyclic`, the list is complete:
 `--categorical` with no column treats every numeric column as a number.
 
@@ -167,5 +168,6 @@ version.
 ## From Python
 
 The command line is a thin layer over
-[`fgx.applying.run_application`][fgx.applying.application_running.run_application],
+[`fgx.run_application`][fgx.applying.application_running.run_application],
 which you can call yourself; see [fgx.applying](api/applying.md).
+`--print-code` shows the plain fgx calls behind a run.

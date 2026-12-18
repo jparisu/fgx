@@ -7,8 +7,9 @@ It is installed from GitHub; it is not on PyPI.
 python -m pip install "git+https://github.com/jparisu/fgx.git"
 ```
 
-This installs the core library with its dependencies:
-NumPy, pandas, SciPy, scikit-learn, matplotlib and tqdm.
+This installs the library, its dependencies
+(NumPy, pandas, SciPy, scikit-learn, matplotlib and tqdm)
+and the [`fgx` command](cli.md).
 
 To install a specific release, add its tag:
 
@@ -27,7 +28,7 @@ python -c "import fgx; print(fgx.__version__)"
 | Extra | Adds | Needed for |
 |-------|------|------------|
 | `plotly` | plotly, kaleido | `backend="plotly"` and static image export of plotly figures |
-| `image` | Pillow | `fgx.utilizing.trim_white_borders` |
+| `image` | Pillow | `fgx.utilizing.trim_white_borders` and `fgx trim-borders` |
 
 Extras use the `name[extra] @ url` form:
 
@@ -55,4 +56,6 @@ python -m pip install -e ".[dev]"
 pre-commit install
 ```
 
+On Linux and macOS, `make install` creates `.venv` and installs fgx into it;
+then activate it and run `pre-commit install`.
 [Contributing](contributing.md) lists the everyday commands.

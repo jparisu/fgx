@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import sys
+
 import numpy as np
 import pytest
 
@@ -92,6 +94,15 @@ def test_exported_from_utilizing_package() -> None:
     from fgx.utilizing import trim_white_borders as exported
 
     assert exported is trim_white_borders
+
+
+def test_missing_pillow_raises_with_the_github_install_hint(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setitem(sys.modules, "PIL", None)  # ``from PIL import ...`` now fails
+    with pytest.raises(ModuleNotFoundError) as error:
+        trim_white_borders("figure.png")
+    assert 'pip install "fgx[image] @ git+https://github.com/jparisu/fgx.git"' in str(error.value)
 
 
 # ---------------------------------------------------------------------------

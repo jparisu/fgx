@@ -28,12 +28,36 @@ trained on the bike-sharing data. The bottom row is the distribution of each fea
 with the normalization factor of l-PDP as a green curve.
 Month is cyclic, so December and January are neighbors.*
 
+The figure takes a few lines:
+
+```python
+import fgx
+
+dataset = fgx.BikeSharingDatasetAsset()
+builder = fgx.SklearnModelBuilder.from_preset("random_forest", "regression", rng=0)
+pipeline = fgx.DatasetPipeline(dataset, builder, test_size=1 / 3, rng=0).fit()
+
+context = fgx.ExplanationContext(fgx.ConfigurationContext(pipeline.base_configuration()))
+plot = fgx.ExplanationGridPlot(
+    context,
+    ["temp", "hum", "mnth"],
+    techniques=["PDP", "l-PDP-std"],
+    cyclic_features={"mnth": 12},
+    distribution_reliability=True,
+)
+plot.save("bike_sharing.png")
+```
+
 ## Where to go next
 
 - [Installation](installation.md): install from GitHub, with optional extras.
-- [Quickstart](quickstart.md): a regression and a classification example in ten lines each.
+- [Quickstart](quickstart.md): a regression and a classification example in ten lines each,
+  and how to explain your own model.
+- [User guide](user-guide/techniques.md): the techniques, feature types, kernels, classification and plotting options.
 - [Method](method.md): the equations of the paper and the code that implements each one.
-- [Web app](web-app.md): try fgx in the browser, no installation.
+- [Reproducing the paper](paper.md): one command redraws the figures of the paper.
+- [Command line](cli.md): `fgx plot` explains a bundled dataset or a CSV file without writing Python.
+- [Web app](web-app.md): try fgx in the browser, with nothing to install.
 - [API reference](api/index.md): every public class and function.
 
 ## Paper

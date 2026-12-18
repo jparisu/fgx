@@ -26,7 +26,6 @@ import matplotlib  # noqa: E402
 matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
 
 from fgx.coring import ExplanationContext  # noqa: E402
 from fgx.coring.configuring import ConfigurationContext  # noqa: E402
@@ -41,8 +40,6 @@ from fgx.datasetting import (  # noqa: E402
 )
 from fgx.datasetting.synthetic_scenarios import SCENARIOS, toy_regression_model  # noqa: E402
 from fgx.explaining import ExplanationGridPlot  # noqa: E402
-from fgx.mathing.localiting import silverman_bandwidth  # noqa: E402
-from fgx.mathing.localiting.kerneling import Bandwidth, NormalizedGaussianKernel  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 DOCS = ROOT / "docs"
@@ -121,15 +118,10 @@ def kernels_bandwidth() -> ExplanationGridPlot:
     """Kernels: l-PDP with a quarter, one and four times the Silverman width."""
     data = SyntheticRegressionDatasetAsset("correlation", rng=0).feature_dataframe()
     base = RegressionBaseConfiguration(toy_regression_model, data)
-    x1 = NumericalFeatureConfiguration.from_default(data, "x1")
-    h = silverman_bandwidth(data[["x1"]].to_numpy())[0]
     contexts = {}
     for label, factor in (("h / 4", 0.25), ("h (Silverman)", 1.0), ("4 h", 4.0)):
-        context = ExplanationContext(ConfigurationContext(base, [x1]))
-        kernel = NormalizedGaussianKernel(Bandwidth.from_widths(np.array([factor * h])))
-        context.locality_context.registry.remove("kernel")
-        context.locality_context.register("kernel", kernel)
-        contexts[label] = context
+        x1 = NumericalFeatureConfiguration.from_default(data, "x1", bandwidth_factor=factor)
+        contexts[label] = ExplanationContext(ConfigurationContext(base, [x1]))
     return ExplanationGridPlot(
         contexts, "x1", techniques=["l-PDP-std"], cols="dataset", column_titles=list(contexts)
     )
@@ -141,7 +133,6 @@ def classification_penguins() -> ExplanationGridPlot:
         _penguins_context(),
         ["bill_length_mm", "flipper_length_mm", "island"],
         techniques=["class-dist", "PDP-class", "l-PDP-class"],
-        legend_cell=(0, -1),
         shared_y=False,
     )
 

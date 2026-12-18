@@ -40,6 +40,29 @@ FIGURE_NAMES: Final[tuple[str, ...]] = (
 )
 """File names (without ``.png``) of the paper figures, in the order of the paper."""
 
+# ---- Silverman's rule of the published figures ----------------------------------
+
+PUBLISHED_BANDWIDTH_FACTOR: Final[float] = 1.06 / (4.0 / 3.0) ** (1.0 / 5.0)
+"""Factor that gives every l-PDP kernel the Silverman width of the published figures.
+
+fgx uses Silverman's exact constant, ``h = (4 / 3) ** (1 / 5) * s * n ** (-1 / 5)``
+with ``(4 / 3) ** (1 / 5) ~= 1.0592``; the published figures used the rounded
+``1.06``. Every built-in kernel of the scripts (the ``bandwidth_factor`` of each
+``ExplanationGridPlot`` and ``NumericalFeatureConfiguration``) multiplies its
+width by this factor (``~= 1.0007``), which also sets the KDE line of the
+distribution row.
+"""
+
+BIKES_HUM_BINS: Final[int] = 13
+"""Histogram bins of ``hum``, the bin count of the published figures.
+
+The default histogram has ``round(range / h)`` equal bins, with ``h`` the
+Silverman width. The range of the test ``hum`` (seed 2) is 13.497 widths with
+the constant ``1.06`` (13 bins) and 13.507 exact widths (14 bins). Every other
+histogram of the figures has the same bin count with both constants, and so
+have the m-PDP bins of the toy figures.
+"""
+
 # ---- Toy datasets ----------------------------------------------------------------
 
 N_SAMPLES: Final[int] = 500
@@ -169,6 +192,14 @@ LPDP_STD_POINT_ALPHA: Final[float] = 0.15
 
 WEIGHTED_STACKED: Final[bool] = False
 """Scale the l-PDP stacked areas by the reliability (``False``: areas of height 1)."""
+
+RELIABILITY_UNITS: Final[str] = "relative"
+"""Units of the normalization-factor line ``K`` of the distribution row.
+
+The published figures draw ``K / max K``, with its peak at the tallest bar;
+fgx draws ``K`` in the units of the bars (the expected count of a bin) by
+default.
+"""
 
 SHOW_CLASS_STD: Final[bool] = True
 """Toy classification: dashed class boundary +/- std on the l-PDP areas."""

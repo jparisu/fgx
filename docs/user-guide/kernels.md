@@ -32,18 +32,16 @@ with `DatasetPipeline`, the held-out rows by default.
 Read it from the context:
 
 ```python
-from fgx.coring import ExplanationContext
-from fgx.coring.configuring import ConfigurationContext
-from fgx.coring.configuring.featuring import NumericalFeatureConfiguration
-from fgx.datasetting import BikeSharingDatasetAsset, DatasetPipeline, SklearnModelBuilder
+import fgx
 from fgx.mathing.localiting import silverman_bandwidth
 
-builder = SklearnModelBuilder.from_preset("random_forest", "regression", rng=0)
-pipeline = DatasetPipeline(BikeSharingDatasetAsset(), builder, test_size=1 / 3, rng=0).fit()
+dataset = fgx.BikeSharingDatasetAsset()
+builder = fgx.SklearnModelBuilder.from_preset("random_forest", "regression", rng=0)
+pipeline = fgx.DatasetPipeline(dataset, builder, test_size=1 / 3, rng=0).fit()
 base = pipeline.base_configuration()
-temp = NumericalFeatureConfiguration.from_default(base.dataset, "temp")
+temp = fgx.NumericalFeatureConfiguration.from_default(base.dataset, "temp")
 
-context = ExplanationContext(ConfigurationContext(base, [temp]))
+context = fgx.ExplanationContext(fgx.ConfigurationContext(base, [temp]))
 kernel = context.locality_context.registry.get("kernel")
 print(type(kernel).__name__, kernel.bandwidth.widths)  # NormalizedGaussianKernel [3.0633349]
 print(silverman_bandwidth(base.dataset[["temp"]].to_numpy()))  # [3.0633349]
@@ -54,35 +52,22 @@ print(silverman_bandwidth(base.dataset[["temp"]].to_numpy()))  # [3.0633349]
 A narrow kernel follows the data closely and gets noisy.
 A wide kernel smooths more and, as it widens, turns the l-PDP into the PDP.
 Silverman's rule is a sensible default, not an optimum.
-Compare a few bandwidths before trusting a detail of the curve:
+Compare a few bandwidths before trusting a detail of the curve.
+`bandwidth_factor` multiplies the Silverman width \(h_j\) (and so \(\mathbf{H}\) by its square):
 
 ```python
-import numpy as np
-
-from fgx.coring import ExplanationContext
-from fgx.coring.configuring import ConfigurationContext
-from fgx.coring.configuring.basing import RegressionBaseConfiguration
-from fgx.coring.configuring.featuring import NumericalFeatureConfiguration
-from fgx.datasetting import SyntheticRegressionDatasetAsset
+import fgx
 from fgx.datasetting.synthetic_scenarios import toy_regression_model
-from fgx.explaining import ExplanationGridPlot
-from fgx.mathing.localiting import silverman_bandwidth
-from fgx.mathing.localiting.kerneling import Bandwidth, NormalizedGaussianKernel
 
-data = SyntheticRegressionDatasetAsset("correlation", rng=0).feature_dataframe()
-base = RegressionBaseConfiguration(toy_regression_model, data)
-x1 = NumericalFeatureConfiguration.from_default(data, "x1")
-h = silverman_bandwidth(data[["x1"]].to_numpy())[0]
+data = fgx.SyntheticRegressionDatasetAsset("correlation", rng=0).feature_dataframe()
+base = fgx.RegressionBaseConfiguration(toy_regression_model, data)
 
 contexts = {}
 for label, factor in (("h / 4", 0.25), ("h (Silverman)", 1.0), ("4 h", 4.0)):
-    context = ExplanationContext(ConfigurationContext(base, [x1]))
-    kernel = NormalizedGaussianKernel(Bandwidth.from_widths(np.array([factor * h])))
-    context.locality_context.registry.remove("kernel")
-    context.locality_context.register("kernel", kernel)
-    contexts[label] = context
+    x1 = fgx.NumericalFeatureConfiguration.from_default(data, "x1", bandwidth_factor=factor)
+    contexts[label] = fgx.ExplanationContext(fgx.ConfigurationContext(base, [x1]))
 
-plot = ExplanationGridPlot(
+plot = fgx.ExplanationGridPlot(
     contexts, "x1", techniques=["l-PDP-std"], cols="dataset", column_titles=list(contexts)
 )
 plot.save("bandwidths.png")
@@ -90,53 +75,57 @@ plot.save("bandwidths.png")
 
 ![l-PDP of the correlated toy data with a quarter, one and four times the Silverman width](../images/kernels_bandwidth.png)
 
-`Bandwidth` takes widths or variances; mixing them up squares the bandwidth:
+To change the bandwidth of every feature of a plot at once,
+pass the factor to the plot instead: `ExplanationGridPlot(context, features, bandwidth_factor=2.0)`.
+It applies to the numerical features that the context does not configure;
+a configured feature keeps the factor of its configuration.
 
-| Constructor | Argument |
-|-------------|----------|
-| `Bandwidth.from_widths([h1, h2])` | widths \(h_j\) (standard-deviation scale) |
-| `Bandwidth.from_diagonal([v1, v2])` | variances \(h_j^2\) |
-| `Bandwidth.from_value(v)` | one variance \(h^2\) |
-| `Bandwidth.from_silverman(data)` | Silverman's widths of the columns of `data` |
-| `Bandwidth.from_std(data, factor)` | `factor` times the standard deviation of each column |
+## Other kernels
 
-## Kernel and bandwidth options
-
-Two options change the l-PDP kernel without building it yourself.
-`kernel` picks the base kernel: `"gaussian"` (the paper's, the default),
-`"epanechnikov"`, `"triangular"` or `"uniform"`.
-`bandwidth_factor` multiplies the Silverman width \(h_j\) of each feature
-(so \(\mathbf{H}\) by its square).
-Cyclic and categorical features keep their wrappers around the chosen kernel.
+`kernel` picks the base kernel of l-PDP:
+`"gaussian"` (the paper's, the default), `"epanechnikov"`, `"triangular"` or `"uniform"`.
+Like `bandwidth_factor`, it is an option of `ExplanationGridPlot`, for every numerical feature
+that the context does not configure,
+and of `NumericalFeatureConfiguration` (and its `from_default`), for one feature:
 
 ```python
-from fgx.coring import ExplanationContext
-from fgx.coring.configuring import ConfigurationContext
-from fgx.coring.configuring.basing import RegressionBaseConfiguration
-from fgx.datasetting import SyntheticRegressionDatasetAsset
+import numpy as np
+
+import fgx
 from fgx.datasetting.synthetic_scenarios import toy_regression_model
-from fgx.explaining import ExplanationGridPlot
 
-data = SyntheticRegressionDatasetAsset("correlation", rng=0).feature_dataframe()
-base = RegressionBaseConfiguration(toy_regression_model, data)
-context = ExplanationContext(ConfigurationContext(base))
+data = fgx.SyntheticRegressionDatasetAsset("correlation", rng=0).feature_dataframe()
+base = fgx.RegressionBaseConfiguration(toy_regression_model, data)
 
-plot = ExplanationGridPlot(
+# Every feature of the plot
+context = fgx.ExplanationContext(fgx.ConfigurationContext(base))
+plot = fgx.ExplanationGridPlot(
     context, ["x1", "x2"], techniques=["l-PDP"], kernel="epanechnikov", bandwidth_factor=2.24
 )
 plot.save("epanechnikov.png")
+
+# One feature, through its configuration
+x1 = fgx.NumericalFeatureConfiguration("x1", np.linspace(-3.0, 3.0, 61), kernel="uniform")
+context = fgx.ExplanationContext(fgx.ConfigurationContext(base, [x1]))
+fgx.ExplanationGridPlot(context, "x1", techniques=["l-PDP"]).save("uniform.png")
 ```
 
-`ExplanationGridPlot` applies them to the features the context does not configure.
-A configured feature takes them from its configuration:
-`NumericalFeatureConfiguration.from_default(data, "x1", kernel="uniform", bandwidth_factor=2.0)`.
+A cyclic feature wraps the chosen kernel around its period.
+Categorical features always use the Aitchison-Aitken kernel ([Feature types](feature-types.md)).
 
-The bounded kernels use the width \(h_j\) as their radius:
-they give no weight beyond it.
-With `bandwidth_factor=1` they are therefore narrower than the Gaussian.
+### Bounded kernels
+
+The Epanechnikov, triangular and uniform kernels use the width \(h_j\) as their radius:
+a row farther away than \(h_j\) gets no weight.
+At the same `bandwidth_factor` they are therefore narrower than the Gaussian,
+whose \(h_j\) is a standard deviation.
 Their spread matches the Gaussian's at a factor of about
 \(\sqrt{5} \approx 2.24\) (Epanechnikov), \(\sqrt{6} \approx 2.45\) (triangular)
-and \(\sqrt{3} \approx 1.73\) (uniform).
+and \(\sqrt{3} \approx 1.73\) (uniform), which is why the example above uses 2.24.
+
+Where no row lies within the radius, often in the sparse tails of the data,
+the l-PDP is undefined and the plot leaves a gap.
+A larger `bandwidth_factor` closes it.
 
 ## Custom localities in a grid plot
 
@@ -147,25 +136,17 @@ Each cell explains a single feature, so every locality must be one-dimensional.
 ```python
 import numpy as np
 
-from fgx.coring import ExplanationContext
-from fgx.coring.configuring import ConfigurationContext
-from fgx.datasetting import BikeSharingDatasetAsset, DatasetPipeline, SklearnModelBuilder
-from fgx.explaining import ExplanationGridPlot
-from fgx.mathing.localiting.kerneling import (
-    Bandwidth,
-    EpanechnikovKernel,
-    NormalizedGaussianKernel,
-)
+import fgx
 
-builder = SklearnModelBuilder.from_preset("random_forest", "regression", rng=0)
-pipeline = DatasetPipeline(BikeSharingDatasetAsset(), builder, test_size=1 / 3, rng=0).fit()
-context = ExplanationContext(ConfigurationContext(pipeline.base_configuration()))
+dataset = fgx.BikeSharingDatasetAsset()
+builder = fgx.SklearnModelBuilder.from_preset("random_forest", "regression", rng=0)
+pipeline = fgx.DatasetPipeline(dataset, builder, test_size=1 / 3, rng=0).fit()
+context = fgx.ExplanationContext(fgx.ConfigurationContext(pipeline.base_configuration()))
 
-localities = {
-    "temp": {"kernel": NormalizedGaussianKernel(Bandwidth.from_widths(np.array([5.0])))},
-    "hum": {"kernel": EpanechnikovKernel(Bandwidth.from_widths(np.array([8.0])))},
-}
-plot = ExplanationGridPlot(context, ["temp", "hum", "windspeed"], localities=localities)
+temp_kernel = fgx.NormalizedGaussianKernel(fgx.Bandwidth.from_widths(np.array([5.0])))
+hum_kernel = fgx.EpanechnikovKernel(fgx.Bandwidth.from_widths(np.array([8.0])))
+localities = {"temp": {"kernel": temp_kernel}, "hum": {"kernel": hum_kernel}}
+plot = fgx.ExplanationGridPlot(context, ["temp", "hum", "windspeed"], localities=localities)
 plot.save("custom_kernels.png")
 ```
 
@@ -174,9 +155,15 @@ Both forms can be mixed, and per-feature entries win.
 A single locality for every feature only makes sense when the features share a scale,
 for example the same feature in several datasets (`cols="dataset"`).
 
-Kernels with bounded support (`EpanechnikovKernel`, `TriangularKernel`, `UniformKernel`)
-give a zero weight to every row farther than the bandwidth.
-Where no row is that close, the l-PDP is undefined and the plot leaves a gap.
+`Bandwidth` takes widths or variances; mixing them up squares the bandwidth:
+
+| Constructor | Argument |
+|-------------|----------|
+| `Bandwidth.from_widths([h1, h2])` | widths \(h_j\) (standard-deviation scale) |
+| `Bandwidth.from_diagonal([v1, v2])` | variances \(h_j^2\) |
+| `Bandwidth.from_value(v)` | one variance \(h^2\) |
+| `Bandwidth.from_silverman(data)` | Silverman's widths of the columns of `data` |
+| `Bandwidth.from_std(data, factor)` | `factor` times the standard deviation of each column |
 
 ## Cyclic and categorical kernels
 
@@ -191,9 +178,10 @@ around a period:
 ```python
 import numpy as np
 
-from fgx.mathing.localiting.kerneling import Bandwidth, CyclicKernel, NormalizedGaussianKernel
+import fgx
 
-month = CyclicKernel(NormalizedGaussianKernel(Bandwidth.from_widths(np.array([1.0]))), periods=[12])
+inner = fgx.NormalizedGaussianKernel(fgx.Bandwidth.from_widths(np.array([1.0])))
+month = fgx.CyclicKernel(inner, periods=[12])
 print(month.locality(np.array([12.0]), np.array([1.0])))  # same as months 1 and 2
 print(month.locality(np.array([1.0]), np.array([2.0])))
 ```
@@ -205,10 +193,10 @@ applies the Aitchison-Aitken weights to category codes.
 ```python
 import numpy as np
 
-from fgx.mathing.localiting.kerneling import Bandwidth, CategoricalKernel, GaussianKernel
+import fgx
 
-inner = GaussianKernel(Bandwidth.from_value(1.0))
-island = CategoricalKernel(inner, levels=[3], lambdas=[1 / 6])
+inner = fgx.GaussianKernel(fgx.Bandwidth.from_value(1.0))
+island = fgx.CategoricalKernel(inner, levels=[3], lambdas=[1 / 6])
 same = island.locality(np.array([0.0]), np.array([0.0]))
 other = island.locality(np.array([0.0]), np.array([2.0]))
 print(round(same / other, 6))  # 10.0: (1 - 1/6) / (1/6 / 2)
@@ -227,26 +215,19 @@ The locality must span the features the context studies:
 ```python
 import numpy as np
 
-from fgx.coring import ExplanationContext
-from fgx.coring.configuring import ConfigurationContext
-from fgx.coring.configuring.basing import RegressionBaseConfiguration
-from fgx.coring.configuring.featuring import NumericalFeatureConfiguration
-from fgx.coring.summarizing import ExplanationSummary
-from fgx.datasetting import SyntheticRegressionDatasetAsset
+import fgx
 from fgx.datasetting.synthetic_scenarios import toy_regression_model
-from fgx.mathing.localiting.kerneling import Bandwidth, NormalizedGaussianKernel
 
-data = SyntheticRegressionDatasetAsset("correlation", rng=0).feature_dataframe()
-x1 = NumericalFeatureConfiguration("x1", np.linspace(-3.0, 3.0, 7))
-context = ExplanationContext(
-    ConfigurationContext(RegressionBaseConfiguration(toy_regression_model, data), [x1])
-)
+data = fgx.SyntheticRegressionDatasetAsset("correlation", rng=0).feature_dataframe()
+base = fgx.RegressionBaseConfiguration(toy_regression_model, data)
+x1 = fgx.NumericalFeatureConfiguration("x1", np.linspace(-3.0, 3.0, 7))
+context = fgx.ExplanationContext(fgx.ConfigurationContext(base, [x1]))
 context.locality_context.register(
-    "very wide", NormalizedGaussianKernel(Bandwidth.from_widths(np.array([100.0])))
+    "very wide", fgx.NormalizedGaussianKernel(fgx.Bandwidth.from_widths(np.array([100.0])))
 )
 
-wide = ExplanationSummary(context.generate("very wide"), "x1").pdp_curve().y
-pdp = ExplanationSummary(context.generate("uniform"), "x1").pdp_curve().y
+wide = fgx.ExplanationSummary(context.generate("very wide"), "x1").pdp_curve().y
+pdp = fgx.ExplanationSummary(context.generate("uniform"), "x1").pdp_curve().y
 print(np.abs(wide - pdp).max() < 0.01)  # True: a very wide kernel gives the PDP
 ```
 

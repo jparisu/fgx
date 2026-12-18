@@ -205,8 +205,8 @@ testpaths = ["tests"]
 # tests/conftest.py also adds the plotly marker to every test that uses a plotly
 # fixture, so ``-m "not plotly"`` deselects them on a core install.
 markers = [
-  "plotly: needs the optional plotly extra (pip install \"fgx[plotly]\")",
-  "image: tests fgx.utilizing.imaging, the helpers of the image extra (pip install \"fgx[image]\")",
+  "plotly: needs the optional plotly extra (pip install \"fgx[plotly] @ git+https://github.com/jparisu/fgx.git\")",
+  "image: tests fgx.utilizing.imaging, the helpers of the image extra (pip install \"fgx[image] @ git+https://github.com/jparisu/fgx.git\")",
 ]
 
 [tool.coverage.run]

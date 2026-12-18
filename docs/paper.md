@@ -84,17 +84,17 @@ The splits, folds and models use `random_state=2`,
 and the grid searches select the published hyperparameters and test scores
 (bike sharing: 50 trees of depth 10, \(R^2 = 0.822\); penguins: 20 trees of depth 4, accuracy 0.994).
 
-The published PNG files are kept in [`tests/manual/paper_figures/`][published] for comparison.
-fgx has changed in a few details since they were drawn, which changes some pixels:
-
-- `uniform_pdp` and `non_uniform_pdp` are identical, pixel for pixel.
-- `lpdp` and `all` look the same. The Silverman bandwidth now uses the exact constant
-  \((4/3)^{1/5} \approx 1.0592\) instead of 1.06, a 0.07 % narrower kernel.
-- `bikes_all`, `bikes_mlp` and `bikes_knn`: the `hum` histogram has 14 bins instead of 13,
-  from the same constant (the range spans 13.5 Silverman widths, which now rounds up).
-- `classification_nonuniform`, `penguins`, `penguins_mlp` and `penguins_knn`:
-  the normalization factor \(\mathcal{K}_{\mathbf{x}_S}\) in the bottom row is drawn in the units of the bars
-  (the expected count of a bin) instead of being scaled to the tallest bar.
+The published PNG files are kept in [`tests/manual/paper_figures/`][published],
+and the scripts redraw all eleven of them pixel for pixel
+(other versions of matplotlib or scikit-learn can change some pixels).
+Two defaults of fgx have changed since the figures were drawn,
+Silverman's constant and the units of the normalization factor,
+so [`settings.py`][settings] pins three published choices without changing the library:
+`PUBLISHED_BANDWIDTH_FACTOR` gives every l-PDP kernel, and so the density line of the bottom row,
+Silverman's rounded constant 1.06 instead of the exact \((4/3)^{1/5} \approx 1.0592\) of fgx;
+`BIKES_HUM_BINS` keeps the 13 bins of the `hum` histogram, which the exact constant rounds up to 14;
+and `RELIABILITY_UNITS` draws the normalization factor \(\mathcal{K}_{\mathbf{x}_S}\) of the bottom row
+relative to its peak, at the height of the tallest bar, where fgx draws it in the units of the bars.
 
 [apps-paper]: https://github.com/jparisu/fgx/tree/main/apps/paper
 [figures]: https://github.com/jparisu/fgx/blob/main/apps/paper/figures.py

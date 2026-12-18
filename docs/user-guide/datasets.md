@@ -10,17 +10,17 @@ see [Quickstart](../quickstart.md#your-own-model-and-dataframe).
 Every dataset has a name. List them, load one by name, and read its credits:
 
 ```python
-from fgx.datasetting import dataset_metadata, dataset_names, load_dataset
+import fgx
 
-print(dataset_names())
+print(fgx.dataset_names())
 # ('bike_sharing', 'penguins', 'synthetic_regression', 'synthetic_classification',
 #  'toy_regression', 'toy_classification', 'iris', 'wine', 'breast_cancer', 'diabetes')
 
-asset = load_dataset("synthetic_regression", scenario="correlation", rng=0)
+asset = fgx.load_dataset("synthetic_regression", scenario="correlation", rng=0)
 print(asset.problem_type(), asset.columns(), asset.target_column())
 # regression ['x1', 'x2'] y
 
-print(dataset_metadata("penguins").credit())
+print(fgx.dataset_metadata("penguins").credit())
 ```
 
 | Name | Task | Rows | Features | Origin |
@@ -72,10 +72,10 @@ Both models are exact functions, so there is nothing to train:
 `asset.model_builder()` returns them, ready for `DatasetPipeline`.
 
 ```python
-from fgx.datasetting import DatasetPipeline, SyntheticRegressionDatasetAsset
+import fgx
 
-asset = SyntheticRegressionDatasetAsset("non_uniform_x1", n=500, sigma=1.0, rng=0)
-pipeline = DatasetPipeline(asset, asset.model_builder()).fit()
+asset = fgx.SyntheticRegressionDatasetAsset("non_uniform_x1", n=500, sigma=1.0, rng=0)
+pipeline = fgx.DatasetPipeline(asset, asset.model_builder()).fit()
 base = pipeline.base_configuration()   # g(x1, x2) on the 500 generated rows
 ```
 
@@ -89,7 +89,8 @@ Wrap a DataFrame and a target in a `DatasetAsset` to use the pipeline with it:
 ```python
 import pandas as pd
 
-from fgx.datasetting import DatasetAsset, DatasetPipeline, SklearnModelBuilder
+import fgx
+from fgx.datasetting import DatasetAsset
 
 frame = pd.DataFrame(
     {
@@ -105,8 +106,8 @@ asset = DatasetAsset(
     target_name="price",
     dataset_name="flats",
 )
-builder = SklearnModelBuilder.from_preset("linear", "regression")
-pipeline = DatasetPipeline(asset, builder, test_size=0.25, rng=0).fit()
+builder = fgx.SklearnModelBuilder.from_preset("linear", "regression")
+pipeline = fgx.DatasetPipeline(asset, builder, test_size=0.25, rng=0).fit()
 print(asset.metadata().categorical_features)  # ('district',)
 ```
 
@@ -148,11 +149,11 @@ Keyword arguments override the estimator defaults,
 and `rng` seeds the estimator's `random_state`:
 
 ```python
-from fgx.datasetting import SklearnModelBuilder
+import fgx
 from fgx.datasetting.modeling import default_hyperparameters
 
 print(default_hyperparameters("random_forest", "regression"))  # {'n_estimators': 100}
-builder = SklearnModelBuilder.from_preset(
+builder = fgx.SklearnModelBuilder.from_preset(
     "random_forest", "regression", rng=0, n_estimators=50, max_depth=10
 )
 ```
@@ -163,10 +164,10 @@ and any Python function through `ClosedFormModelBuilder(function)`:
 ```python
 from sklearn.svm import SVR
 
-from fgx.datasetting import ClosedFormModelBuilder, SklearnModelBuilder
+import fgx
 
-svr = SklearnModelBuilder(SVR(C=10.0), scale_numeric=True)
-doubled = ClosedFormModelBuilder(lambda X: 2.0 * X["x1"].to_numpy())
+svr = fgx.SklearnModelBuilder(SVR(C=10.0), scale_numeric=True)
+doubled = fgx.ClosedFormModelBuilder(lambda X: 2.0 * X["x1"].to_numpy())
 ```
 
 ## Credits and licenses

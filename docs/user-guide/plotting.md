@@ -18,20 +18,16 @@ To compare datasets, pass a mapping of label to context and put the datasets in 
 This example draws the four synthetic datasets of the paper:
 
 ```python
-from fgx.coring import ExplanationContext
-from fgx.coring.configuring import ConfigurationContext
-from fgx.coring.configuring.basing import RegressionBaseConfiguration
-from fgx.datasetting import SyntheticRegressionDatasetAsset
+import fgx
 from fgx.datasetting.synthetic_scenarios import SCENARIOS, toy_regression_model
-from fgx.explaining import ExplanationGridPlot
 
 contexts = {}
 for scenario in SCENARIOS:  # uniform, non_uniform_x2, non_uniform_x1, correlation
-    data = SyntheticRegressionDatasetAsset(scenario, rng=0).feature_dataframe()
-    base = RegressionBaseConfiguration(toy_regression_model, data)
-    contexts[scenario] = ExplanationContext(ConfigurationContext(base))
+    data = fgx.SyntheticRegressionDatasetAsset(scenario, rng=0).feature_dataframe()
+    base = fgx.RegressionBaseConfiguration(toy_regression_model, data)
+    contexts[scenario] = fgx.ExplanationContext(fgx.ConfigurationContext(base))
 
-plot = ExplanationGridPlot(
+plot = fgx.ExplanationGridPlot(
     contexts,
     "x1",
     techniques=["raw", "PDP", "l-PDP-std"],
@@ -51,6 +47,18 @@ PDP draws almost the same curve for the four datasets: it ignores how \(x_1\) an
 l-PDP narrows its band where \(x_2\) is concentrated, thins its line where \(x_1\) is rare,
 and follows the trend of the correlated data.
 
+## What each cell explains
+
+These options change the explanations rather than their look.
+Each one is described on its own page.
+
+| Option | Effect | Page |
+|--------|--------|------|
+| `techniques`, `band_mode` | The rows of the grid, and `"std"` or `"minmax"` bands. | [Techniques](techniques.md) |
+| `grid_size`, `categorical_features`, `cyclic_features`, `categorical_smoothing` | The values explained and the kind of each feature. | [Feature types](feature-types.md) |
+| `kernel`, `bandwidth_factor`, `localities` | The weights of l-PDP and m-PDP. | [Kernels](kernels.md) |
+| `class_selector` | The class drawn by the line techniques of a classifier. | [Classification](classification.md) |
+
 ## The distribution row
 
 The bottom row shows the data of each feature: a histogram and a rug of the individual values.
@@ -60,12 +68,17 @@ For a categorical feature, one bar per category.
 |--------|--------|
 | `distribution=False` | Remove the row. |
 | `distribution_pdf=True` | Draw the kernel density estimate of the feature, with the l-PDP kernel. The bars become densities. |
-| `distribution_reliability=True` | Draw the normalization factor \(\mathcal{K}_{\mathbf{x}_S}\) in the units of the bars. |
+| `distribution_reliability=True` | Draw the normalization factor \(\mathcal{K}_{\mathbf{x}_S}\) of l-PDP over the bars of a numerical feature. |
+| `reliability_units` | Units of that line. `"count"`: \(\mathcal{K}_{\mathbf{x}_S}\) itself, in the units of the bars (the expected count of a bin, or a density with `distribution_pdf=True`). `"relative"`: \(\mathcal{K}_{\mathbf{x}_S} / \max \mathcal{K}\), with its peak at the tallest bar. `"auto"` (default): `"count"` when the l-PDP locality is a kernel, `"relative"` otherwise. `"count"` with a locality that is not a kernel raises `ValueError`. |
 | `distribution_shared_y=True` | One y range for every column. Use it when the columns show the same feature. |
 | `feature_bins={"temp": 20}` | Number of bins, or bin edges, per feature. The default bins follow Silverman's width. |
 | `rug_size`, `top_space_factor` | Rug marker size and the space above the tallest bar. |
 
-## Labels and titles
+With a kernel, \(\mathcal{K}_{\mathbf{x}_S} \approx N\, p(\mathbf{x}_S)\),
+so in `"count"` units the line is a smoothed version of the bars.
+[Techniques](techniques.md#reliability-and-the-normalization-factor) explains the normalization factor.
+
+## Labels, titles and legend
 
 | Option | Effect |
 |--------|--------|
@@ -73,7 +86,7 @@ For a categorical feature, one bar per category.
 | `feature_ticks={"mnth": {1: "Jan", 7: "Jul"}}` | Custom x ticks for a feature. |
 | `panel_labels=True` | Replace the row labels by a), b), c), ... as in the paper. A list of strings sets them one by one. |
 | `column_titles=[...]` | One title over each column. |
-| `legend_cell=(1, 0)` | Cell of the single legend that lists every labelled series (for example the classes). The default, `"auto"`, uses the top-right cell; `None` keeps one legend per cell. |
+| `legend_cell` | Where the legend goes. The default, `"auto"`, draws one legend in the top-right cell that lists every labelled series once, such as the classes. A `(row, column)` pair picks another cell (negative indices count from the end); `None` keeps one legend per cell. |
 | `axis_font_size`, `legend_font_size`, `title_font_size` | Font sizes in points. |
 | `width`, `height` | Figure size in inches. |
 | `shared_y=False` | Give each cell its own y range. Rows share it by default. |
@@ -85,18 +98,14 @@ The default backend is matplotlib.
 It needs the `plotly` extra ([Installation](../installation.md)).
 
 ```python
-from fgx.coring import ExplanationContext
-from fgx.coring.configuring import ConfigurationContext
-from fgx.coring.configuring.basing import RegressionBaseConfiguration
-from fgx.datasetting import SyntheticRegressionDatasetAsset
+import fgx
 from fgx.datasetting.synthetic_scenarios import toy_regression_model
-from fgx.explaining import ExplanationGridPlot
 
-data = SyntheticRegressionDatasetAsset("correlation", rng=0).feature_dataframe()
-context = ExplanationContext(
-    ConfigurationContext(RegressionBaseConfiguration(toy_regression_model, data))
-)
-plot = ExplanationGridPlot(context, ["x1", "x2"], backend="plotly")
+data = fgx.SyntheticRegressionDatasetAsset("correlation", rng=0).feature_dataframe()
+base = fgx.RegressionBaseConfiguration(toy_regression_model, data)
+context = fgx.ExplanationContext(fgx.ConfigurationContext(base))
+
+plot = fgx.ExplanationGridPlot(context, ["x1", "x2"], backend="plotly")
 plot.save("interactive.html")
 ```
 
@@ -115,18 +124,13 @@ Extra keyword arguments go to the backend:
 `dpi` for matplotlib, `include_plotlyjs` or `scale` for plotly.
 
 ```python
-from fgx.coring import ExplanationContext
-from fgx.coring.configuring import ConfigurationContext
-from fgx.coring.configuring.basing import RegressionBaseConfiguration
-from fgx.datasetting import SyntheticRegressionDatasetAsset
+import fgx
 from fgx.datasetting.synthetic_scenarios import toy_regression_model
-from fgx.explaining import ExplanationGridPlot
 
-data = SyntheticRegressionDatasetAsset("correlation", rng=0).feature_dataframe()
-context = ExplanationContext(
-    ConfigurationContext(RegressionBaseConfiguration(toy_regression_model, data))
-)
-plot = ExplanationGridPlot(context, "x1")
+data = fgx.SyntheticRegressionDatasetAsset("correlation", rng=0).feature_dataframe()
+base = fgx.RegressionBaseConfiguration(toy_regression_model, data)
+context = fgx.ExplanationContext(fgx.ConfigurationContext(base))
+plot = fgx.ExplanationGridPlot(context, "x1")
 
 png = plot.to_bytes("png", dpi=200)
 svg = plot.to_bytes("svg")
@@ -136,18 +140,13 @@ print(png[:4])  # b'\x89PNG'
 `figure` returns the backend figure (a matplotlib `Figure` or a plotly `Figure`) for changes fgx does not cover:
 
 ```python
-from fgx.coring import ExplanationContext
-from fgx.coring.configuring import ConfigurationContext
-from fgx.coring.configuring.basing import RegressionBaseConfiguration
-from fgx.datasetting import SyntheticRegressionDatasetAsset
+import fgx
 from fgx.datasetting.synthetic_scenarios import toy_regression_model
-from fgx.explaining import ExplanationGridPlot
 
-data = SyntheticRegressionDatasetAsset("correlation", rng=0).feature_dataframe()
-context = ExplanationContext(
-    ConfigurationContext(RegressionBaseConfiguration(toy_regression_model, data))
-)
-plot = ExplanationGridPlot(context, "x1")
+data = fgx.SyntheticRegressionDatasetAsset("correlation", rng=0).feature_dataframe()
+base = fgx.RegressionBaseConfiguration(toy_regression_model, data)
+context = fgx.ExplanationContext(fgx.ConfigurationContext(base))
+plot = fgx.ExplanationGridPlot(context, "x1")
 
 figure = plot.figure
 figure.suptitle("g(x1, x2) = sin(x1) + x2 on correlated data")

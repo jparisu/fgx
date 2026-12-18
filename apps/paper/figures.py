@@ -8,6 +8,15 @@ matplotlib figure. With ``rng=2`` (:data:`~apps.paper.settings.SEED`) and
 figures. ``fast=True`` uses smaller samples, coarser grids and fixed model
 hyperparameters (see :mod:`apps.paper.settings`).
 
+Two fgx defaults have changed since the figures were drawn (Silverman's
+constant and the units of the normalization factor), so the figures pass three
+published choices explicitly: the Silverman constant ``1.06``
+(:data:`~apps.paper.settings.PUBLISHED_BANDWIDTH_FACTOR`, the
+``bandwidth_factor`` of every grid and feature configuration), the 13 bins of
+the ``hum`` histogram (:data:`~apps.paper.settings.BIKES_HUM_BINS`) and the
+relative normalization-factor line
+(:data:`~apps.paper.settings.RELIABILITY_UNITS`).
+
 Two figure details are set on the matplotlib figure after fgx draws it, as the
 published figures did: the toy figures show no axis numbers, span
 ``+/- pi * (1 + TOY_X_MARGIN)`` and use larger panel letters than column
@@ -40,6 +49,7 @@ from apps.paper.settings import (
     AXIS_LABELS,
     BIKES_CYCLIC,
     BIKES_FEATURES,
+    BIKES_HUM_BINS,
     COL_WIDTH,
     DIST_SHARED_Y,
     FAST_N_SAMPLES,
@@ -63,7 +73,9 @@ from apps.paper.settings import (
     PDP_ICE_ALPHA,
     PENGUINS_FEATURES,
     PENGUINS_LEGEND_CELL,
+    PUBLISHED_BANDWIDTH_FACTOR,
     REAL_STUDY_POINTS,
+    RELIABILITY_UNITS,
     ROW_HEIGHT,
     RUG_SIZE,
     SHOW_CLASS_STD,
@@ -130,6 +142,7 @@ def uniform_pdp(
             ("PDP", {"ice_alpha": PDP_ICE_ALPHA}),
             ("m-PDP", {"ice_alpha": MPDP_ICE_ALPHA}),
         ],
+        bandwidth_factor=PUBLISHED_BANDWIDTH_FACTOR,
         **_toy_options(),
         **_layout(rows=4),
     )
@@ -164,6 +177,7 @@ def non_uniform_pdp(
         ],
         cols="dataset",
         **_comparison_options(datasets["uniform"]),
+        bandwidth_factor=PUBLISHED_BANDWIDTH_FACTOR,
         **_toy_options(),
         **_layout(rows=4),
     )
@@ -206,6 +220,7 @@ def lpdp(
         cols="dataset",
         distribution_pdf=True,
         **_comparison_options(datasets["uniform"]),
+        bandwidth_factor=PUBLISHED_BANDWIDTH_FACTOR,
         **_toy_options(),
         **_layout(rows=4),
     )
@@ -237,6 +252,7 @@ def all_techniques(
         cols="dataset",
         distribution_pdf=True,
         **_comparison_options(datasets["uniform"]),
+        bandwidth_factor=PUBLISHED_BANDWIDTH_FACTOR,
         **_toy_options(),
         **_layout(rows=2),
     )
@@ -278,8 +294,10 @@ def classification_nonuniform(
         ],
         cols="dataset",
         distribution_reliability=not WEIGHTED_STACKED,
+        reliability_units=RELIABILITY_UNITS,
         distribution_shared_y=DIST_SHARED_Y,
         column_titles=list(TOY_COL_TITLES),
+        bandwidth_factor=PUBLISHED_BANDWIDTH_FACTOR,
         **_toy_options(),
         **_layout(rows=4),
     )
@@ -488,7 +506,9 @@ def _toy_x1(fast: bool) -> NumericalFeatureConfiguration:
     samples of its dataset fall.
     """
     points = FAST_STUDY_POINTS if fast else STUDY_POINTS
-    return NumericalFeatureConfiguration("x1", np.linspace(MIN, MAX, points))
+    return NumericalFeatureConfiguration(
+        "x1", np.linspace(MIN, MAX, points), bandwidth_factor=PUBLISHED_BANDWIDTH_FACTOR
+    )
 
 
 def _toy_context(data: DataFrame, fast: bool) -> ExplanationContext:
@@ -595,11 +615,13 @@ def _penguins_figure(
             ),
         ],
         distribution_reliability=not WEIGHTED_STACKED,
+        reliability_units=RELIABILITY_UNITS,
         categorical_features=["island"],
         categorical_smoothing={"island": ISLAND_LAMBDA},
         grid_size=FAST_REAL_STUDY_POINTS if fast else REAL_STUDY_POINTS,
         # Every column is another feature and the island bars are counts.
         shared_y=False,
+        bandwidth_factor=PUBLISHED_BANDWIDTH_FACTOR,
         **_layout(rows=4, legend_cell=PENGUINS_LEGEND_CELL),
     )
     return _save(plot, output_dir, name)
@@ -620,7 +642,10 @@ def _bikes_figure(
     base = RegressionBaseConfiguration(bikes_predictor(model), split[1])
     # The twelve months, with the kernel distance wrapping around December-January.
     month = NumericalFeatureConfiguration(
-        "mnth", np.asarray(MONTHS, dtype=float), period=BIKES_CYCLIC["mnth"]
+        "mnth",
+        np.asarray(MONTHS, dtype=float),
+        period=BIKES_CYCLIC["mnth"],
+        bandwidth_factor=PUBLISHED_BANDWIDTH_FACTOR,
     )
     techniques: list[str | tuple[str, dict[str, Any]]] = [
         ("PDP", {"show_points": True}),
@@ -631,7 +656,8 @@ def _bikes_figure(
         list(BIKES_FEATURES),
         techniques=techniques,
         distribution_pdf=True,
-        feature_bins={"mnth": len(MONTHS)},
+        feature_bins={"mnth": len(MONTHS), "hum": BIKES_HUM_BINS},
+        bandwidth_factor=PUBLISHED_BANDWIDTH_FACTOR,
         grid_size=FAST_REAL_STUDY_POINTS if fast else REAL_STUDY_POINTS,
         **_layout(rows=3),
     )

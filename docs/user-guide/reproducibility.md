@@ -16,21 +16,15 @@ Every fgx function that draws random numbers takes an `rng` argument:
 | a `RandomGenerator` | that generator, which keeps its state between calls |
 
 ```python
-from fgx.datasetting import (
-    BikeSharingDatasetAsset,
-    DatasetPipeline,
-    SklearnModelBuilder,
-    SyntheticRegressionDatasetAsset,
-)
-from fgx.mathing.randoming import RandomGenerator
+import fgx
 
-data = SyntheticRegressionDatasetAsset("correlation", rng=7).feature_dataframe()
-same = SyntheticRegressionDatasetAsset("correlation", rng=7).feature_dataframe()
+data = fgx.SyntheticRegressionDatasetAsset("correlation", rng=7).feature_dataframe()
+same = fgx.SyntheticRegressionDatasetAsset("correlation", rng=7).feature_dataframe()
 print(data.equals(same))  # True
 
-rng = RandomGenerator(2024)
-builder = SklearnModelBuilder.from_preset("random_forest", "regression", rng=rng)
-pipeline = DatasetPipeline(BikeSharingDatasetAsset(), builder, test_size=1 / 3, rng=rng)
+rng = fgx.RandomGenerator(2024)
+builder = fgx.SklearnModelBuilder.from_preset("random_forest", "regression", rng=rng)
+pipeline = fgx.DatasetPipeline(fgx.BikeSharingDatasetAsset(), builder, test_size=1 / 3, rng=rng)
 ```
 
 Passing one generator to several calls draws from it in sequence:
@@ -51,16 +45,15 @@ Where fgx uses the generator:
 Call it once at the top of a script and leave every `rng` at its default:
 
 ```python
-from fgx.datasetting import DatasetPipeline, PenguinsDatasetAsset, SklearnModelBuilder
-from fgx.mathing.randoming import set_seed
+import fgx
 
-set_seed(0)
-builder = SklearnModelBuilder.from_preset("random_forest", "classification")
-first = DatasetPipeline(PenguinsDatasetAsset(), builder, test_size=0.5).fit().test_score()
+fgx.set_seed(0)
+builder = fgx.SklearnModelBuilder.from_preset("random_forest", "classification")
+first = fgx.DatasetPipeline(fgx.PenguinsDatasetAsset(), builder, test_size=0.5).fit().test_score()
 
-set_seed(0)
-builder = SklearnModelBuilder.from_preset("random_forest", "classification")
-second = DatasetPipeline(PenguinsDatasetAsset(), builder, test_size=0.5).fit().test_score()
+fgx.set_seed(0)
+builder = fgx.SklearnModelBuilder.from_preset("random_forest", "classification")
+second = fgx.DatasetPipeline(fgx.PenguinsDatasetAsset(), builder, test_size=0.5).fit().test_score()
 
 print(first == second)  # True
 ```
@@ -74,16 +67,16 @@ Code that runs in several threads should pass its own `RandomGenerator` to each 
 NumPy's `Generator(PCG64(seed))`:
 
 ```python
-from fgx.mathing.randoming import RandomGenerator
+import fgx
 
-rng = RandomGenerator(seed=0)
+rng = fgx.RandomGenerator(seed=0)
 print(rng.uniform(0.0, 1.0, n=3))
 print(rng.truncated_normal(0.0, 1.0, -1.0, 1.0, n=3))  # redraws values outside [-1, 1]
 print(rng.derive_seed())   # an integer, for libraries that take a random_state
 numpy_rng = rng.numpy      # the underlying numpy.random.Generator
 rng.reset()                # back to the state right after seeding
 
-fresh = RandomGenerator(seed=None)  # a seed from the operating system
+fresh = fgx.RandomGenerator(seed=None)  # a seed from the operating system
 print(fresh.seed)                   # print it to reproduce the run later
 ```
 
@@ -92,9 +85,6 @@ Use it in your own functions to follow the same convention.
 
 ## The paper's figures
 
-The synthetic datasets of fgx follow the distributions of the paper,
-but draw each dataset from its own generator,
-so they do not repeat the exact points of the published figures.
-The scripts in `apps/paper/` draw the four datasets in the order of the paper's notebook
-and reproduce the published point clouds, splits and models:
-see [Reproducing the paper](../paper.md).
+The scripts in `apps/paper/` redraw every figure of the paper with its published seed,
+point clouds, splits and models.
+[Reproducing the paper](../paper.md) shows how to run them.

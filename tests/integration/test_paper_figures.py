@@ -2,14 +2,20 @@
 
 The figures are built with ``fast=True`` (small samples, coarse grids, fixed
 model hyperparameters) so the whole module runs in a few seconds; the full
-reproduction is ``python apps/paper/reproduce.py``.
+reproduction is ``python apps/paper/reproduce.py``. The fast figures still use
+the published settings that fgx's defaults no longer give (the Silverman
+constant ``1.06``, the ``hum`` bins and the relative ``K`` line), so their tests
+check that the scripts pin them.
 """
 
 from __future__ import annotations
 
+import inspect
 import math
 import sys
+from collections.abc import Iterator, Mapping
 from pathlib import Path
+from typing import Any
 
 import matplotlib
 
@@ -19,14 +25,16 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 import pytest  # noqa: E402
+from matplotlib.axes import Axes  # noqa: E402
 from matplotlib.figure import Figure  # noqa: E402
+from matplotlib.patches import Rectangle  # noqa: E402
 
 # ``apps`` is not installed with fgx: import it from the repository root.
 _REPOSITORY = Path(__file__).resolve().parents[2]
 if str(_REPOSITORY) not in sys.path:
     sys.path.insert(0, str(_REPOSITORY))
 
-from apps.paper import reproduce  # noqa: E402
+from apps.paper import figures, reproduce  # noqa: E402
 from apps.paper.datasets import (  # noqa: E402
     ISLANDS,
     bikes_split,
@@ -49,8 +57,24 @@ from apps.paper.models import (  # noqa: E402
     fit_penguins_model,
     penguins_predictor,
 )
-from apps.paper.settings import FIGURE_NAMES, SEED  # noqa: E402
+from apps.paper.settings import (  # noqa: E402
+    BIKES_FEATURES,
+    BIKES_HUM_BINS,
+    FIGURE_NAMES,
+    N_SAMPLES,
+    PUBLISHED_BANDWIDTH_FACTOR,
+    RELIABILITY_UNITS,
+    SEED,
+)
+from fgx.coring import ExplanationContext  # noqa: E402
+from fgx.coring.configuring.featuring import NumericalFeatureConfiguration  # noqa: E402
+from fgx.explaining import ExplanationGridPlot  # noqa: E402
+from fgx.mathing.localiting.marginalizing import BinLimits  # noqa: E402
 from fgx.mathing.randoming import RandomGenerator  # noqa: E402
+from fgx.visualizing import MatplotlibCanvas  # noqa: E402
+
+FigureBuild = tuple[Figure, ExplanationGridPlot, dict[str, Any]]
+"""A drawn paper figure, its grid plot and the arguments its function built the plot with."""
 
 
 def _notebook_toy_datasets(n: int, seed: int) -> list[pd.DataFrame]:
@@ -93,6 +117,63 @@ def penguins_data() -> tuple[pd.DataFrame, pd.DataFrame, pd.Series, pd.Series]:
 def bikes_data() -> tuple[pd.DataFrame, pd.DataFrame, pd.Series, pd.Series]:
     """The published bike-sharing split."""
     return bikes_split(rng=SEED)
+
+
+@pytest.fixture(scope="module")
+def fast_builds() -> Iterator[dict[str, FigureBuild]]:
+    """Draw every paper figure once in fast mode, keeping its grid plot and arguments."""
+    with pytest.MonkeyPatch.context() as patch:
+        builds = {name: _draw_recording_the_grid(name, patch) for name in FIGURE_NAMES}
+    yield builds
+    for figure, _, _ in builds.values():
+        plt.close(figure)
+
+
+def _draw_recording_the_grid(name: str, patch: pytest.MonkeyPatch) -> FigureBuild:
+    """Draw a fast paper figure and return it with its grid plot and arguments."""
+    signature = inspect.signature(ExplanationGridPlot)
+    calls: list[tuple[ExplanationGridPlot, dict[str, Any]]] = []
+
+    def record(*args: Any, **kwargs: Any) -> ExplanationGridPlot:
+        plot = ExplanationGridPlot(*args, **kwargs)
+        calls.append((plot, dict(signature.bind(*args, **kwargs).arguments)))
+        return plot
+
+    patch.setattr(figures, "ExplanationGridPlot", record)
+    figure = make_figure(name, fast=True, rng=SEED)
+    ((plot, arguments),) = calls
+    return figure, plot, arguments
+
+
+def _contexts(arguments: dict[str, Any]) -> list[ExplanationContext]:
+    """Return the explanation context of every column dataset of a grid plot."""
+    source = arguments["source"]
+    return list(source.values()) if isinstance(source, Mapping) else [source]
+
+
+def _column_values(arguments: dict[str, Any], column: int, feature: str) -> np.ndarray:
+    """Return the values of ``feature`` in the dataset drawn in a grid column."""
+    contexts = _contexts(arguments)
+    context = contexts[column] if len(contexts) > 1 else contexts[0]
+    return np.asarray(context.configuration_context.base_configuration.dataset[feature], float)
+
+
+def _distribution_axes(plot: ExplanationGridPlot, column: int) -> Axes:
+    """Return the matplotlib axes of a distribution cell."""
+    canvas = plot.panel().distribution_cell(column)
+    assert isinstance(canvas, MatplotlibCanvas)
+    return canvas.ax()
+
+
+def _published_bin_count(values: np.ndarray) -> int:
+    """Return the histogram bins of the published figures: ``round(range / h)``, ``h`` with 1.06."""
+    width = float(1.06 * values.std(ddof=1) * values.size ** (-1.0 / 5.0))
+    return round(float(np.ptp(values)) / width)
+
+
+def _default_bin_count(values: np.ndarray) -> int:
+    """Return the histogram bins fgx draws by default (Silverman's exact constant)."""
+    return len(BinLimits.from_silverman_bins(values.reshape(-1, 1)).limits[0]) - 1
 
 
 # ----------------------------------------------------------------------
@@ -218,7 +299,7 @@ def test_penguins_split_has_the_published_sizes(
     x_train, x_test, y_train, y_test = penguins_data
 
     assert (len(x_train), len(x_test), len(y_train), len(y_test)) == (171, 171, 171, 171)
-    assert x_test["island"].map(type).eq(str).all()
+    assert all(isinstance(island, str) for island in x_test["island"])
     assert list(x_test.index) == list(range(171))
 
 
@@ -271,7 +352,7 @@ def test_bikes_split_depends_on_the_seed() -> None:
 
 def test_bikes_split_rejects_an_invalid_rng() -> None:
     with pytest.raises(TypeError):
-        bikes_split(rng=True)  # type: ignore[arg-type]
+        bikes_split(rng=True)
 
 
 # ----------------------------------------------------------------------
@@ -456,12 +537,12 @@ def test_toy_classifier_rejects_a_missing_feature() -> None:
 
 
 @pytest.mark.parametrize("name", FIGURE_NAMES)
-def test_every_paper_figure_in_fast_mode(name: str) -> None:
-    figure = make_figure(name, fast=True, rng=SEED)
+def test_every_paper_figure_in_fast_mode(name: str, fast_builds: dict[str, FigureBuild]) -> None:
+    figure, plot, _ = fast_builds[name]
 
     assert isinstance(figure, Figure)
+    assert figure is plot.figure
     assert len(figure.get_axes()) >= 4
-    plt.close(figure)
 
 
 def test_fast_toy_figure_is_saved(tmp_path: Path) -> None:
@@ -500,6 +581,113 @@ def test_every_paper_figure_has_a_function() -> None:
 def test_make_figure_rejects_an_unknown_name() -> None:
     with pytest.raises(ValueError, match="unknown figure"):
         make_figure("bikes_svm", fast=True)
+
+
+# ----------------------------------------------------------------------
+# Published settings that fgx's defaults no longer give
+# ----------------------------------------------------------------------
+
+
+def test_published_bandwidth_factor_restores_the_rounded_silverman_constant() -> None:
+    exact = (4.0 / 3.0) ** (1.0 / 5.0)
+
+    assert exact * PUBLISHED_BANDWIDTH_FACTOR == pytest.approx(1.06, rel=1e-12)
+    assert 1.0 < PUBLISHED_BANDWIDTH_FACTOR < 1.001
+
+
+@pytest.mark.parametrize("name", FIGURE_NAMES)
+def test_every_figure_builds_its_kernels_with_the_published_factor(
+    name: str, fast_builds: dict[str, FigureBuild]
+) -> None:
+    _, _, arguments = fast_builds[name]
+
+    # The grid builds the configuration of every feature the scripts leave to it.
+    assert arguments["bandwidth_factor"] == PUBLISHED_BANDWIDTH_FACTOR
+    configured = [
+        configuration
+        for context in _contexts(arguments)
+        for configuration in context.configuration_context.feature_configurations
+        if isinstance(configuration, NumericalFeatureConfiguration)
+    ]
+    assert all(item.bandwidth_factor == PUBLISHED_BANDWIDTH_FACTOR for item in configured)
+
+
+@pytest.mark.parametrize(
+    ("name", "column", "feature"),
+    [("lpdp", 0, "x1"), ("all", 2, "x1"), ("bikes_all", 0, "temp"), ("bikes_knn", 1, "hum")],
+)
+def test_kde_line_has_the_published_silverman_width(
+    name: str, column: int, feature: str, fast_builds: dict[str, FigureBuild]
+) -> None:
+    _, plot, arguments = fast_builds[name]
+    data = _column_values(arguments, column, feature)
+    width = 1.06 * data.std(ddof=1) * data.size ** (-1.0 / 5.0)
+
+    (line,) = _distribution_axes(plot, column).lines
+    x = np.asarray(line.get_xdata(), dtype=float)
+    gaussians = np.exp(-0.5 * ((x[:, None] - data[None, :]) / width) ** 2)
+    expected = gaussians.mean(axis=1) / (width * math.sqrt(2.0 * math.pi))
+    np.testing.assert_allclose(np.asarray(line.get_ydata(), dtype=float), expected, rtol=1e-9)
+
+
+@pytest.mark.parametrize("name", ["bikes_all", "bikes_mlp", "bikes_knn"])
+def test_bikes_hum_histogram_has_the_published_bins(
+    name: str, fast_builds: dict[str, FigureBuild]
+) -> None:
+    _, plot, arguments = fast_builds[name]
+
+    assert arguments["feature_bins"]["hum"] == BIKES_HUM_BINS == 13
+    assert len(_distribution_axes(plot, BIKES_FEATURES.index("hum")).patches) == 13
+
+
+def test_bikes_hum_bins_are_the_published_rule_not_the_default(
+    bikes_data: tuple[pd.DataFrame, pd.DataFrame, pd.Series, pd.Series],
+) -> None:
+    hum = bikes_data[1]["hum"].to_numpy(dtype=float)
+
+    assert _published_bin_count(hum) == BIKES_HUM_BINS
+    assert _default_bin_count(hum) == BIKES_HUM_BINS + 1
+
+
+@pytest.mark.parametrize(
+    ("dataset", "feature"),
+    [
+        ("uniform", "x1"),
+        ("non_uniform_x2", "x1"),
+        ("non_uniform_x1", "x1"),
+        ("correlation", "x1"),
+        ("penguins", "bill_length_mm"),
+        ("penguins", "flipper_length_mm"),
+        ("bikes", "temp"),
+    ],
+)
+def test_every_other_histogram_keeps_the_published_bins_by_default(
+    dataset: str,
+    feature: str,
+    penguins_data: tuple[pd.DataFrame, pd.DataFrame, pd.Series, pd.Series],
+    bikes_data: tuple[pd.DataFrame, pd.DataFrame, pd.Series, pd.Series],
+) -> None:
+    # The toy rows cover the m-PDP bins too: they are the histogram bins of x1.
+    frames = {"penguins": penguins_data[1], "bikes": bikes_data[1]}
+    frame = frames[dataset] if dataset in frames else toy_datasets(N_SAMPLES, rng=SEED)[dataset]
+    values = frame[feature].to_numpy(dtype=float)
+
+    assert _default_bin_count(values) == _published_bin_count(values)
+
+
+@pytest.mark.parametrize(
+    "name", ["classification_nonuniform", "penguins", "penguins_mlp", "penguins_knn"]
+)
+def test_k_line_is_drawn_relative_as_published(
+    name: str, fast_builds: dict[str, FigureBuild]
+) -> None:
+    _, plot, arguments = fast_builds[name]
+    axes = _distribution_axes(plot, 0)
+    tallest = max(bar.get_height() for bar in axes.patches if isinstance(bar, Rectangle))
+
+    assert arguments["reliability_units"] == RELIABILITY_UNITS == "relative"
+    (line,) = axes.lines
+    assert float(np.nanmax(np.asarray(line.get_ydata(), dtype=float))) == pytest.approx(tallest)
 
 
 # ----------------------------------------------------------------------

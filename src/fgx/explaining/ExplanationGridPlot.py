@@ -92,6 +92,8 @@ if TYPE_CHECKING:
     from plotly.graph_objects import Figure as PlotlyFigure
 
 _DEFAULT_TECHNIQUES = ["PDP", "l-PDP", "m-PDP"]
+_RELIABILITY_UNITS = ("auto", "count", "relative")
+"""Units of the distribution-row normalization-factor line (``reliability_units``)."""
 _CELL_WIDTH = 4.0
 """Default width (inches) of one column."""
 _CELL_HEIGHT = 2.4
@@ -171,6 +173,7 @@ class ExplanationGridPlot:
         column_titles: Sequence[str] | None = None,
         title_font_size: float | None = None,
         legend_cell: tuple[int, int] | str | None = "auto",
+        reliability_units: str = "auto",
     ) -> None:
         r"""Configure the grid plot.
 
@@ -191,11 +194,8 @@ class ExplanationGridPlot:
                 such as a cyclic kernel).
             distribution_reliability: Overlay the l-PDP normalization factor
                 ``K_{x_S} = sum_i K(x_S, x_S^(i))`` (paper Eq. (7)) on the
-                distribution row of a numerical feature. With a kernel ``"kernel"``
-                locality ``K ~= N p(x_S)``, so the line is drawn in the units of
-                the bars: the expected count of a bin (``K`` times the bin width),
-                or a density (``K / N``) with ``distribution_pdf``. With another
-                locality it is drawn relative, peaking at the tallest bar.
+                distribution row of a numerical feature, in the units chosen by
+                ``reliability_units``.
             distribution_shared_y: Give every distribution cell the same y range
                 (scaled to the tallest bar across all columns). Only meaningful
                 when the columns share a feature (e.g. ``cols="dataset"``); leave
@@ -293,6 +293,16 @@ class ExplanationGridPlot:
                 per-cell legends are removed. ``"auto"`` (default) uses the
                 top-right cell ``(0, -1)``; nothing is drawn when no technique
                 labels a series. ``None`` keeps each technique's own legend.
+            reliability_units: Units of the ``distribution_reliability`` line.
+                ``"count"``: the absolute ``K_{x_S}``, which with a kernel is
+                ``K ~= N p(x_S)``, drawn in the units of the bars: the expected
+                count of a bin (``K`` times the bin width), or a density
+                (``K / N``) with ``distribution_pdf``. It needs the ``"kernel"``
+                locality to be a kernel (it is by default). ``"relative"``:
+                ``K / max K``, drawn with its peak at the tallest bar. ``"auto"``
+                (default): ``"count"`` when the ``"kernel"`` locality is a kernel,
+                ``"relative"`` otherwise (e.g. a ``localities`` override with
+                bins).
 
         Raises:
             TypeError: If a text, tick, period, smoothing, locality, panel label,
@@ -303,9 +313,9 @@ class ExplanationGridPlot:
                 ``cols`` is not supported, a feature or technique is unknown, a
                 period or smoothing is out of range, a feature is both cyclic
                 and categorical, a locality is not one-dimensional,
-                ``grid_size`` is below 2, ``kernel`` is unknown,
-                ``bandwidth_factor`` is not positive, or the panel labels,
-                column titles or legend cell do not match the grid.
+                ``grid_size`` is below 2, ``kernel`` or ``reliability_units``
+                is unknown, ``bandwidth_factor`` is not positive, or the panel
+                labels, column titles or legend cell do not match the grid.
         """
         validate_font_size("axis_font_size", axis_font_size)
         validate_font_size("legend_font_size", legend_font_size)
@@ -322,6 +332,9 @@ class ExplanationGridPlot:
         self._grid_size = validate_grid_size(grid_size)
         self._kernel = validate_choice("kernel", kernel, NumericalFeatureConfiguration.KERNELS)
         self._bandwidth_factor = validate_bandwidth_factor(bandwidth_factor)
+        self._reliability_units = validate_choice(
+            "reliability_units", reliability_units, _RELIABILITY_UNITS
+        )
         self._periods = resolve_cyclic_features(cyclic_features)
         self._smoothing, self._feature_smoothing = resolve_categorical_smoothing(
             categorical_smoothing
@@ -377,9 +390,11 @@ class ExplanationGridPlot:
 
         Raises:
             ValueError: If more than the two bound dimensions vary, the class
-                selector names no class of a model, or a feature cannot get its
+                selector names no class of a model, a feature cannot get its
                 configuration (e.g. a categorical feature in ``cyclic_features``,
-                or a smoothing above ``(gamma - 1) / gamma``).
+                or a smoothing above ``(gamma - 1) / gamma``), or
+                ``reliability_units="count"`` draws the line of a numerical
+                feature whose ``"kernel"`` locality is not a kernel.
             ImportError: If the plotly backend is selected without plotly.
         """
         binding = self._build_binding()
@@ -692,16 +707,39 @@ class ExplanationGridPlot:
     ) -> tuple[np.ndarray, np.ndarray, str]:
         """Return the normalization-factor line ``(x, values, units)``.
 
-        With a kernel ``"kernel"`` locality (a one-dimensional density) it is the
-        absolute ``K_{x_S}`` in ``"count"`` units (``K ~= N p(x_S)``); otherwise
-        the relative ``K / max K`` (``"relative"`` units).
+        In ``"count"`` units it is the absolute ``K_{x_S}`` (``K ~= N p(x_S)``
+        with a kernel ``"kernel"`` locality, a one-dimensional density); in
+        ``"relative"`` units ``K / max K``.
         """
+        units = self._resolve_reliability_units(dataset_label, feature)
         summary = self._summary(dataset_label, feature, "kernel", None)
         x = np.asarray(summary.feature_values(), dtype=float)
+        if units == "count":
+            return x, summary.normalization_factor(), units
+        return x, summary.reliability(), units
+
+    def _resolve_reliability_units(self, dataset_label: str, feature: str) -> str:
+        """Return the units (``"count"`` or ``"relative"``) of a feature's K line.
+
+        ``"auto"`` is ``"count"`` when the feature's ``"kernel"`` locality is a
+        kernel and ``"relative"`` otherwise.
+
+        Raises:
+            ValueError: If ``reliability_units`` is ``"count"`` and the
+                ``"kernel"`` locality is not a kernel (``K`` is then no density).
+        """
         registry = self._feature_context(dataset_label, feature).locality_context.registry
-        if isinstance(registry.get("kernel"), DegeneratedKernel):
-            return x, summary.normalization_factor(), "count"
-        return x, summary.reliability(), "relative"
+        locality = registry.get("kernel")
+        is_kernel = isinstance(locality, DegeneratedKernel)
+        if self._reliability_units == "auto":
+            return "count" if is_kernel else "relative"
+        if self._reliability_units == "count" and not is_kernel:
+            raise ValueError(
+                "reliability_units='count' needs the 'kernel' locality to be a kernel, "
+                f"but feature {feature!r} uses a {type(locality).__name__}; "
+                "use 'relative' or 'auto'"
+            )
+        return self._reliability_units
 
     # ------------------------------------------------------------------
     # Ticks, legends, titles and panel labels

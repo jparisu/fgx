@@ -20,16 +20,14 @@ A numerical feature is explained at `grid_size` evenly spaced values
 (100 by default) between its smallest and largest observed value.
 
 ```python
-from fgx.coring import ExplanationContext
-from fgx.coring.configuring import ConfigurationContext
-from fgx.datasetting import BikeSharingDatasetAsset, DatasetPipeline, SklearnModelBuilder
-from fgx.explaining import ExplanationGridPlot
+import fgx
 
-builder = SklearnModelBuilder.from_preset("random_forest", "regression", rng=0)
-pipeline = DatasetPipeline(BikeSharingDatasetAsset(), builder, test_size=1 / 3, rng=0).fit()
-context = ExplanationContext(ConfigurationContext(pipeline.base_configuration()))
+dataset = fgx.BikeSharingDatasetAsset()
+builder = fgx.SklearnModelBuilder.from_preset("random_forest", "regression", rng=0)
+pipeline = fgx.DatasetPipeline(dataset, builder, test_size=1 / 3, rng=0).fit()
+context = fgx.ExplanationContext(fgx.ConfigurationContext(pipeline.base_configuration()))
 
-ExplanationGridPlot(context, ["temp", "windspeed"], grid_size=40).save("coarse_grid.png")
+fgx.ExplanationGridPlot(context, ["temp", "windspeed"], grid_size=40).save("coarse_grid.png")
 ```
 
 A larger grid gives smoother curves and calls the model more often:
@@ -45,16 +43,14 @@ A numeric column can hold categories too, such as a product code or the year.
 Declare it with `categorical_features`:
 
 ```python
-from fgx.coring import ExplanationContext
-from fgx.coring.configuring import ConfigurationContext
-from fgx.datasetting import BikeSharingDatasetAsset, DatasetPipeline, SklearnModelBuilder
-from fgx.explaining import ExplanationGridPlot
+import fgx
 
-builder = SklearnModelBuilder.from_preset("random_forest", "regression", rng=0)
-pipeline = DatasetPipeline(BikeSharingDatasetAsset(), builder, test_size=1 / 3, rng=0).fit()
-context = ExplanationContext(ConfigurationContext(pipeline.base_configuration()))
+dataset = fgx.BikeSharingDatasetAsset()
+builder = fgx.SklearnModelBuilder.from_preset("random_forest", "regression", rng=0)
+pipeline = fgx.DatasetPipeline(dataset, builder, test_size=1 / 3, rng=0).fit()
+context = fgx.ExplanationContext(fgx.ConfigurationContext(pipeline.base_configuration()))
 
-plot = ExplanationGridPlot(
+plot = fgx.ExplanationGridPlot(
     context,
     ["season", "yr"],
     techniques=["PDP", "l-PDP"],
@@ -95,16 +91,14 @@ Set \(\lambda\) for every categorical feature with a number,
 or per feature with a mapping:
 
 ```python
-from fgx.coring import ExplanationContext
-from fgx.coring.configuring import ConfigurationContext
-from fgx.datasetting import BikeSharingDatasetAsset, DatasetPipeline, SklearnModelBuilder
-from fgx.explaining import ExplanationGridPlot
+import fgx
 
-builder = SklearnModelBuilder.from_preset("random_forest", "regression", rng=0)
-pipeline = DatasetPipeline(BikeSharingDatasetAsset(), builder, test_size=1 / 3, rng=0).fit()
-context = ExplanationContext(ConfigurationContext(pipeline.base_configuration()))
+dataset = fgx.BikeSharingDatasetAsset()
+builder = fgx.SklearnModelBuilder.from_preset("random_forest", "regression", rng=0)
+pipeline = fgx.DatasetPipeline(dataset, builder, test_size=1 / 3, rng=0).fit()
+context = fgx.ExplanationContext(fgx.ConfigurationContext(pipeline.base_configuration()))
 
-plot = ExplanationGridPlot(
+plot = fgx.ExplanationGridPlot(
     context,
     ["season", "weather"],
     techniques=["PDP", "l-PDP"],
@@ -122,16 +116,14 @@ Months, weekdays, hours and angles wrap around: December is next to January.
 Give the period of each cyclic feature in `cyclic_features`:
 
 ```python
-from fgx.coring import ExplanationContext
-from fgx.coring.configuring import ConfigurationContext
-from fgx.datasetting import BikeSharingDatasetAsset, DatasetPipeline, SklearnModelBuilder
-from fgx.explaining import ExplanationGridPlot
+import fgx
 
-builder = SklearnModelBuilder.from_preset("random_forest", "regression", rng=0)
-pipeline = DatasetPipeline(BikeSharingDatasetAsset(), builder, test_size=1 / 3, rng=0).fit()
-context = ExplanationContext(ConfigurationContext(pipeline.base_configuration()))
+dataset = fgx.BikeSharingDatasetAsset()
+builder = fgx.SklearnModelBuilder.from_preset("random_forest", "regression", rng=0)
+pipeline = fgx.DatasetPipeline(dataset, builder, test_size=1 / 3, rng=0).fit()
+context = fgx.ExplanationContext(fgx.ConfigurationContext(pipeline.base_configuration()))
 
-plot = ExplanationGridPlot(
+plot = fgx.ExplanationGridPlot(
     context,
     ["mnth", "weekday"],
     techniques=["l-PDP-std"],
@@ -148,11 +140,12 @@ The grid stays the same as for a numerical feature.
 
 The bike-sharing asset declares its cyclic features in its metadata,
 so you can pass them on without typing the periods:
+`ExplanationGridPlot(..., cyclic_features=metadata.cyclic_features)`.
 
 ```python
-from fgx.datasetting import BikeSharingDatasetAsset
+import fgx
 
-metadata = BikeSharingDatasetAsset().metadata()
+metadata = fgx.BikeSharingDatasetAsset().metadata()
 print(dict(metadata.cyclic_features))  # {'mnth': 12.0, 'weekday': 7.0}
 print(metadata.categorical_features)   # ('season', 'holiday', 'workday', 'weather')
 ```
@@ -167,33 +160,27 @@ The plot then uses them as they are.
 ```python
 import numpy as np
 
-from fgx.coring import ExplanationContext
-from fgx.coring.configuring import ConfigurationContext
-from fgx.coring.configuring.featuring import (
-    CategoricalFeatureConfiguration,
-    NumericalFeatureConfiguration,
-)
-from fgx.datasetting import BikeSharingDatasetAsset, DatasetPipeline, SklearnModelBuilder
-from fgx.explaining import ExplanationGridPlot
+import fgx
 
-builder = SklearnModelBuilder.from_preset("random_forest", "regression", rng=0)
-pipeline = DatasetPipeline(BikeSharingDatasetAsset(), builder, test_size=1 / 3, rng=0).fit()
+dataset = fgx.BikeSharingDatasetAsset()
+builder = fgx.SklearnModelBuilder.from_preset("random_forest", "regression", rng=0)
+pipeline = fgx.DatasetPipeline(dataset, builder, test_size=1 / 3, rng=0).fit()
 base = pipeline.base_configuration()
 
-month = NumericalFeatureConfiguration("mnth", np.arange(1, 13), period=12)  # whole months only
-season = CategoricalFeatureConfiguration.from_default(base.dataset, "season", smoothing=0.0)
-temp = NumericalFeatureConfiguration.from_default(base.dataset, "temp", n_points=50)
+month = fgx.NumericalFeatureConfiguration("mnth", np.arange(1, 13), period=12)  # whole months
+season = fgx.CategoricalFeatureConfiguration.from_default(base.dataset, "season", smoothing=0.0)
+temp = fgx.NumericalFeatureConfiguration.from_default(base.dataset, "temp", n_points=50)
 
-context = ExplanationContext(ConfigurationContext(base, [month, season, temp]))
-ExplanationGridPlot(context, ["mnth", "season", "temp"]).save("configured.png")
+context = fgx.ExplanationContext(fgx.ConfigurationContext(base, [month, season, temp]))
+fgx.ExplanationGridPlot(context, ["mnth", "season", "temp"]).save("configured.png")
 ```
 
 | Configuration | Grid | Options |
 |---------------|------|---------|
-| `NumericalFeatureConfiguration(feature, values, period=None)` | the values you give | `period` makes it cyclic |
-| `NumericalFeatureConfiguration.from_default(data, feature)` | `n_points` evenly spaced values (100), or the midpoints of `n_bins` bins | `period` |
+| `NumericalFeatureConfiguration(feature, values)` | the values you give | `period` makes it cyclic; `kernel` and `bandwidth_factor` shape its l-PDP kernel ([Kernels](kernels.md#other-kernels)) |
+| `NumericalFeatureConfiguration.from_default(data, feature)` | `n_points` evenly spaced values (100), or the midpoints of `n_bins` bins | the same as above |
 | `CategoricalFeatureConfiguration(feature, categories, smoothing=0.1)` | the categories you give, in that order | `smoothing` is \(\lambda\) |
-| `CategoricalFeatureConfiguration.from_default(data, feature)` | the observed categories, sorted | `smoothing` |
+| `CategoricalFeatureConfiguration.from_default(data, feature)` | the observed categories, sorted when they can be | `smoothing` |
 
 A context that studies several features at once computes their joint l-PDP:
 the kernel is the product of one kernel per feature.

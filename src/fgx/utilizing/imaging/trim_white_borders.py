@@ -115,7 +115,7 @@ def trim_white_borders(
 
     try:
         from PIL import Image as pil_image
-    except ModuleNotFoundError as exc:  # pragma: no cover - needs Pillow absent
+    except ModuleNotFoundError as exc:
         raise ModuleNotFoundError(_PILLOW_MISSING_MESSAGE) from exc
 
     source: Image

@@ -612,6 +612,9 @@ from fgx.mathing.localiting.kerneling import (  # noqa: E402
 from fgx.mathing.localiting.kerneling import (  # noqa: E402
     GaussianKernel as _GaussianKernel,
 )
+from fgx.mathing.localiting.marginalizing import (  # noqa: E402
+    MarginalLocality as _MarginalLocality,
+)
 
 
 def _month_context(calls: list[int] | None = None) -> ExplanationContext:
@@ -1168,6 +1171,82 @@ def test_reliability_line_is_relative_without_a_kernel(
     _, values, units = plot._reliability_curve("dataset", "x1")
     assert units == "relative"
     assert float(_np.max(values)) == pytest.approx(1.0)
+
+
+def _marginal_x1() -> _MarginalLocality:
+    """Return a one-dimensional bin locality over the ``x1`` range (not a kernel)."""
+    return _MarginalLocality([_np.linspace(0.0, 6.0, 4)], dimension_independence="multiplication")
+
+
+def test_reliability_units_relative_peaks_at_the_tallest_bar_with_the_kernel(
+    regression_context: ExplanationContext,
+) -> None:
+    plot = ExplanationGridPlot(
+        regression_context,
+        features="x1",
+        techniques=["PDP"],
+        distribution_reliability=True,
+        reliability_units="relative",
+    ).render()
+    _, values, units = plot._reliability_curve("dataset", "x1")
+    summary = plot._summary("dataset", "x1", "kernel", None)
+    axes = plot.panel().distribution_cell(0).ax()  # type: ignore[union-attr]
+    tallest = max(patch.get_height() for patch in axes.patches)
+    assert units == "relative"
+    _np.testing.assert_allclose(values, summary.reliability())
+    assert float(_np.nanmax(axes.lines[-1].get_ydata())) == pytest.approx(tallest)
+
+
+def test_reliability_units_count_draws_the_expected_count_of_a_bin(
+    regression_context: ExplanationContext,
+) -> None:
+    plot = ExplanationGridPlot(
+        regression_context,
+        features="x1",
+        techniques=["PDP"],
+        distribution_reliability=True,
+        reliability_units="count",
+        feature_bins={"x1": 4},
+    ).render()
+    summary = plot._summary("dataset", "x1", "kernel", None)
+    line = plot.panel().distribution_cell(0).ax().lines[-1]  # type: ignore[union-attr]
+    # Four equal bins over [0, 6]: K times the bin width 1.5.
+    _np.testing.assert_allclose(line.get_ydata(), summary.normalization_factor() * 1.5)
+
+
+def test_reliability_units_count_is_unused_without_the_reliability_line(
+    regression_context: ExplanationContext,
+) -> None:
+    plot = ExplanationGridPlot(
+        regression_context,
+        features="x1",
+        techniques=["PDP"],
+        reliability_units="count",
+        localities={"kernel": _marginal_x1()},
+    ).render()
+    assert len(plot.panel().distribution_cell(0).ax().lines) == 0  # type: ignore[union-attr]
+
+
+def test_unknown_reliability_units_raise_on_construction_with_the_choices(
+    regression_context: ExplanationContext,
+) -> None:
+    with pytest.raises(ValueError, match="one of 'auto', 'count', 'relative', got 'percent'"):
+        ExplanationGridPlot(regression_context, features="x1", reliability_units="percent")
+
+
+def test_reliability_units_count_without_a_kernel_raises_on_render(
+    regression_context: ExplanationContext,
+) -> None:
+    plot = ExplanationGridPlot(
+        regression_context,
+        features="x1",
+        techniques=["PDP"],
+        distribution_reliability=True,
+        reliability_units="count",
+        localities={"kernel": _marginal_x1()},
+    )
+    with pytest.raises(ValueError, match="'count' needs the 'kernel' locality to be a kernel"):
+        plot.render()
 
 
 @pytest.mark.plotly

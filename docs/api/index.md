@@ -12,22 +12,50 @@ Most users only need `fgx.coring`, `fgx.explaining` and, for the bundled data an
 | [`fgx.visualizing`](visualizing.md) | Backend-agnostic drawing on matplotlib and plotly. | `Line`, `MatplotlibCanvas`, `PlotlyCanvas` |
 | [`fgx.validating`](validating.md) | Measures how well a locality predicts the model on held-out rows. | `ValidationSuite`, `ValidationRunner` |
 | [`fgx.utilizing`](utilizing.md) | Registries and an image helper. | `GenericRegistry`, `trim_white_borders` |
-| [`fgx.applying`](applying.md) | The runner behind the command line and the web app. | `ApplicationConfiguration`, `run_application`, `read_table` |
+| [`fgx.applying`](applying.md) | One call from data to figure: the engine of the command line and the web app. | `run_application`, `ApplicationConfiguration`, `read_table`, `json_api` |
 | [`fgx.commanding`](commanding.md) | The `fgx` command line. | `main` |
 
-The packages depend on each other in one direction:
-`mathing` and `utilizing` at the bottom, then `coring` and `visualizing`,
-then `explaining`, `datasetting` and `validating`,
-then `applying`, which uses `explaining` and `datasetting`,
-and `commanding` on top of `applying`.
-`visualizing` knows nothing about explanations.
+## Layers
 
-Each class lives in a module of the same name,
-so its full path repeats the name: `fgx.coring.ExplanationContext.ExplanationContext`.
-Import it from its package:
+The packages depend on each other in one direction, from the bottom up:
+
+1. `mathing` and `utilizing`: numbers and helpers, with no knowledge of models or plots.
+2. `coring` (explanations) and `visualizing` (drawing). Neither knows about the other.
+3. `explaining`, which draws the explanations of `coring` with `visualizing`;
+   `datasetting`, which feeds `coring` with data and models;
+   and `validating`, which scores the localities of `coring` on held-out rows.
+4. `applying`, which chains `datasetting` and `explaining` into one call.
+5. `commanding`, the command line on top of `applying`.
+   The [web app](../web-app.md) calls `applying` through its JSON interface.
+
+## Importing
+
+The most used classes and functions are also available from the top-level package,
+and load on first use:
 
 ```python
-from fgx.coring import ExplanationContext
+import fgx
 from fgx.explaining import ExplanationGridPlot
-from fgx.mathing.localiting.kerneling import NormalizedGaussianKernel
+
+print(fgx.__version__)
+print(fgx.ExplanationGridPlot is ExplanationGridPlot)  # True: the same class
+```
+
+They are `ExplanationContext`, `ConfigurationContext`, `FGXplanation`,
+the base and feature configurations, `ExplanationSummary`,
+`ExplanationGridPlot` and `FeatureDistributionSurfacePlot`,
+the localities and kernels with `Bandwidth`, `RandomGenerator` and `set_seed`,
+the dataset assets, model builders and catalog functions with `DatasetPipeline`,
+and `run_application` with `ApplicationConfiguration`.
+`dir(fgx)` lists them.
+
+Everything else is imported from its package.
+Each class lives in a module of the same name,
+so its full path repeats the name (`fgx.coring.ExplanationContext.ExplanationContext`),
+but every package exports its classes:
+
+```python
+from fgx.explaining import TechniqueRegistry
+from fgx.mathing.localiting import silverman_bandwidth
+from fgx.visualizing import Line, MatplotlibCanvas
 ```

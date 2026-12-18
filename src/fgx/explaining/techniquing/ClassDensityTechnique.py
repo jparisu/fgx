@@ -30,7 +30,9 @@ class ClassDensityTechnique(Technique):
     """Draw, per predicted class, a smooth KDE of the study feature.
 
     Each class contributes a filled density curve weighted by its share of the
-    data. All curves are normalized by the single largest density so the tallest
+    data. Each KDE is Gaussian with the rule-of-thumb width
+    ``1.06 * std * n ** (-1 / 5)`` (population ``std``), independent of the
+    l-PDP bandwidth. All curves are normalized by the single largest density so the tallest
     peak reaches the top; the y axis then carries no meaningful scale and its
     ticks are hidden. A class-color legend is added. For a categorical study
     feature the KDE is replaced by a stacked histogram of the class membership
@@ -218,6 +220,9 @@ class ClassDensityTechnique(Technique):
 
 
 def _kde(samples: np.ndarray, grid: np.ndarray) -> np.ndarray:
+    # Descriptive class density for the header row, not the l-PDP kernel: a plain
+    # Gaussian KDE with the rounded rule-of-thumb width 1.06 * std(ddof=0) * n^(-1/5).
+    # It is kept as published so the penguins figures of the paper do not change.
     samples = np.asarray(samples, dtype=float)
     n = samples.size
     if n == 0:
