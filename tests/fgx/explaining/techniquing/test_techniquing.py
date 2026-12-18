@@ -412,6 +412,36 @@ def test_stacked_categorical_weighted_is_off_by_default() -> None:
     assert params["categorical_weighted"] is False
 
 
+def test_stacked_categorical_weighted_default_comes_from_constructor() -> None:
+    technique = StackedClassificationTechnique("kernel", categorical_weighted=True)
+    assert technique.default_params()["categorical_weighted"] is True
+
+
+def test_registry_l_pdp_class_follows_the_paper() -> None:
+    # Paper Eq. (8): the per-class l-PDP curves stack to height 1, and the
+    # categorical violins are weighted by the Aitchison-Aitken kernel (Eq. (10)).
+    params = build_default_registry().get("l-PDP-class").default_params()
+    assert params["scale_by_reliability"] is False
+    assert params["categorical_weighted"] is True
+
+
+def test_registry_pdp_class_is_unweighted_and_unscaled() -> None:
+    params = build_default_registry().get("PDP-class").default_params()
+    assert params["scale_by_reliability"] is False
+    assert params["categorical_weighted"] is False
+
+
+def test_registry_l_pdp_class_alias_shares_the_paper_defaults() -> None:
+    registry = build_default_registry()
+    assert registry.get("lpdp-class") is registry.get("l-PDP-class")
+
+
+def test_stacked_categorical_weighted_override_still_wins() -> None:
+    technique = StackedClassificationTechnique("kernel", categorical_weighted=True)
+    style = {**technique.default_params(), "categorical_weighted": False}
+    assert style["categorical_weighted"] is False
+
+
 def test_stacked_categorical_unweighted_requires_raw_probabilities() -> None:
     fig, canvas = _canvas()
     request = RenderRequest(

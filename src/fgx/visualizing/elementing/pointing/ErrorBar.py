@@ -54,6 +54,17 @@ class ErrorBar(DataPlotter):
         canvas: MatplotlibCanvas,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
+        """Draw the points and their error bars with ``Axes.errorbar``.
+
+        Args:
+            canvas: Target matplotlib canvas.
+            params: Optional call-site styling (a :class:`ErrorBarParameter` or a dict of
+                its attributes) overriding the stored params.
+
+        Raises:
+            KeyError: If a ``params`` dict names an unknown styling attribute.
+            TypeError: If a ``params`` dict holds a value of the wrong type.
+        """
         effective = self._effective_params(params)
         canvas.ax().errorbar(
             self.x,
@@ -68,6 +79,22 @@ class ErrorBar(DataPlotter):
         canvas: PlotlyCanvas,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
+        """Add the points as one marker ``go.Scatter`` trace with error bars.
+
+        A scalar error becomes a ``constant`` plotly error bar and a sequence a
+        per-point ``data`` one. Both ``error_x`` and ``error_y`` take the color,
+        thickness and cap width of :meth:`ErrorBarParameter.plotly_error_style`.
+
+        Args:
+            canvas: Target plotly canvas.
+            params: Optional call-site styling (a :class:`ErrorBarParameter` or a dict of
+                its attributes) overriding the stored params.
+
+        Raises:
+            ImportError: If plotly is not installed.
+            KeyError: If a ``params`` dict names an unknown styling attribute.
+            TypeError: If a ``params`` dict holds a value of the wrong type.
+        """
         go = require_plotly()
         effective = self._effective_params(params)
         trace_kwargs = effective.to_plotly()

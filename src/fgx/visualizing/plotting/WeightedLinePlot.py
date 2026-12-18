@@ -74,6 +74,19 @@ class WeightedLinePlot(DataPlotter):
         canvas: MatplotlibCanvas,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
+        """Draw the curve with a per-segment opacity or width (see ``mode``).
+
+        Args:
+            canvas: Target matplotlib canvas.
+            params: Optional call-site styling of the mode (a
+                :class:`WeightedOpacityLineParameter` or
+                :class:`WeightedWidthLineParameter`, or a dict of its attributes)
+                overriding the stored params.
+
+        Raises:
+            KeyError: If a ``params`` dict names an unknown styling attribute.
+            TypeError: If a ``params`` dict holds a value of the wrong type.
+        """
         self._line.render_matplotlib(canvas, self._effective_params(params))
 
     def render_plotly(
@@ -81,4 +94,18 @@ class WeightedLinePlot(DataPlotter):
         canvas: PlotlyCanvas,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
+        """Add the curve with a per-segment opacity or width (see ``mode``).
+
+        Args:
+            canvas: Target plotly canvas.
+            params: Optional call-site styling of the mode (a
+                :class:`WeightedOpacityLineParameter` or
+                :class:`WeightedWidthLineParameter`, or a dict of its attributes)
+                overriding the stored params.
+
+        Raises:
+            ImportError: If plotly is not installed.
+            KeyError: If a ``params`` dict names an unknown styling attribute.
+            TypeError: If a ``params`` dict holds a value of the wrong type.
+        """
         self._line.render_plotly(canvas, self._effective_params(params))

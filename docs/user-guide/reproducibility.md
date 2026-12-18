@@ -92,7 +92,9 @@ Use it in your own functions to follow the same convention.
 
 ## The paper's figures
 
-The synthetic datasets follow the distributions of the paper.
-The paper's notebook drew its four datasets one after another from a single generator,
-while fgx draws each dataset from its own,
-so fgx reproduces the distributions of the published figures, not their exact points.
+The synthetic datasets of fgx follow the distributions of the paper,
+but draw each dataset from its own generator,
+so they do not repeat the exact points of the published figures.
+The scripts in `apps/paper/` draw the four datasets in the order of the paper's notebook
+and reproduce the published point clouds, splits and models:
+see [Reproducing the paper](../paper.md).

@@ -59,6 +59,17 @@ class ScatterPlot(DataPlotter):
         canvas: MatplotlibCanvas,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
+        """Draw the points with ``Axes.scatter``.
+
+        Args:
+            canvas: Target matplotlib canvas.
+            params: Optional call-site styling (a :class:`ScatterParameter` or a dict of
+                its attributes) overriding the stored params.
+
+        Raises:
+            KeyError: If a ``params`` dict names an unknown styling attribute.
+            TypeError: If a ``params`` dict holds a value of the wrong type.
+        """
         self._scatter.render_matplotlib(canvas, self._effective_params(params))
 
     def render_plotly(
@@ -66,4 +77,16 @@ class ScatterPlot(DataPlotter):
         canvas: PlotlyCanvas,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
+        """Add the points as one ``go.Scatter`` trace in ``markers`` mode.
+
+        Args:
+            canvas: Target plotly canvas.
+            params: Optional call-site styling (a :class:`ScatterParameter` or a dict of
+                its attributes) overriding the stored params.
+
+        Raises:
+            ImportError: If plotly is not installed.
+            KeyError: If a ``params`` dict names an unknown styling attribute.
+            TypeError: If a ``params`` dict holds a value of the wrong type.
+        """
         self._scatter.render_plotly(canvas, self._effective_params(params))

@@ -37,6 +37,19 @@ class Point(DataPlotter):
         canvas: MatplotlibCanvas,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
+        """Draw the point with ``Axes.plot`` as a one-vertex line.
+
+        Set a ``marker`` in the styling: a one-vertex line alone draws nothing.
+
+        Args:
+            canvas: Target matplotlib canvas.
+            params: Optional call-site styling (a :class:`PointParameter` or a dict of
+                its attributes) overriding the stored params.
+
+        Raises:
+            KeyError: If a ``params`` dict names an unknown styling attribute.
+            TypeError: If a ``params`` dict holds a value of the wrong type.
+        """
         effective = self._effective_params(params)
         canvas.ax().plot([self.x], [self.y], **effective.to_matplotlib())
 
@@ -45,6 +58,18 @@ class Point(DataPlotter):
         canvas: PlotlyCanvas,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
+        """Add the point as one ``go.Scatter`` trace in ``markers`` mode.
+
+        Args:
+            canvas: Target plotly canvas.
+            params: Optional call-site styling (a :class:`PointParameter` or a dict of
+                its attributes) overriding the stored params.
+
+        Raises:
+            ImportError: If plotly is not installed.
+            KeyError: If a ``params`` dict names an unknown styling attribute.
+            TypeError: If a ``params`` dict holds a value of the wrong type.
+        """
         go = require_plotly()
         effective = self._effective_params(params)
         canvas.fig().add_trace(

@@ -103,6 +103,7 @@ nav:
       - Datasets: user-guide/datasets.md
       - Reproducibility: user-guide/reproducibility.md
   - Method: method.md
+  - Reproducing the paper: paper.md
   - Web app: web-app.md
   - Command line: cli.md
   - API reference:
@@ -114,6 +115,8 @@ nav:
       - fgx.datasetting: api/datasetting.md
       - fgx.validating: api/validating.md
       - fgx.utilizing: api/utilizing.md
+      - fgx.applying: api/applying.md
+      - fgx.commanding: api/commanding.md
   - Contributing: contributing.md
   - Changelog: changelog.md
   - License: license.md

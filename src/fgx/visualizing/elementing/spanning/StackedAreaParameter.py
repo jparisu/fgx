@@ -26,4 +26,9 @@ class StackedAreaParameter(DataPlotterParameter):
 
     @classmethod
     def attributes(cls) -> dict[str, type]:
+        """Map each styling attribute to its expected type.
+
+        Returns:
+            ``colors`` (a sequence of :class:`Color`) and ``alpha`` (float).
+        """
         return {"colors": Sequence, "alpha": float}

@@ -188,3 +188,73 @@ def test_from_default_rejects_non_integer_points(n_points: object) -> None:
 
     with pytest.raises(TypeError, match="integer"):
         NumericalFeatureConfiguration.from_default(dataset, "age", n_points=n_points)  # type: ignore[arg-type]
+
+
+# ---------------------------------------------------------------------------
+# kernel and bandwidth_factor
+# ---------------------------------------------------------------------------
+
+
+def test_kernel_options_default_to_the_paper_gaussian() -> None:
+    configuration = NumericalFeatureConfiguration("x", np.array([1.0, 2.0]))
+
+    assert configuration.kernel == "gaussian"
+    assert configuration.bandwidth_factor == 1.0
+    assert NumericalFeatureConfiguration.KERNELS == (
+        "gaussian",
+        "epanechnikov",
+        "triangular",
+        "uniform",
+    )
+
+
+@pytest.mark.parametrize("kernel", ["gaussian", "epanechnikov", "triangular", "uniform"])
+def test_kernel_options_are_stored(kernel: str) -> None:
+    configuration = NumericalFeatureConfiguration(
+        "x", np.array([1.0]), kernel=kernel, bandwidth_factor=2
+    )
+
+    assert configuration.kernel == kernel
+    assert configuration.bandwidth_factor == 2.0
+    assert isinstance(configuration.bandwidth_factor, float)
+
+
+def test_from_default_passes_the_kernel_options() -> None:
+    dataset = pd.DataFrame({"month": np.arange(1.0, 13.0)})
+
+    configuration = NumericalFeatureConfiguration.from_default(
+        dataset, "month", n_points=4, period=12, kernel="triangular", bandwidth_factor=0.5
+    )
+
+    assert configuration.kernel == "triangular"
+    assert configuration.bandwidth_factor == 0.5
+    assert configuration.period == 12.0
+
+
+def test_bandwidth_factor_accepts_a_tiny_positive_value_edge_case() -> None:
+    configuration = NumericalFeatureConfiguration("x", np.array([1.0]), bandwidth_factor=1e-9)
+
+    assert configuration.bandwidth_factor == 1e-9
+
+
+@pytest.mark.parametrize(("kernel", "error"), [("cosine", ValueError), (None, TypeError)])
+def test_constructor_rejects_unknown_kernels(kernel: object, error: type[Exception]) -> None:
+    with pytest.raises(error, match="kernel"):
+        NumericalFeatureConfiguration("x", np.array([1.0]), kernel=kernel)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    ("factor", "error"),
+    [
+        (0.0, ValueError),
+        (-1.0, ValueError),
+        (np.inf, ValueError),
+        (True, TypeError),
+        ("2", TypeError),
+    ],
+)
+def test_constructor_rejects_invalid_bandwidth_factors(
+    factor: object, error: type[Exception]
+) -> None:
+    with pytest.raises(error, match="bandwidth_factor"):
+        NumericalFeatureConfiguration("x", np.array([1.0]), bandwidth_factor=factor)  # type: ignore[arg-type]

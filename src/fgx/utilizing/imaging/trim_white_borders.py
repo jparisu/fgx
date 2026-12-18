@@ -20,7 +20,8 @@ _MAX_CHANNEL_VALUE = 255
 # Guidance shown when the optional imaging dependency is not installed.
 _PILLOW_MISSING_MESSAGE = (
     "trim_white_borders requires the optional 'Pillow' dependency, which is not "
-    "installed. Install the imaging extra with `pip install fgx[image]`, or install "
+    "installed. Install the imaging extra with "
+    '`pip install "fgx[image] @ git+https://github.com/jparisu/fgx.git"`, or install '
     "Pillow directly with `pip install Pillow`."
 )
 

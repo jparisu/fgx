@@ -48,6 +48,20 @@ class BoxPlot(DataPlotter):
         canvas: MatplotlibCanvas,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
+        """Draw the box with ``Axes.boxplot`` at :attr:`position`.
+
+        The box is filled only when a ``color`` is set; ``label`` becomes the
+        x tick label at the box position.
+
+        Args:
+            canvas: Target matplotlib canvas.
+            params: Optional call-site styling (a :class:`BoxPlotParameter` or a dict of
+                its attributes) overriding the stored params.
+
+        Raises:
+            KeyError: If a ``params`` dict names an unknown styling attribute.
+            TypeError: If a ``params`` dict holds a value of the wrong type.
+        """
         effective = self._effective_params(params)
         color = alpha = show_outliers = None
         if isinstance(effective, BoxPlotParameter):
@@ -80,6 +94,22 @@ class BoxPlot(DataPlotter):
         canvas: PlotlyCanvas,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
+        """Add the data as one ``go.Box`` trace.
+
+        ``label`` names the trace and ``show_outliers=False`` hides the outlier
+        points. :attr:`position` and :attr:`width` are not applied: plotly
+        places the box by its trace name.
+
+        Args:
+            canvas: Target plotly canvas.
+            params: Optional call-site styling (a :class:`BoxPlotParameter` or a dict of
+                its attributes) overriding the stored params.
+
+        Raises:
+            ImportError: If plotly is not installed.
+            KeyError: If a ``params`` dict names an unknown styling attribute.
+            TypeError: If a ``params`` dict holds a value of the wrong type.
+        """
         go = require_plotly()
         effective = self._effective_params(params)
         trace_kwargs: dict[str, Any] = {"y": list(self.data)}

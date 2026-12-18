@@ -46,6 +46,20 @@ class Scatter3D(DataPlotter):
         canvas: MatplotlibCanvas,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
+        """Draw the points with ``Axes3D.scatter``.
+
+        The canvas must hold a 3D axes, such as the one
+        :class:`~fgx.visualizing.surfacing.SurfaceFigureBuilder` builds.
+
+        Args:
+            canvas: Target matplotlib canvas.
+            params: Optional call-site styling (a :class:`ScatterParameter` or a dict of
+                its attributes) overriding the stored params.
+
+        Raises:
+            KeyError: If a ``params`` dict names an unknown styling attribute.
+            TypeError: If a ``params`` dict holds a value of the wrong type.
+        """
         effective = self._effective_params(params)
         canvas.ax().scatter(self.x, self.y, self.z, **effective.to_matplotlib())
 
@@ -54,6 +68,18 @@ class Scatter3D(DataPlotter):
         canvas: PlotlyCanvas,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
+        """Add the points as one ``go.Scatter3d`` trace in ``markers`` mode.
+
+        Args:
+            canvas: Target plotly canvas.
+            params: Optional call-site styling (a :class:`ScatterParameter` or a dict of
+                its attributes) overriding the stored params.
+
+        Raises:
+            ImportError: If plotly is not installed.
+            KeyError: If a ``params`` dict names an unknown styling attribute.
+            TypeError: If a ``params`` dict holds a value of the wrong type.
+        """
         go = require_plotly()
         effective = self._effective_params(params)
         canvas.fig().add_trace(

@@ -45,6 +45,21 @@ class ViolinPlot(DataPlotter):
         canvas: MatplotlibCanvas,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
+        """Draw the violin with ``Axes.violinplot`` at :attr:`position`.
+
+        A set ``color`` fills the body and its extrema bars, ``show_box``
+        overlays a box without outliers (a fifth of :attr:`width`, else ``0.1``
+        wide) and ``label`` becomes the x tick label.
+
+        Args:
+            canvas: Target matplotlib canvas.
+            params: Optional call-site styling (a :class:`ViolinPlotParameter` or a dict of
+                its attributes) overriding the stored params.
+
+        Raises:
+            KeyError: If a ``params`` dict names an unknown styling attribute.
+            TypeError: If a ``params`` dict holds a value of the wrong type.
+        """
         effective = self._effective_params(params)
         color = alpha = show_box = None
         if isinstance(effective, ViolinPlotParameter):
@@ -80,6 +95,22 @@ class ViolinPlot(DataPlotter):
         canvas: PlotlyCanvas,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
+        """Add the data as one ``go.Violin`` trace that ends at the data extrema.
+
+        ``spanmode="hard"`` matches matplotlib, ``show_box`` toggles the inner
+        box and ``label`` names the trace. :attr:`position` and :attr:`width`
+        are not applied: plotly places the violin by its trace name.
+
+        Args:
+            canvas: Target plotly canvas.
+            params: Optional call-site styling (a :class:`ViolinPlotParameter` or a dict of
+                its attributes) overriding the stored params.
+
+        Raises:
+            ImportError: If plotly is not installed.
+            KeyError: If a ``params`` dict names an unknown styling attribute.
+            TypeError: If a ``params`` dict holds a value of the wrong type.
+        """
         go = require_plotly()
         effective = self._effective_params(params)
         # "hard" ends each violin at the data extrema, as matplotlib does.

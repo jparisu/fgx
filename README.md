@@ -1,51 +1,88 @@
-# Feature Attribution Generic Explanation Framework
+# fgx
 
-[![Docs](https://readthedocs.org/projects/fgx/badge/?version=latest)](https://fgx.readthedocs.io/en/latest/?badge=latest)
 [![CI](https://github.com/jparisu/fgx/actions/workflows/ci.yml/badge.svg)](https://github.com/jparisu/fgx/actions/workflows/ci.yml)
+[![Docs](https://readthedocs.org/projects/fgx/badge/?version=latest)](https://fgx.readthedocs.io/en/latest/)
 [![codecov](https://codecov.io/gh/jparisu/fgx/branch/main/graph/badge.svg)](https://codecov.io/gh/jparisu/fgx)
-[![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](https://github.com/jparisu/fgx/blob/main/LICENSE)
-[![Python](https://img.shields.io/badge/python-3.12%2B-blue)](https://www.python.org/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)](https://www.python.org/)
 
-Feature Attribution Model-Agnostic **Python library** for Machine Learning **Explainability**.
+**Distribution-aware feature response explanations for any machine learning model.**
 
-This repository implements `fgx` python library with several feature attribution agnostic-model methods for explaining predictions of machine learning models.
-Mainly, it focuses on **Local-PDP** (Local Partial Dependence Plots) method, which is designed to provide reliable explanations in any dataset, removing PDP independence assumptions.
+fgx shows how a model's prediction responds to a feature.
+Besides the classic partial dependence plot (PDP) and ICE curves, it implements the
+**local partial dependence plot (l-PDP)**: a kernel-weighted PDP that only averages
+realistic data points. It works with correlated features,
+shows how spread out the predictions are, and marks the regions that have little data.
 
-📘 **Documentation:** [https://fgx.readthedocs.io](https://fgx.readthedocs.io)
+![PDP, l-PDP and m-PDP for three features of the bike-sharing data](docs/images/quickstart_regression.png)
 
-## Installation
-
-From Git:
-
-```bash
-python -m pip install "git+https://github.com/jparisu/fgx.git"
-```
-
-From a local checkout:
+## Install
 
 ```bash
-python -m pip install .
+pip install "git+https://github.com/jparisu/fgx.git"
 ```
 
-For development:
+This installs the core library with the matplotlib backend; it needs Python 3.11 or later.
+For the interactive plotly backend, use `pip install "fgx[plotly] @ git+https://github.com/jparisu/fgx.git"`.
 
-```bash
-python -m pip install -e ".[dev]"
-pre-commit install
+## Example
+
+```python
+import fgx
+
+model = fgx.SklearnModelBuilder.from_preset("random_forest", "regression", rng=0)
+data = fgx.DatasetPipeline(fgx.BikeSharingDatasetAsset(), model, test_size=1 / 3, rng=0).fit()
+context = fgx.ExplanationContext(fgx.ConfigurationContext(data.base_configuration()))
+plot = fgx.ExplanationGridPlot(context, ["temp", "hum", "mnth"], cyclic_features={"mnth": 12})
+plot.save("bike_sharing.png")
 ```
 
-## Development
+This trains a random forest on the bundled bike-sharing data and writes the figure above:
+one column per feature, one row per technique (PDP, l-PDP, m-PDP) and the data distribution at the bottom.
+To explain your own model, pass its prediction function and your DataFrame:
 
-Useful commands:
-
-```bash
-make install
-make install-current
-make lint
-make test
-make docs
+```python
+context = fgx.ExplanationContext(fgx.ConfigurationContext(fgx.RegressionBaseConfiguration(model.predict, X)))
+fgx.ExplanationGridPlot(context, ["feature_a", "feature_b"]).save("my_model.png")
 ```
+
+## Highlights
+
+- **Techniques:** PDP, ICE, binned m-PDP and the kernel-based l-PDP with weighted ICE lines,
+  standard-deviation bands and a reliability measure.
+- **Any model:** anything that maps a DataFrame to predictions, for regression or classification.
+- **Feature types:** numerical, categorical (text included) and cyclic features such as months.
+- **Reproducible:** every random step takes a seed; `fgx.set_seed(0)` fixes the defaults.
+- **Two backends:** static matplotlib figures, or interactive plotly figures with `fgx[plotly]`.
+- **No install needed to try it:** the [web app](https://jparisu.github.io/fgx/) runs fgx in your browser,
+  on a bundled dataset or your own CSV file.
+
+## Links
+
+- Documentation: <https://fgx.readthedocs.io>
+- Web app: <https://jparisu.github.io/fgx/>
+- Method and paper equations: <https://fgx.readthedocs.io/en/latest/method/>
+- Changelog: [CHANGELOG.md](CHANGELOG.md)
+- Contributing: [CONTRIBUTING.md](CONTRIBUTING.md)
+- Dataset credits: [DATASETS.md](DATASETS.md)
+
+## Citation
+
+fgx implements the method of this paper. If you use fgx, please cite it:
+
+> Paris-Uhryn, J., Martínez-Muñoz, G. and Alaíz, C. M. (2026).
+> *Distribution-Aware Feature Response Explanations*. Manuscript submitted for publication.
+<!-- Add the journal, DOI and link here when the paper is published, and update CITATION.cff. -->
+
+[CITATION.cff](CITATION.cff) has the same reference in machine-readable form.
+
+## AI disclosure
+
+Claude (Anthropic), through the Claude Code agent, was the main developer of the code,
+tests and documentation of this repository, working under the direction of the authors.
+The method, the design of the library and the review of its code are the work of the authors.
 
 ## License
 
-Licensed under the Apache 2.0 License.
+fgx is released under the [MIT License](LICENSE).
+The bundled datasets keep their own licenses; see [DATASETS.md](DATASETS.md).

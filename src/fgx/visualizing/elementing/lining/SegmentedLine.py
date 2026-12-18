@@ -62,6 +62,17 @@ class SegmentedLine(DataPlotter):
         canvas: MatplotlibCanvas,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
+        """Draw every segment in one ``Axes.plot`` call, separated by NaN gaps.
+
+        Args:
+            canvas: Target matplotlib canvas.
+            params: Optional call-site styling (a :class:`LineParameter` or a dict of
+                its attributes) overriding the stored params.
+
+        Raises:
+            KeyError: If a ``params`` dict names an unknown styling attribute.
+            TypeError: If a ``params`` dict holds a value of the wrong type.
+        """
         effective = self._effective_params(params)
         x, y = self._joined()
         canvas.ax().plot(x, y, **effective.to_matplotlib())
@@ -71,6 +82,20 @@ class SegmentedLine(DataPlotter):
         canvas: PlotlyCanvas,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
+        """Add every segment to one ``go.Scatter`` trace, separated by NaN gaps.
+
+        ``connectgaps=False`` keeps the segments disconnected.
+
+        Args:
+            canvas: Target plotly canvas.
+            params: Optional call-site styling (a :class:`LineParameter` or a dict of
+                its attributes) overriding the stored params.
+
+        Raises:
+            ImportError: If plotly is not installed.
+            KeyError: If a ``params`` dict names an unknown styling attribute.
+            TypeError: If a ``params`` dict holds a value of the wrong type.
+        """
         go = require_plotly()
         effective = self._effective_params(params)
         x, y = self._joined()

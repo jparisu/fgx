@@ -475,9 +475,8 @@ PDP and l-PDP share all the code except the weights.
   \(|S|\) in Silverman's rule counts only the numerical ones.
 - **No support.** Where \(\mathcal{K}_{\mathbf{x}_S} = 0\), l-PDP, m-PDP and the bands are undefined;
   fgx returns NaN and the plots leave a gap.
-- **Stacked l-PDP height.** `l-PDP-class` scales the stack by the reliability
-  \(\mathcal{K}_{\mathbf{x}_S} / \max \mathcal{K}\), so it is shorter where data is sparse.
-  The paper draws a stack of height 1; `scale_by_reliability=False` gives that.
+- **Stacked l-PDP height.** `l-PDP-class` draws the stack one unit tall, as the paper does.
+  `scale_by_reliability=True` multiplies it by \(\mathcal{K}_{\mathbf{x}_S} / \max \mathcal{K}\) instead.
 
 [tests-coring]: https://github.com/jparisu/fgx/blob/main/tests/fgx/coring/test_coring_paper_equations.py
 [tests-mathing]: https://github.com/jparisu/fgx/blob/main/tests/fgx/mathing/test_paper_equations.py

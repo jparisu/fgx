@@ -98,6 +98,16 @@ class GroupedDistributionPlot(DataPlotter):
         canvas: MatplotlibCanvas,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
+        """Draw one box or violin per non-empty ``(group, series)`` cell.
+
+        Group ``i`` is centered at x position ``i`` with its series side by side
+        within a width of ``0.8``; the x ticks show the group labels, and a
+        per-series color legend is added when ``legend`` is set.
+
+        Args:
+            canvas: Target matplotlib canvas.
+            params: Unused; accepted for :class:`DataPlotter` symmetry.
+        """
         series_count = max(len(self.series_labels), 1)
         slot = _GROUP_WIDTH / series_count
         for group_index, row in enumerate(self.data):

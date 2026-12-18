@@ -1,55 +1,97 @@
-.PHONY: venv install install-current ensure-git precommit lint format test docs build clean
+# Developer commands. Every Python tool runs from the virtual environment in
+# $(VENV); create it and install fgx with `make install`. Run `make` for help.
+
+.DEFAULT_GOAL := help
+.PHONY: help venv install test coverage lint format precommit docs serve-docs docs-check \
+	docs-figures build web web-test paper-figures clean
 
 VENV ?= .venv
 PYTHON ?= python3
-PRE_COMMIT_ARGS ?= --all-files
-PRE_COMMIT_SKIP ?=
-TEST_ARGS ?= tests -v
-VENV_PYTHON := $(VENV)/bin/python
-VENV_PIP := $(VENV)/bin/pip
-VENV_PRE_COMMIT := $(VENV)/bin/pre-commit
-VENV_RUFF := $(VENV)/bin/ruff
-VENV_MYPY := $(VENV)/bin/mypy
-VENV_PYTEST := $(VENV)/bin/pytest
-VENV_MKDOCS := $(VENV)/bin/mkdocs
-VENV_BUILD := $(VENV)/bin/python -m build
+TEST_ARGS ?= tests
+# Extra `python -m build` options, e.g. BUILD_ARGS=--no-isolation to build offline.
+BUILD_ARGS ?=
+WEB_PORT ?= 8000
+PAPER_FIGURES_DIR ?= paper_figures
+LINT_PATHS := src tests apps docs/scripts
 
-venv:
+VENV_BIN := $(VENV)/bin
+VENV_PYTHON := $(VENV_BIN)/python
+
+# Writes web/wheels/manifest.json, which tells the web app which wheel to load
+# (the same file .github/workflows/pages.yml writes).
+define WEB_MANIFEST_SCRIPT
+import json
+import pathlib
+
+wheels = sorted(pathlib.Path("web/wheels").glob("fgx-*.whl"))
+if len(wheels) != 1:
+    raise SystemExit(f"Expected exactly one fgx wheel in web/wheels, found {len(wheels)}.")
+manifest = pathlib.Path("web/wheels/manifest.json")
+manifest.write_text(json.dumps({"wheel": wheels[0].name}) + "\n")
+print(manifest.read_text(), end="")
+endef
+export WEB_MANIFEST_SCRIPT
+
+help: ## Show this help.
+	@echo "Usage: make <target>"
+	@awk 'BEGIN {FS = ":.*## "} /^[a-z][a-z-]*:.*## / {printf "  %-15s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
+
+$(VENV_PYTHON):
 	$(PYTHON) -m venv $(VENV)
 
-install: venv
+venv: $(VENV_PYTHON) ## Create the virtual environment in .venv.
+
+install: $(VENV_PYTHON) ## Install fgx in editable mode with every development extra.
 	$(VENV_PYTHON) -m pip install --upgrade pip
-	$(VENV_PIP) install -e ".[dev]"
+	$(VENV_PYTHON) -m pip install -e ".[dev]"
 
-install-current:
-	python -m pip install --upgrade pip
-	python -m pip install -e ".[dev]"
+test: ## Run the test suite (TEST_ARGS selects the tests, default: tests).
+	MPLBACKEND=Agg $(VENV_PYTHON) -m pytest $(TEST_ARGS)
 
-ensure-git:
-	@if [ ! -d .git ]; then git init -q; fi
+coverage: ## Run the tests with the coverage report; fails under the pyproject.toml threshold.
+	MPLBACKEND=Agg $(VENV_PYTHON) -m pytest --cov --cov-report=term-missing --cov-report=xml $(TEST_ARGS)
 
-precommit: ensure-git
-	SKIP=$(PRE_COMMIT_SKIP) $(VENV_PRE_COMMIT) run $(PRE_COMMIT_ARGS)
+lint: ## Ruff (style, complexity, docstrings), format check, mypy and codespell.
+	$(VENV_BIN)/ruff check $(LINT_PATHS)
+	$(VENV_BIN)/ruff format --check $(LINT_PATHS)
+	$(VENV_BIN)/mypy src/fgx
+	$(VENV_BIN)/codespell --config .spelling/.codespellrc
 
-lint:
-	$(VENV_RUFF) check src tests apps
-	$(VENV_RUFF) format --diff --check src tests apps
-	$(VENV_MYPY) src/fgx
+format: ## Apply ruff fixes and formatting.
+	$(VENV_BIN)/ruff check --fix $(LINT_PATHS)
+	$(VENV_BIN)/ruff format $(LINT_PATHS)
 
-format:
-	$(VENV_RUFF) check --fix src tests apps
-	$(VENV_RUFF) format src tests apps
+precommit: ## Run every pre-commit hook on all files.
+	$(VENV_BIN)/pre-commit run --all-files
 
-test:
-	$(VENV_PYTEST) $(TEST_ARGS)
+docs: ## Build the documentation strictly (warnings fail) into site/.
+	$(VENV_BIN)/mkdocs build --strict
 
-docs:
-	$(VENV_MKDOCS) build --strict
+serve-docs: ## Preview the documentation at http://127.0.0.1:8000.
+	$(VENV_BIN)/mkdocs serve
 
-build:
-	$(VENV_BUILD)
+docs-check: ## Run every code example of the documentation.
+	MPLBACKEND=Agg $(VENV_PYTHON) docs/scripts/check_snippets.py
 
-test-all: lint format test docs
+docs-figures: ## Regenerate the figures of the documentation in docs/images.
+	MPLBACKEND=Agg $(VENV_PYTHON) docs/scripts/generate_figures.py
 
-clean:
-	rm -rf build dist .coverage .pytest_cache .mypy_cache .ruff_cache site
+build: ## Build the sdist and the wheel into dist/.
+	$(VENV_PYTHON) -m build $(BUILD_ARGS)
+
+web: ## Build a fresh wheel into web/wheels and serve the web app at http://127.0.0.1:8000.
+	rm -f web/wheels/fgx-*.whl web/wheels/manifest.json
+	$(VENV_PYTHON) -m build --wheel --outdir web/wheels $(BUILD_ARGS)
+	$(VENV_PYTHON) -c "$$WEB_MANIFEST_SCRIPT"
+	$(VENV_PYTHON) -m http.server --bind 127.0.0.1 --directory web $(WEB_PORT)
+
+web-test: ## Run the unit tests of the web app (needs Node.js 22).
+	cd web && node --test "tests/*.test.mjs"
+
+paper-figures: ## Reproduce the figures of the paper into paper_figures/.
+	MPLBACKEND=Agg $(VENV_PYTHON) apps/paper/reproduce.py --output-dir $(PAPER_FIGURES_DIR)
+
+clean: ## Remove build, test, coverage and documentation outputs.
+	rm -rf build dist site htmlcov .coverage .coverage.* coverage.xml
+	rm -rf .pytest_cache .mypy_cache .ruff_cache
+	rm -f web/wheels/fgx-*.whl web/wheels/manifest.json

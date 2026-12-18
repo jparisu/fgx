@@ -44,7 +44,7 @@ print(ClassificationBaseConfiguration(model.predict_proba, data, class_names=nam
 | Name | Draws |
 |------|-------|
 | `PDP-class` | Stacked per-class PDP. Always one unit tall. |
-| `l-PDP-class` | Stacked per-class l-PDP. By default the stack is scaled by the reliability, so it is shorter where little data supports it. |
+| `l-PDP-class` | Stacked per-class l-PDP. Always one unit tall, as in the paper (Eq. 8); the distribution row shows where data supports it. |
 | `class-dist` | Density of the feature among the rows predicted as each class, weighted by the class share. Text features get stacked bars. |
 | `class-violin` | Per category of a categorical feature, one violin per class of the predicted probability of the rows in that category. |
 | `class-box` | As `class-violin`, with box plots. |
@@ -66,7 +66,6 @@ plot = ExplanationGridPlot(
     context,
     ["bill_length_mm", "flipper_length_mm", "island"],
     techniques=["class-dist", "PDP-class", "l-PDP-class"],
-    legend_cell=(0, -1),   # one legend, in the top-right cell
     shared_y=False,
 )
 plot.save("penguins.png")
@@ -78,14 +77,16 @@ Read the bill-length column from top to bottom.
 The first row shows that the penguins with short bills are Adelie.
 PDP still gives Gentoo about 30 % at short bills,
 because it gives a short bill to the Gentoo penguins of the data, which never have one.
-l-PDP keeps the probabilities of real penguins, and its stack shrinks where few penguins are.
+l-PDP keeps the probabilities of real penguins.
+The distribution row at the bottom shows where few penguins are, and so where l-PDP rests on little data.
 
 ### Stack height and reliability
 
-`l-PDP-class` multiplies the stack by the reliability \(\mathcal{K}_{\mathbf{x}_S} / \max \mathcal{K}\),
-so its height shows where the data is.
-The paper draws the stack one unit tall everywhere and shows the reliability in the distribution row.
-Get that version with `scale_by_reliability=False`:
+`l-PDP-class` draws the stack one unit tall everywhere, as the paper does,
+and leaves the reliability to the distribution row.
+To fold the reliability into the stack instead, set `scale_by_reliability=True`:
+the stack is multiplied by \(\mathcal{K}_{\mathbf{x}_S} / \max \mathcal{K}\),
+so it gets shorter where little data supports it.
 
 ```python
 from fgx.coring import ExplanationContext
@@ -100,10 +101,9 @@ context = ExplanationContext(ConfigurationContext(pipeline.base_configuration())
 plot = ExplanationGridPlot(
     context,
     ["bill_length_mm", "flipper_length_mm"],
-    techniques=[("l-PDP-class", {"scale_by_reliability": False})],
-    distribution_reliability=True,
+    techniques=[("l-PDP-class", {"scale_by_reliability": True})],
 )
-plot.save("penguins_unit_stack.png")
+plot.save("penguins_scaled_stack.png")
 ```
 
 ## One class at a time
@@ -166,14 +166,14 @@ cumulative probability of the classes below it.
 
 For a categorical feature, these techniques draw one violin (or box) per category and class:
 
-- `PDP-class` sets every row to each category in turn and shows the spread of the predicted probabilities.
-- `l-PDP-class` shows the predicted probabilities of the rows that belong to each category.
-- `("l-PDP-class", {"categorical_weighted": True})` sets every row to each category, as PDP does,
-  and weights it with the Aitchison-Aitken kernel: \(1 - \lambda\) for rows of that category,
-  \(\lambda / (\gamma - 1)\) for the others.
-  It is the only one of these views that `categorical_smoothing` changes.
-- `class-violin` and `class-box` draw the same data as `l-PDP-class`:
-  the predicted probabilities of the rows in each category.
+- `PDP-class` sets every row to each category in turn and shows the spread of the predicted probabilities,
+  every row with the same weight.
+- `l-PDP-class` does the same and weights each row with the Aitchison-Aitken kernel, as the paper does:
+  \(1 - \lambda\) for rows of that category, \(\lambda / (\gamma - 1)\) for the others.
+  `categorical_smoothing` sets \(\lambda\).
+- `("l-PDP-class", {"categorical_weighted": False})` shows instead the predicted probabilities
+  of the rows that belong to each category, unchanged.
+- `class-violin` and `class-box` draw that same unweighted data.
 
 ```python
 from fgx.coring import ExplanationContext
@@ -188,7 +188,7 @@ context = ExplanationContext(ConfigurationContext(pipeline.base_configuration())
 plot = ExplanationGridPlot(
     context,
     "island",
-    techniques=["PDP-class", ("l-PDP-class", {"categorical_weighted": True})],
+    techniques=["PDP-class", "l-PDP-class"],
     categorical_smoothing=1 / 6,   # the paper's value for island
 )
 plot.save("island.png")

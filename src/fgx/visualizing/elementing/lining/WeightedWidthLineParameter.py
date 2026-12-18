@@ -24,4 +24,9 @@ class WeightedWidthLineParameter(DataPlotterParameter):
 
     @classmethod
     def attributes(cls) -> dict[str, type]:
+        """Map each styling attribute to its expected type.
+
+        Returns:
+            ``color`` (:class:`Color`) and ``alpha`` (float).
+        """
         return {"color": Color, "alpha": float}

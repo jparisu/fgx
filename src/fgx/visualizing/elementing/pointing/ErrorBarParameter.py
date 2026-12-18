@@ -32,6 +32,12 @@ class ErrorBarParameter(DataPlotterParameter):
 
     @classmethod
     def attributes(cls) -> dict[str, type]:
+        """Map each styling attribute to its expected type.
+
+        Returns:
+            ``color`` (:class:`Color`), ``linewidth`` (float), ``capsize`` (float)
+                and ``alpha`` (float).
+        """
         return {
             "color": Color,
             "linewidth": float,
@@ -44,6 +50,14 @@ class ErrorBarParameter(DataPlotterParameter):
         return {"linewidth": "elinewidth"}
 
     def to_plotly(self) -> dict[str, Any]:
+        """Return the plotly marker kwargs: ``marker.color`` and ``opacity``.
+
+        The error-bar lines are styled separately, through
+        :meth:`plotly_error_style`.
+
+        Returns:
+            The kwargs; unset attributes are omitted.
+        """
         result: dict[str, Any] = {}
         if self.color is not None:
             result["marker"] = {"color": self._color_to_plotly(self.color)}

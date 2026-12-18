@@ -12,7 +12,11 @@ from pandas import DataFrame
 from fgx.coring import ExplanationContext
 from fgx.coring.configuring import ConfigurationContext
 from fgx.coring.configuring.basing import BaseConfiguration
-from fgx.coring.configuring.featuring import CategoricalFeatureConfiguration, FeatureConfiguration
+from fgx.coring.configuring.featuring import (
+    CategoricalFeatureConfiguration,
+    FeatureConfiguration,
+    NumericalFeatureConfiguration,
+)
 from fgx.coring.FGXplanation import FGXplanation
 from fgx.coring.summarizing import ExplanationSummary, FeatureKind
 from fgx.explaining._shared import (
@@ -53,6 +57,7 @@ from fgx.explaining._shared import (
     share_distribution_y_plotly,
     single_matplotlib_legend,
     studies_only,
+    validate_bandwidth_factor,
     validate_choice,
     validate_class_selector,
     validate_features,
@@ -121,7 +126,8 @@ class ExplanationGridPlot:
       categories for a categorical feature (``categorical_features``, or a
       string / object / ``category`` / boolean column), and ``grid_size``
       evenly spaced values over the observed range for a numerical feature
-      (cyclic with the period in ``cyclic_features``).
+      (cyclic with the period in ``cyclic_features``, with the l-PDP base
+      ``kernel`` and ``bandwidth_factor``).
 
     Where no instance supports a feature value (an empty m-PDP bin, a kernel
     weight of exactly zero) the explanation is NaN and every technique draws a
@@ -159,10 +165,12 @@ class ExplanationGridPlot:
         cyclic_features: Mapping[str, float] | None = None,
         categorical_smoothing: float | Mapping[str, float] | None = None,
         grid_size: int = 100,
+        kernel: str = "gaussian",
+        bandwidth_factor: float = 1.0,
         panel_labels: bool | Sequence[str] = False,
         column_titles: Sequence[str] | None = None,
         title_font_size: float | None = None,
-        legend_cell: tuple[int, int] | None = None,
+        legend_cell: tuple[int, int] | str | None = "auto",
     ) -> None:
         r"""Configure the grid plot.
 
@@ -256,11 +264,23 @@ class ExplanationGridPlot:
                 ``(gamma - 1) / gamma`` weighs every category alike (the PDP).
                 The library default (``0.1``) when omitted. Applies to features
                 the source does not configure. It weights the l-PDP / l-ICE of
-                the feature; the ``l-PDP-class`` violins use it only with that
-                technique's ``categorical_weighted`` param (off by default, the
-                observed instances of each category).
+                the feature and the ``l-PDP-class`` violins (which are
+                weighted by default, as in the paper).
             grid_size: Number of evenly spaced grid values of a numerical
                 feature the source does not configure.
+            kernel: Base kernel of the l-PDP ``"kernel"`` locality of a
+                numerical feature the source does not configure: one of
+                ``"gaussian"`` (the paper's normalized Gaussian, default),
+                ``"epanechnikov"``, ``"triangular"`` and ``"uniform"`` (see
+                :attr:`NumericalFeatureConfiguration.KERNELS`). Cyclic and
+                categorical features keep their wrappers around it. Bounded
+                kernels give no weight beyond the bandwidth, so the l-PDP has
+                gaps where no instance is that close.
+            bandwidth_factor: Positive factor applied to the Silverman width
+                ``h`` of the l-PDP kernel of a numerical feature the source does
+                not configure (``H`` is multiplied by its square); ``1.0``
+                (default) keeps the paper's bandwidth, larger values smooth
+                more.
             panel_labels: ``True`` to replace the row labels by panel letters
                 ``a)``, ``b)``, ... (the distribution row included), or one text
                 per rendered row. ``False`` (default) keeps the row labels.
@@ -268,10 +288,11 @@ class ExplanationGridPlot:
             title_font_size: Font size (points) of the column titles and panel
                 labels; the backend title size when omitted.
             legend_cell: ``(row, col)`` of a main cell that holds the only legend
-                (negative indices count from the end), e.g. ``(0, -1)``: the
-                labelled series of every cell (e.g. the classes) are listed once
-                there and the per-cell legends are removed. ``None`` (default)
-                keeps each technique's legend.
+                (negative indices count from the end): the labelled series of
+                every cell (e.g. the classes) are listed once there and the
+                per-cell legends are removed. ``"auto"`` (default) uses the
+                top-right cell ``(0, -1)``; nothing is drawn when no technique
+                labels a series. ``None`` keeps each technique's own legend.
 
         Raises:
             TypeError: If a text, tick, period, smoothing, locality, panel label,
@@ -282,8 +303,9 @@ class ExplanationGridPlot:
                 ``cols`` is not supported, a feature or technique is unknown, a
                 period or smoothing is out of range, a feature is both cyclic
                 and categorical, a locality is not one-dimensional,
-                ``grid_size`` is below 2, or the panel labels, column titles or
-                legend cell do not match the grid.
+                ``grid_size`` is below 2, ``kernel`` is unknown,
+                ``bandwidth_factor`` is not positive, or the panel labels,
+                column titles or legend cell do not match the grid.
         """
         validate_font_size("axis_font_size", axis_font_size)
         validate_font_size("legend_font_size", legend_font_size)
@@ -298,6 +320,8 @@ class ExplanationGridPlot:
         self._shared_localities, self._feature_localities = resolve_localities(localities)
         self._class_selector = class_selector
         self._grid_size = validate_grid_size(grid_size)
+        self._kernel = validate_choice("kernel", kernel, NumericalFeatureConfiguration.KERNELS)
+        self._bandwidth_factor = validate_bandwidth_factor(bandwidth_factor)
         self._periods = resolve_cyclic_features(cyclic_features)
         self._smoothing, self._feature_smoothing = resolve_categorical_smoothing(
             categorical_smoothing
@@ -829,7 +853,8 @@ class ExplanationGridPlot:
 
         The source context's configuration of the feature when it has one,
         otherwise the default built from the ``categorical_features``,
-        ``categorical_smoothing``, ``cyclic_features`` and ``grid_size`` options.
+        ``categorical_smoothing``, ``cyclic_features``, ``grid_size``,
+        ``kernel`` and ``bandwidth_factor`` options.
         """
         key = (dataset_label, feature)
         if key not in self._feature_configuration_cache:
@@ -849,6 +874,8 @@ class ExplanationGridPlot:
                     n_points=self._grid_size,
                     period=self._periods.get(feature),
                     smoothing=self._feature_smoothing.get(feature, self._smoothing),
+                    kernel=self._kernel,
+                    bandwidth_factor=self._bandwidth_factor,
                 )
             self._feature_configuration_cache[key] = configuration
         return self._feature_configuration_cache[key]

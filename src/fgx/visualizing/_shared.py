@@ -1,8 +1,8 @@
 """Package-private helpers of :mod:`fgx.visualizing`.
 
 plotly (and kaleido, its static-image exporter) are optional dependencies
-installed with ``pip install "fgx[plotly]"``. No module of :mod:`fgx` imports
-them at import time: plotly code paths call :func:`require_plotly` or
+installed with :data:`PLOTLY_INSTALL_HINT` (fgx installs from GitHub). No module
+of :mod:`fgx` imports them at import time: plotly code paths call :func:`require_plotly` or
 :func:`require_make_subplots` when they run, and static image export calls
 :func:`require_kaleido`, so a matplotlib-only installation imports and works.
 
@@ -21,7 +21,7 @@ from typing import Any
 
 import numpy as np
 
-PLOTLY_INSTALL_HINT = 'pip install "fgx[plotly]"'
+PLOTLY_INSTALL_HINT = 'pip install "fgx[plotly] @ git+https://github.com/jparisu/fgx.git"'
 """Shell command that installs the optional plotly backend (plotly and kaleido)."""
 
 
@@ -33,7 +33,7 @@ def require_plotly() -> ModuleType:
 
     Raises:
         ImportError: If plotly is not installed; the message carries the
-            ``pip install "fgx[plotly]"`` hint.
+            :data:`PLOTLY_INSTALL_HINT`.
     """
     try:
         return importlib.import_module("plotly.graph_objects")
@@ -51,7 +51,7 @@ def require_make_subplots() -> Callable[..., Any]:
 
     Raises:
         ImportError: If plotly is not installed; the message carries the
-            ``pip install "fgx[plotly]"`` hint.
+            :data:`PLOTLY_INSTALL_HINT`.
     """
     try:
         module = importlib.import_module("plotly.subplots")
@@ -71,7 +71,7 @@ def require_kaleido() -> None:
 
     Raises:
         ImportError: If kaleido is not installed; the message carries the
-            ``pip install "fgx[plotly]"`` hint.
+            :data:`PLOTLY_INSTALL_HINT`.
     """
     try:
         found = importlib.util.find_spec("kaleido") is not None

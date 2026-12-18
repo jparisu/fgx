@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, Any
 from fgx._version import __version__
 
 if TYPE_CHECKING:
+    from fgx.applying import ApplicationConfiguration, run_application
     from fgx.coring import ConfigurationContext, ExplanationContext, FGXplanation
     from fgx.coring.configuring.basing import (
         ClassificationBaseConfiguration,
@@ -94,6 +95,9 @@ _EXPORTS: dict[str, str] = {
     "load_dataset": "fgx.datasetting",
     "dataset_names": "fgx.datasetting",
     "dataset_metadata": "fgx.datasetting",
+    # One-call runner (the engine of the command line and the web app)
+    "ApplicationConfiguration": "fgx.applying",
+    "run_application": "fgx.applying",
 }
 
 __all__ = [
@@ -132,6 +136,8 @@ __all__ = [
     "load_dataset",
     "dataset_names",
     "dataset_metadata",
+    "ApplicationConfiguration",
+    "run_application",
 ]
 
 

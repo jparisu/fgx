@@ -44,8 +44,13 @@ def build_default_registry() -> GenericRegistry[Technique]:
     )
     registry.register(
         "l-PDP-class",
+        # Paper Eq. (8): the per-class l-PDP curves stack to 1; categorical
+        # violins are weighted by the Aitchison-Aitken kernel (paper Eq. (10)).
         StackedClassificationTechnique(
-            "kernel", scale_by_reliability=True, categorical_kind="violin"
+            "kernel",
+            scale_by_reliability=False,
+            categorical_kind="violin",
+            categorical_weighted=True,
         ),
         aliases=["lpdp-class"],
     )

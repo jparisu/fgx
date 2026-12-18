@@ -22,7 +22,7 @@ import string
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from numbers import Integral, Real
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 import pandas as pd
@@ -289,6 +289,28 @@ def validate_grid_size(grid_size: object) -> int:
     return int(grid_size)
 
 
+def validate_bandwidth_factor(bandwidth_factor: object) -> float:
+    """Return the factor applied to the Silverman widths of the l-PDP kernel.
+
+    Args:
+        bandwidth_factor: Requested factor.
+
+    Returns:
+        The factor as a ``float``.
+
+    Raises:
+        TypeError: If ``bandwidth_factor`` is not a real number (booleans
+            included).
+        ValueError: If ``bandwidth_factor`` is not positive and finite.
+    """
+    if isinstance(bandwidth_factor, bool) or not isinstance(bandwidth_factor, Real):
+        raise TypeError(f"bandwidth_factor must be a real number, got {bandwidth_factor!r}")
+    value = float(bandwidth_factor)
+    if not np.isfinite(value) or value <= 0.0:
+        raise ValueError(f"bandwidth_factor must be positive and finite, got {value}")
+    return value
+
+
 def resolve_cyclic_features(cyclic_features: Mapping[str, float] | None) -> dict[str, float]:
     """Return the period of every cyclic feature.
 
@@ -483,21 +505,25 @@ def _texts(values: object, name: str) -> list[str]:
     return texts
 
 
-def resolve_legend_cell(legend_cell: tuple[int, int] | None) -> tuple[int, int] | None:
+def resolve_legend_cell(legend_cell: tuple[int, int] | str | None) -> tuple[int, int] | None:
     """Return the ``(row, col)`` of the single legend, or ``None``.
 
     Args:
         legend_cell: A pair of integer indices (negative ones count from the
-            end), or ``None``.
+            end), ``"auto"`` for the top-right main cell ``(0, -1)``, or
+            ``None``.
 
     Returns:
         The pair as plain integers, or ``None``.
 
     Raises:
-        TypeError: If ``legend_cell`` is not a pair of integers.
+        TypeError: If ``legend_cell`` is not a pair of integers, ``"auto"`` or
+            ``None``.
     """
     if legend_cell is None:
         return None
+    if legend_cell == "auto":
+        return 0, -1
     if isinstance(legend_cell, str) or not isinstance(legend_cell, Sequence):
         raise TypeError("legend_cell must be a (row, col) pair of integers")
     items = list(legend_cell)
@@ -505,7 +531,8 @@ def resolve_legend_cell(legend_cell: tuple[int, int] | None) -> tuple[int, int] 
         isinstance(item, bool) or not isinstance(item, Integral) for item in items
     ):
         raise TypeError(f"legend_cell must be a (row, col) pair of integers, got {legend_cell!r}")
-    return int(items[0]), int(items[1])
+    row, col = (cast(Integral, item) for item in items)
+    return int(row), int(col)
 
 
 def resolve_index(index: int, size: int, name: str) -> int:
@@ -818,6 +845,9 @@ def build_feature_configuration(
     n_points: int | None = None,
     period: float | None = None,
     smoothing: float | None = None,
+    *,
+    kernel: str = "gaussian",
+    bandwidth_factor: float = 1.0,
 ) -> FeatureConfiguration:
     """Return the default configuration of a feature the source does not configure.
 
@@ -834,21 +864,30 @@ def build_feature_configuration(
         period: Period of a cyclic numerical feature, or ``None``.
         smoothing: Aitchison-Aitken ``lambda`` of a categorical feature
             (library default if ``None``).
+        kernel: Base kernel of a numerical feature's l-PDP kernel.
+        bandwidth_factor: Factor applied to a numerical feature's Silverman
+            width.
 
     Returns:
         The feature configuration.
 
     Raises:
         ValueError: If the column is missing, has NaN values, or does not suit
-            the configuration (e.g. a non-numeric cyclic feature), or if
-            ``smoothing`` exceeds ``(gamma - 1) / gamma``.
+            the configuration (e.g. a non-numeric cyclic feature), if
+            ``smoothing`` exceeds ``(gamma - 1) / gamma``, or ``kernel`` or
+            ``bandwidth_factor`` is invalid.
     """
     if categorical:
         if smoothing is None:
             return CategoricalFeatureConfiguration.from_default(dataframe, feature)
         return CategoricalFeatureConfiguration.from_default(dataframe, feature, smoothing=smoothing)
     return NumericalFeatureConfiguration.from_default(
-        dataframe, feature, n_points=n_points, period=period
+        dataframe,
+        feature,
+        n_points=n_points,
+        period=period,
+        kernel=kernel,
+        bandwidth_factor=bandwidth_factor,
     )
 
 

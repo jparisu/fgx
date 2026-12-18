@@ -63,6 +63,19 @@ class FilledLinePlot(DataPlotter):
         canvas: MatplotlibCanvas,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
+        """Shade the area under the curve down to ``baseline``, then draw the line.
+
+        The fill uses ``fill_color`` (default: the line color) at ``fill_alpha``.
+
+        Args:
+            canvas: Target matplotlib canvas.
+            params: Optional call-site line styling (a :class:`LineParameter`
+                or a dict of its attributes) overriding the stored params.
+
+        Raises:
+            KeyError: If a ``params`` dict names an unknown styling attribute.
+            TypeError: If a ``params`` dict holds a value of the wrong type.
+        """
         line = self._effective_params(params)
         assert isinstance(line, LineParameter)
         AreaUnderCurve(self._x, self._y, self._baseline, self._area_params(line)).render_matplotlib(
@@ -75,6 +88,20 @@ class FilledLinePlot(DataPlotter):
         canvas: PlotlyCanvas,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
+        """Shade the area under the curve down to ``baseline``, then add the line.
+
+        The fill uses ``fill_color`` (default: the line color) at ``fill_alpha``.
+
+        Args:
+            canvas: Target plotly canvas.
+            params: Optional call-site line styling (a :class:`LineParameter`
+                or a dict of its attributes) overriding the stored params.
+
+        Raises:
+            ImportError: If plotly is not installed.
+            KeyError: If a ``params`` dict names an unknown styling attribute.
+            TypeError: If a ``params`` dict holds a value of the wrong type.
+        """
         line = self._effective_params(params)
         assert isinstance(line, LineParameter)
         AreaUnderCurve(self._x, self._y, self._baseline, self._area_params(line)).render_plotly(

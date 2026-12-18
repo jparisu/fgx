@@ -32,6 +32,12 @@ class HistogramParameter(DataPlotterParameter):
 
     @classmethod
     def attributes(cls) -> dict[str, type]:
+        """Map each styling attribute to its expected type.
+
+        Returns:
+            ``color`` and ``edge_color`` (:class:`Color`), ``alpha`` (float) and
+                ``density`` (bool).
+        """
         return {
             "color": Color,
             "alpha": float,
@@ -44,6 +50,15 @@ class HistogramParameter(DataPlotterParameter):
         return {"edge_color": "edgecolor"}
 
     def to_plotly(self) -> dict[str, Any]:
+        """Return the kwargs of the plotly bar trace.
+
+        ``color`` and ``edge_color`` become ``marker.color`` and
+        ``marker.line.color``, ``alpha`` becomes ``opacity`` and a true
+        ``density`` sets ``histnorm="probability density"``.
+
+        Returns:
+            The kwargs; unset attributes are omitted.
+        """
         marker: dict[str, Any] = {}
         if self.color is not None:
             marker["color"] = self._color_to_plotly(self.color)

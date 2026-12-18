@@ -30,6 +30,17 @@ class Collection(DataPlotter):
         canvas: MatplotlibCanvas,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
+        """Render every element on the matplotlib canvas, in insertion order.
+
+        Args:
+            canvas: Target matplotlib canvas.
+            params: Optional call-site styling forwarded unchanged to every
+                element, where it overrides the element's own params.
+
+        Raises:
+            KeyError: If a ``params`` dict names an unknown styling attribute.
+            TypeError: If a ``params`` dict holds a value of the wrong type.
+        """
         for element in self.elements:
             element.render_matplotlib(canvas, params)
 
@@ -38,5 +49,17 @@ class Collection(DataPlotter):
         canvas: PlotlyCanvas,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
+        """Render every element on the plotly canvas, in insertion order.
+
+        Args:
+            canvas: Target plotly canvas.
+            params: Optional call-site styling forwarded unchanged to every
+                element, where it overrides the element's own params.
+
+        Raises:
+            ImportError: If plotly is not installed.
+            KeyError: If a ``params`` dict names an unknown styling attribute.
+            TypeError: If a ``params`` dict holds a value of the wrong type.
+        """
         for element in self.elements:
             element.render_plotly(canvas, params)

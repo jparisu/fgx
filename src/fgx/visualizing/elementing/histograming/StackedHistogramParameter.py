@@ -29,4 +29,10 @@ class StackedHistogramParameter(DataPlotterParameter):
 
     @classmethod
     def attributes(cls) -> dict[str, type]:
+        """Map each styling attribute to its expected type.
+
+        Returns:
+            ``colors`` (a sequence of :class:`Color`), ``alpha`` (float) and
+                ``edge_color`` (:class:`Color`).
+        """
         return {"colors": Sequence, "alpha": float, "edge_color": Color}

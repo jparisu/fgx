@@ -112,6 +112,21 @@ class RidgelinePlot(DataPlotter):
         canvas: MatplotlibCanvas,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
+        """Draw every layer back to front on a 3D matplotlib canvas.
+
+        The order is the ground scatter, the ground line, the back wall, then
+        each ridge area with its outline from the far position to the near one.
+
+        Args:
+            canvas: Target matplotlib canvas.
+            params: Optional call-site area styling (an :class:`AreaParameter`
+                or a dict of its attributes); only its ``alpha`` is used, as the
+                fill opacity of every ridge.
+
+        Raises:
+            KeyError: If a ``params`` dict names an unknown styling attribute.
+            TypeError: If a ``params`` dict holds a value of the wrong type.
+        """
         for plotter, plotter_params in self._plotters(params):
             plotter.render_matplotlib(canvas, plotter_params)
 
@@ -120,6 +135,22 @@ class RidgelinePlot(DataPlotter):
         canvas: PlotlyCanvas,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
+        """Add every layer back to front to a plotly 3D figure.
+
+        The order is the ground scatter, the ground line, the back wall, then
+        each ridge area with its outline from the far position to the near one.
+
+        Args:
+            canvas: Target plotly canvas.
+            params: Optional call-site area styling (an :class:`AreaParameter`
+                or a dict of its attributes); only its ``alpha`` is used, as the
+                fill opacity of every ridge.
+
+        Raises:
+            ImportError: If plotly is not installed.
+            KeyError: If a ``params`` dict names an unknown styling attribute.
+            TypeError: If a ``params`` dict holds a value of the wrong type.
+        """
         for plotter, plotter_params in self._plotters(params):
             plotter.render_plotly(canvas, plotter_params)
 

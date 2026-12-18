@@ -50,6 +50,18 @@ class BandPlot(DataPlotter):
         canvas: MatplotlibCanvas,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
+        """Draw the band between ``lower`` and ``upper``, then the center line on top.
+
+        Args:
+            canvas: Target matplotlib canvas.
+            params: Optional call-site band styling (an :class:`AreaParameter`
+                or a dict of its attributes) overriding the stored params. The
+                center line always uses ``center_params``.
+
+        Raises:
+            KeyError: If a ``params`` dict names an unknown styling attribute.
+            TypeError: If a ``params`` dict holds a value of the wrong type.
+        """
         self._area.render_matplotlib(canvas, self._effective_params(params))
         if self._center is not None:
             self._center.render_matplotlib(canvas, self._center_params)
@@ -59,6 +71,19 @@ class BandPlot(DataPlotter):
         canvas: PlotlyCanvas,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
+        """Add the band between ``lower`` and ``upper``, then the center line on top.
+
+        Args:
+            canvas: Target plotly canvas.
+            params: Optional call-site band styling (an :class:`AreaParameter`
+                or a dict of its attributes) overriding the stored params. The
+                center line always uses ``center_params``.
+
+        Raises:
+            ImportError: If plotly is not installed.
+            KeyError: If a ``params`` dict names an unknown styling attribute.
+            TypeError: If a ``params`` dict holds a value of the wrong type.
+        """
         self._area.render_plotly(canvas, self._effective_params(params))
         if self._center is not None:
             self._center.render_plotly(canvas, self._center_params)

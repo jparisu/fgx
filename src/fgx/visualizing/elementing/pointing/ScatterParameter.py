@@ -46,6 +46,13 @@ class ScatterParameter(PointParameter):
 
     @classmethod
     def attributes(cls) -> dict[str, type]:
+        """Map each styling attribute to its expected type.
+
+        Returns:
+            ``color`` (:class:`Color`), ``size`` (float), ``marker`` (str),
+                ``alpha`` (float), ``sizes`` (a sequence of floats) and ``colors``
+                (a sequence of :class:`Color`).
+        """
         return {
             "color": Color,
             "size": float,
@@ -56,6 +63,15 @@ class ScatterParameter(PointParameter):
         }
 
     def to_matplotlib(self) -> dict[str, Any]:
+        """Return the ``Axes.scatter`` kwargs.
+
+        The per-point ``sizes`` and ``colors`` take precedence over ``size`` and
+        ``color``. The size becomes ``s`` (a marker area in points squared, as
+        ``Axes.scatter`` expects) and per-point colors become ``c``.
+
+        Returns:
+            The kwargs; unset attributes are omitted.
+        """
         result: dict[str, Any] = {}
         size = self.sizes if self.sizes is not None else self.size
         if size is not None:

@@ -1,6 +1,6 @@
-exclude: |
-  (^tests/)|
-  (^.dev/)
+# Hooks cover the library, the tests, the apps and the docs; only local scratch
+# files in .dev/ are skipped.
+exclude: ^\.dev/
 
 repos:
 

@@ -32,6 +32,12 @@ class AreaParameter(DataPlotterParameter):
 
     @classmethod
     def attributes(cls) -> dict[str, type]:
+        """Map each styling attribute to its expected type.
+
+        Returns:
+            ``color`` and ``edge_color`` (:class:`Color`), ``alpha`` (float) and
+                ``edge_width`` (float).
+        """
         return {
             "color": Color,
             "alpha": float,

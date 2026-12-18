@@ -1299,9 +1299,47 @@ def test_legend_cell_none_keeps_each_cell_legend(
         string_classification_context,
         features=["x1", "island"],
         techniques=["class-dist", "PDP-class"],
+        legend_cell=None,
     ).render()
     legends = [axes for axes in plot.figure.get_axes() if axes.get_legend() is not None]
     assert len(legends) >= 2
+
+
+def test_default_legend_cell_draws_one_legend_top_right(
+    string_classification_context: ExplanationContext,
+) -> None:
+    plot = ExplanationGridPlot(
+        string_classification_context,
+        features=["x1", "island"],
+        techniques=["class-dist", "PDP-class", "l-PDP-class"],
+    ).render()
+    figure_axes = plot.figure.get_axes()
+    legends = [axes.get_legend() for axes in figure_axes if axes.get_legend() is not None]
+    assert len(legends) == 1
+    assert plot.panel().cell(0, 1).ax().get_legend() is legends[0]  # type: ignore[union-attr]
+
+
+def test_auto_legend_cell_matches_explicit_top_right(
+    string_classification_context: ExplanationContext,
+) -> None:
+    labels = []
+    for cell in ("auto", (0, -1)):
+        plot = ExplanationGridPlot(
+            string_classification_context,
+            features=["x1", "island"],
+            techniques=["class-dist", "PDP-class"],
+            legend_cell=cell,
+        ).render()
+        legend = plot.panel().cell(0, 1).ax().get_legend()  # type: ignore[union-attr]
+        labels.append([text.get_text() for text in legend.get_texts()])
+    assert labels[0] == labels[1] == ["Adelie", "Chinstrap", "Gentoo"]
+
+
+def test_auto_legend_cell_without_labelled_series_draws_no_legend(
+    regression_context: ExplanationContext,
+) -> None:
+    plot = ExplanationGridPlot(regression_context, features="x1", techniques=["PDP"]).render()
+    assert all(axes.get_legend() is None for axes in plot.figure.get_axes())
 
 
 def test_legend_cell_without_labelled_series_draws_no_legend(
@@ -1314,7 +1352,8 @@ def test_legend_cell_without_labelled_series_draws_no_legend(
 
 
 @pytest.mark.parametrize(
-    ("cell", "error"), [((3, 0), ValueError), ((0, -2), ValueError), ((0,), TypeError)]
+    ("cell", "error"),
+    [((3, 0), ValueError), ((0, -2), ValueError), ((0,), TypeError), ("top", TypeError)],
 )
 def test_invalid_legend_cell_raises(
     regression_context: ExplanationContext, cell: object, error: type[Exception]
@@ -1442,3 +1481,89 @@ def test_reliability_line_matches_numpy_normalization_factor(
     k = _np.exp(-0.5 * ((x[:, None] - data[None, :]) / h) ** 2).sum(axis=1)
     k /= h * _np.sqrt(2.0 * _np.pi)  # K_{x_S} = sum_i K_h(x_S - x_S^(i)) ~= N p(x_S)
     _np.testing.assert_allclose(line.get_ydata(), k / n, rtol=1e-10)
+
+
+# ---------------------------------------------------------------------------
+# kernel and bandwidth_factor
+# ---------------------------------------------------------------------------
+
+from fgx.mathing.localiting.kerneling import (  # noqa: E402
+    NormalizedGaussianKernel as _NormalizedGaussianKernel,
+)
+from fgx.mathing.localiting.kerneling import (  # noqa: E402
+    UniformKernel as _UniformKernel,
+)
+
+
+def _lpdp_kernel(plot: ExplanationGridPlot, feature: str) -> object:
+    return plot._feature_context("dataset", feature).locality_context.registry.get("kernel")
+
+
+def test_kernel_defaults_keep_the_paper_gaussian_and_silverman_width() -> None:
+    context = _month_context()
+    plot = ExplanationGridPlot(context, features="temp", techniques=["l-PDP"])
+    kernel = _lpdp_kernel(plot, "temp")
+    assert type(kernel) is _NormalizedGaussianKernel
+    data = context.configuration_context.base_configuration.dataset["temp"].to_numpy(float)
+    h = (4.0 / (3.0 * data.size)) ** (1.0 / 5.0) * data.std(ddof=1)
+    assert kernel.bandwidth.widths[0] == pytest.approx(h)  # type: ignore[attr-defined]
+
+
+def test_kernel_and_bandwidth_factor_build_the_lpdp_kernel() -> None:
+    context = _month_context()
+    default = ExplanationGridPlot(context, features="temp", techniques=["l-PDP"])
+    plot = ExplanationGridPlot(
+        context,
+        features="temp",
+        techniques=["l-PDP"],
+        kernel="epanechnikov",
+        bandwidth_factor=2.0,
+    )
+    kernel = _lpdp_kernel(plot, "temp")
+    assert type(kernel) is _EpanechnikovKernel
+    expected = 2.0 * _lpdp_kernel(default, "temp").bandwidth.widths  # type: ignore[attr-defined]
+    _np.testing.assert_allclose(kernel.bandwidth.widths, expected)  # type: ignore[attr-defined]
+    assert plot.render().panel().cell(0, 0) is not None
+
+
+@pytest.mark.parametrize("name", ["gaussian", "epanechnikov", "triangular", "uniform"])
+def test_kernel_keeps_the_cyclic_wrapper(name: str) -> None:
+    plot = ExplanationGridPlot(
+        _month_context(),
+        features="mnth",
+        techniques=["l-PDP"],
+        cyclic_features={"mnth": 12},
+        kernel=name,
+        distribution=False,
+    )
+    kernel = _lpdp_kernel(plot, "mnth")
+    assert isinstance(kernel, _CyclicKernel)
+    assert kernel.periods == (12.0,)
+    assert plot.render().panel().cell(0, 0) is not None
+
+
+def test_kernel_options_ignored_for_a_source_configuration_edge_case(
+    regression_context: ExplanationContext,
+) -> None:
+    plot = ExplanationGridPlot(
+        regression_context, features="x1", kernel="uniform", bandwidth_factor=3.0
+    )
+    configuration = plot._feature_configuration("dataset", "x1")
+    assert isinstance(configuration, _NumericalConfiguration)
+    assert (configuration.kernel, configuration.bandwidth_factor) == ("gaussian", 1.0)
+    assert not isinstance(_lpdp_kernel(plot, "x1"), _UniformKernel)
+
+
+@pytest.mark.parametrize(
+    ("options", "error"),
+    [
+        ({"kernel": "cosine"}, ValueError),
+        ({"bandwidth_factor": 0.0}, ValueError),
+        ({"bandwidth_factor": "2"}, TypeError),
+    ],
+)
+def test_invalid_kernel_options_raise(
+    regression_context: ExplanationContext, options: dict[str, object], error: type[Exception]
+) -> None:
+    with pytest.raises(error, match="kernel|bandwidth_factor"):
+        ExplanationGridPlot(regression_context, features="x1", **options)  # type: ignore[arg-type]

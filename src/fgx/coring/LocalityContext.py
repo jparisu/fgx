@@ -21,7 +21,10 @@ from fgx.mathing.localiting.kerneling import (
     CategoricalKernel,
     CyclicKernel,
     DegeneratedKernel,
+    EpanechnikovKernel,
     NormalizedGaussianKernel,
+    TriangularKernel,
+    UniformKernel,
 )
 from fgx.mathing.localiting.marginalizing import BinLimits, MarginalLocality
 from fgx.utilizing.structuring import GenericRegistry
@@ -32,6 +35,20 @@ from fgx.utilizing.structuring import GenericRegistry
 # Gaussian: the kernel is exactly the paper's Gaussian over the numerical
 # features times the Aitchison-Aitken factors (paper units).
 _NEUTRAL_VARIANCE = 1.0 / (2.0 * pi)
+
+# The other base kernels have no per-dimension constant, only the |H|^(-1/2)
+# factor, so a unit variance leaves the numerical kernel unchanged.
+_UNIT_VARIANCE = 1.0
+
+# Base kernel classes of the built-in "kernel" locality, by the names of
+# NumericalFeatureConfiguration.KERNELS, with the variance that makes a
+# categorical dimension neutral.
+_BASE_KERNELS: dict[str, tuple[type[DegeneratedKernel], float]] = {
+    "gaussian": (NormalizedGaussianKernel, _NEUTRAL_VARIANCE),
+    "epanechnikov": (EpanechnikovKernel, _UNIT_VARIANCE),
+    "triangular": (TriangularKernel, _UNIT_VARIANCE),
+    "uniform": (UniformKernel, _UNIT_VARIANCE),
+}
 
 # Localities whose value does not depend on the argument order, so the
 # diagonal weights may loop over whichever side (grid points or instances) is
@@ -62,6 +79,11 @@ class LocalityContext:
       ``h_j = (4 / ((d + 2) N))^(1 / (d + 4)) sigma_j`` computed on the
       reference data, where ``d`` is the number of numerical studied features
       (``|S|`` when all are numerical); a constant feature gets ``h_j = 1``.
+      Each width is multiplied by the feature's ``bandwidth_factor``
+      (``1`` by default), and the numerical features' ``kernel`` selects
+      another base kernel (``"epanechnikov"``, ``"triangular"`` or
+      ``"uniform"``) over the same scaled distance; with the defaults the
+      kernel is the paper's.
       Features with a ``period`` are wrapped in a
       :class:`~fgx.mathing.localiting.kerneling.CyclicKernel`. Categorical
       features multiply the Aitchison-Aitken factor of paper Eq. (10)
@@ -89,8 +111,9 @@ class LocalityContext:
 
         Raises:
             ValueError: If a studied numerical feature of the reference
-                dataset contains missing or infinite values, or a studied
-                categorical feature contains missing values.
+                dataset contains missing or infinite values, a studied
+                categorical feature contains missing values, or the studied
+                numerical features name different base kernels.
         """
         self.configuration_context = configuration_context
         self.registry = GenericRegistry(Locality)  # type: ignore[type-abstract]
@@ -315,16 +338,20 @@ def _default_kernel_locality(
         for configuration in configurations
     ]
     numerical = [index for index, is_categorical in enumerate(categorical) if not is_categorical]
+    kernel_type, neutral_variance = _BASE_KERNELS[_base_kernel_name(configurations)]
 
-    variances = np.full(len(configurations), _NEUTRAL_VARIANCE, dtype=float)
+    variances = np.full(len(configurations), neutral_variance, dtype=float)
     if numerical:
         data = reference[:, numerical]
         if data.shape[0] >= 2:
             widths = Bandwidth.from_silverman(data, dimensions=len(numerical)).widths
         else:
             widths = np.ones(len(numerical), dtype=float)
-        variances[numerical] = widths**2
-    kernel: DegeneratedKernel = NormalizedGaussianKernel(Bandwidth.from_diagonal(variances))
+        factors = np.array(
+            [_bandwidth_factor(configurations[index]) for index in numerical], dtype=float
+        )
+        variances[numerical] = (widths * factors) ** 2
+    kernel: DegeneratedKernel = kernel_type(Bandwidth.from_diagonal(variances))
 
     periods = [
         configuration.period if isinstance(configuration, NumericalFeatureConfiguration) else None
@@ -348,6 +375,35 @@ def _default_kernel_locality(
                 lambdas.append(None)
         kernel = CategoricalKernel(kernel, levels=levels, lambdas=lambdas)
     return kernel
+
+
+def _base_kernel_name(configurations: list[FeatureConfiguration]) -> str:
+    """Return the base kernel shared by the studied numerical features.
+
+    Without numerical features the base kernel is the Gaussian: only the
+    Aitchison-Aitken factors of the categorical features then vary.
+
+    Raises:
+        ValueError: If the numerical features name different base kernels.
+    """
+    names = {
+        configuration.kernel
+        for configuration in configurations
+        if isinstance(configuration, NumericalFeatureConfiguration)
+    }
+    if len(names) > 1:
+        raise ValueError(
+            "studied numerical features must share one base kernel for the built-in "
+            f"'kernel' locality, got {sorted(names)}"
+        )
+    return names.pop() if names else "gaussian"
+
+
+def _bandwidth_factor(configuration: FeatureConfiguration) -> float:
+    """Return the Silverman-width factor of a numerical feature (``1`` otherwise)."""
+    if isinstance(configuration, NumericalFeatureConfiguration):
+        return configuration.bandwidth_factor
+    return 1.0
 
 
 def _default_marginal_locality(

@@ -31,7 +31,9 @@ def _hide(monkeypatch: pytest.MonkeyPatch, *modules: str) -> None:
 
 
 def test_install_hint_names_the_plotly_extra() -> None:
-    assert PLOTLY_INSTALL_HINT == 'pip install "fgx[plotly]"'
+    assert (
+        PLOTLY_INSTALL_HINT == 'pip install "fgx[plotly] @ git+https://github.com/jparisu/fgx.git"'
+    )
 
 
 def test_require_plotly_returns_graph_objects() -> None:

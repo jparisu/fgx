@@ -86,10 +86,21 @@ class PointParameter(DataPlotterParameter):
 
     @classmethod
     def attributes(cls) -> dict[str, type]:
+        """Map each styling attribute to its expected type.
+
+        Returns:
+            ``color`` (:class:`Color`), ``size`` (float), ``marker`` (str) and
+                ``alpha`` (float).
+        """
         return {"color": Color, "size": float, "marker": str, "alpha": float}
 
     @classmethod
     def aliases(cls) -> dict[str, str]:
+        """Map the matplotlib short-hands ``c`` and ``s`` to ``color`` and ``size``.
+
+        Returns:
+            The alias to attribute name map.
+        """
         return {"c": "color", "s": "size"}
 
     @classmethod
@@ -97,6 +108,16 @@ class PointParameter(DataPlotterParameter):
         return {"size": "markersize"}
 
     def to_plotly(self) -> dict[str, Any]:
+        """Return the plotly ``marker`` and ``opacity`` kwargs.
+
+        Matplotlib marker strings become plotly symbols (``'o'`` is ``circle``,
+        ``'|'`` is ``line-ns``, ...); other values are passed through. Line
+        symbols get an outline in the marker color, without which plotly
+        draws them invisible. ``size`` is passed through unchanged.
+
+        Returns:
+            The kwargs; unset attributes are omitted.
+        """
         marker: dict[str, Any] = {}
         if self.color is not None:
             marker["color"] = self._color_to_plotly(self.color)

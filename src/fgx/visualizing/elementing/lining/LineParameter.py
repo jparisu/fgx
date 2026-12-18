@@ -35,6 +35,12 @@ class LineParameter(DataPlotterParameter):
 
     @classmethod
     def attributes(cls) -> dict[str, type]:
+        """Map each styling attribute to its expected type.
+
+        Returns:
+            ``color`` (:class:`Color`), ``linewidth`` (float), ``linestyle`` (str)
+                and ``alpha`` (float).
+        """
         return {
             "color": Color,
             "linewidth": float,
@@ -43,6 +49,15 @@ class LineParameter(DataPlotterParameter):
         }
 
     def to_plotly(self) -> dict[str, Any]:
+        """Return the plotly ``line`` and ``opacity`` kwargs.
+
+        The matplotlib line styles ``'-'``, ``'--'``, ``':'`` and ``'-.'``
+        become the plotly dashes ``solid``, ``dash``, ``dot`` and ``dashdot``;
+        any other ``linestyle`` is passed through as a plotly dash name.
+
+        Returns:
+            The kwargs; unset attributes are omitted.
+        """
         line: dict[str, Any] = {}
         if self.color is not None:
             line["color"] = self._color_to_plotly(self.color)

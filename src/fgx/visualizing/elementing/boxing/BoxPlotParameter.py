@@ -27,4 +27,10 @@ class BoxPlotParameter(DataPlotterParameter):
 
     @classmethod
     def attributes(cls) -> dict[str, type]:
+        """Map each styling attribute to its expected type.
+
+        Returns:
+            ``color`` (:class:`Color`), ``alpha`` (float) and ``show_outliers``
+                (bool).
+        """
         return {"color": Color, "alpha": float, "show_outliers": bool}

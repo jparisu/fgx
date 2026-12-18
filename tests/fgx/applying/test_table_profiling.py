@@ -1,0 +1,82 @@
+"""Unit tests for profile_table and profile_dataset."""
+
+from __future__ import annotations
+
+import json
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from fgx.applying import profile_dataset, profile_table
+from fgx.datasetting import dataset_metadata
+
+
+def _columns(profile: dict[str, object]) -> dict[str, dict[str, object]]:
+    return {column["name"]: column for column in profile["columns"]}  # type: ignore[attr-defined,index]
+
+
+def test_profile_table_describes_every_column_of_an_upload() -> None:
+    table = pd.DataFrame(
+        {
+            "size": [1.5, 2.0, 3.25, np.nan, 2.0, 7.0, 8.0],
+            "color": ["red", "blue", "red", "red", None, "blue", "red"],
+            "flag": [1, 0, 1, 1, 0, 0, 1],
+        }
+    )
+
+    profile = profile_table(table, "shapes.csv")
+
+    assert profile["name"] == "shapes.csv"
+    assert (profile["task"], profile["target"], profile["credit"]) == (None, None, "")
+    assert (profile["n_rows"], profile["n_columns"]) == (7, 3)
+    columns = _columns(profile)
+    assert columns["size"] == {
+        "name": "size",
+        "kind": "numerical",
+        "n_unique": 5,
+        "n_missing": 1,
+        "examples": ["1.5", "2.0", "3.25", "7.0", "8.0"],
+        "suggested_type": "numerical",
+        "period": None,
+    }
+    assert columns["color"]["kind"] == "categorical"
+    assert columns["color"]["examples"] == ["red", "blue"]
+    assert columns["flag"]["suggested_type"] == "categorical"  # a 0/1 flag
+    json.dumps(profile)
+
+
+def test_profile_dataset_uses_the_metadata() -> None:
+    profile = profile_dataset("bike_sharing")
+    metadata = dataset_metadata("bike_sharing")
+
+    assert (profile["task"], profile["target"]) == ("regression", "cnt")
+    assert profile["credit"] == metadata.credit()
+    columns = _columns(profile)
+    assert columns["mnth"]["suggested_type"] == "cyclic"
+    assert columns["mnth"]["period"] == 12.0
+    assert columns["season"]["suggested_type"] == "categorical"
+    assert columns["yr"]["suggested_type"] == "numerical"  # not declared categorical
+    assert "cnt" in columns
+
+
+def test_profile_dataset_of_a_generated_dataset_is_repeatable() -> None:
+    assert profile_dataset("synthetic_regression") == profile_dataset("synthetic_regression")
+
+
+def test_profile_table_keeps_five_examples_and_an_all_missing_column_edge_case() -> None:
+    table = pd.DataFrame({"x": np.arange(20.0), "empty": [np.nan] * 20})
+
+    columns = _columns(profile_table(table))
+
+    assert columns["x"]["examples"] == ["0.0", "1.0", "2.0", "3.0", "4.0"]
+    assert columns["empty"]["n_unique"] == 0
+    assert columns["empty"]["examples"] == []
+    assert columns["empty"]["n_missing"] == 20
+
+
+def test_profile_table_and_dataset_reject_bad_inputs() -> None:
+    with pytest.raises(TypeError, match="DataFrame"):
+        profile_table([[1, 2]])  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="Unknown dataset"):
+        profile_dataset("nope")

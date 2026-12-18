@@ -100,6 +100,44 @@ plot.save("bandwidths.png")
 | `Bandwidth.from_silverman(data)` | Silverman's widths of the columns of `data` |
 | `Bandwidth.from_std(data, factor)` | `factor` times the standard deviation of each column |
 
+## Kernel and bandwidth options
+
+Two options change the l-PDP kernel without building it yourself.
+`kernel` picks the base kernel: `"gaussian"` (the paper's, the default),
+`"epanechnikov"`, `"triangular"` or `"uniform"`.
+`bandwidth_factor` multiplies the Silverman width \(h_j\) of each feature
+(so \(\mathbf{H}\) by its square).
+Cyclic and categorical features keep their wrappers around the chosen kernel.
+
+```python
+from fgx.coring import ExplanationContext
+from fgx.coring.configuring import ConfigurationContext
+from fgx.coring.configuring.basing import RegressionBaseConfiguration
+from fgx.datasetting import SyntheticRegressionDatasetAsset
+from fgx.datasetting.synthetic_scenarios import toy_regression_model
+from fgx.explaining import ExplanationGridPlot
+
+data = SyntheticRegressionDatasetAsset("correlation", rng=0).feature_dataframe()
+base = RegressionBaseConfiguration(toy_regression_model, data)
+context = ExplanationContext(ConfigurationContext(base))
+
+plot = ExplanationGridPlot(
+    context, ["x1", "x2"], techniques=["l-PDP"], kernel="epanechnikov", bandwidth_factor=2.24
+)
+plot.save("epanechnikov.png")
+```
+
+`ExplanationGridPlot` applies them to the features the context does not configure.
+A configured feature takes them from its configuration:
+`NumericalFeatureConfiguration.from_default(data, "x1", kernel="uniform", bandwidth_factor=2.0)`.
+
+The bounded kernels use the width \(h_j\) as their radius:
+they give no weight beyond it.
+With `bandwidth_factor=1` they are therefore narrower than the Gaussian.
+Their spread matches the Gaussian's at a factor of about
+\(\sqrt{5} \approx 2.24\) (Epanechnikov), \(\sqrt{6} \approx 2.45\) (triangular)
+and \(\sqrt{3} \approx 1.73\) (uniform).
+
 ## Custom localities in a grid plot
 
 `ExplanationGridPlot(..., localities=...)` replaces the built-in localities by name:

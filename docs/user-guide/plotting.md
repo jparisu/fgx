@@ -73,7 +73,7 @@ For a categorical feature, one bar per category.
 | `feature_ticks={"mnth": {1: "Jan", 7: "Jul"}}` | Custom x ticks for a feature. |
 | `panel_labels=True` | Replace the row labels by a), b), c), ... as in the paper. A list of strings sets them one by one. |
 | `column_titles=[...]` | One title over each column. |
-| `legend_cell=(0, -1)` | Draw a single legend in that cell, instead of one per cell. |
+| `legend_cell=(1, 0)` | Cell of the single legend that lists every labelled series (for example the classes). The default, `"auto"`, uses the top-right cell; `None` keeps one legend per cell. |
 | `axis_font_size`, `legend_font_size`, `title_font_size` | Font sizes in points. |
 | `width`, `height` | Figure size in inches. |
 | `shared_y=False` | Give each cell its own y range. Rows share it by default. |

@@ -239,14 +239,19 @@ def _share_ticks(master: Any, placed: list[tuple[Any, int, int]], shape: GridSha
                 master.update_yaxes(ticks, row=row)
 
 
-def _apply_labels(master: Any, shape: GridShape, total_rows: int) -> None:
-    """Hide inner tick labels and draw axis labels only on the outer plots."""
+def _hide_inner_tick_labels(master: Any, shape: GridShape, total_rows: int) -> None:
+    """Hide the x tick labels above the bottom row and the y tick labels right of column 1."""
     for row in range(1, total_rows + 1):
         for col in range(1, shape.cols + 1):
             if row != total_rows:
                 master.update_xaxes(showticklabels=False, row=row, col=col)
             if col != 1:
                 master.update_yaxes(showticklabels=False, row=row, col=col)
+
+
+def _apply_labels(master: Any, shape: GridShape, total_rows: int) -> None:
+    """Hide inner tick labels and draw axis labels only on the outer plots."""
+    _hide_inner_tick_labels(master, shape, total_rows)
     if shape.axis_font_size is not None:
         for update_axes in (master.update_xaxes, master.update_yaxes):
             update_axes(tickfont_size=shape.axis_font_size, title_font_size=shape.axis_font_size)

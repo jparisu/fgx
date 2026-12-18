@@ -45,7 +45,8 @@ class StackedClassificationTechnique(Technique):
     ``0 .. gamma - 1`` in the order of ``RenderRequest.categories``. Set the
     ``categorical_weighted`` param to weight those distributions by the
     technique's locality (for example a
-    :class:`~fgx.mathing.localiting.kerneling.CategoricalKernel`).
+    :class:`~fgx.mathing.localiting.kerneling.CategoricalKernel`), as the paper
+    does for l-PDP (Sec. 3, after Eq. (10)).
     """
 
     def __init__(
@@ -53,6 +54,7 @@ class StackedClassificationTechnique(Technique):
         locality: str,
         scale_by_reliability: bool = False,
         categorical_kind: str = "violin",
+        categorical_weighted: bool = False,
     ) -> None:
         """Store the locality and the default stacking and categorical styles.
 
@@ -62,10 +64,13 @@ class StackedClassificationTechnique(Technique):
             scale_by_reliability: Default of the ``scale_by_reliability`` param.
             categorical_kind: Default of the ``categorical_kind`` param
                 (``"violin"`` or ``"box"``).
+            categorical_weighted: Default of the ``categorical_weighted``
+                param.
         """
         self._locality = locality
         self._scale_by_reliability = scale_by_reliability
         self._categorical_kind = categorical_kind
+        self._categorical_weighted = categorical_weighted
 
     def locality_name(self) -> str | None:
         """Return ``None``: the technique asks its source for one summary per class.
@@ -90,7 +95,7 @@ class StackedClassificationTechnique(Technique):
             # category's violin/box is the locality-weighted distribution of every
             # instance's prediction with the feature forced to that category; when
             # False the observed predictions of the instances in that category.
-            "categorical_weighted": False,
+            "categorical_weighted": self._categorical_weighted,
             # Overlay, at each boundary between two stacked class areas, a pair of
             # dashed lines at boundary +/- (std_k * std) of the cumulative class
             # probability, each drawn in the neighboring area's color.

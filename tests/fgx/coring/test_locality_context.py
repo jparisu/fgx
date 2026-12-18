@@ -16,8 +16,11 @@ from fgx.mathing.localiting.kerneling import (
     Bandwidth,
     CategoricalKernel,
     CyclicKernel,
+    EpanechnikovKernel,
     GaussianKernel,
     NormalizedGaussianKernel,
+    TriangularKernel,
+    UniformKernel,
 )
 from fgx.mathing.localiting.marginalizing import BinLimits, MarginalLocality
 
@@ -514,3 +517,95 @@ def test_weights_reject_non_numeric_datasets() -> None:
 
     with pytest.raises(ValueError, match="all-numeric"):
         context.weights("uniform", np.array([0.0, 0.0]))
+
+
+# ---------------------------------------------------------------------------
+# kernel options of the built-in "kernel" locality
+# ---------------------------------------------------------------------------
+
+_KERNEL_TYPES = {
+    "gaussian": NormalizedGaussianKernel,
+    "epanechnikov": EpanechnikovKernel,
+    "triangular": TriangularKernel,
+    "uniform": UniformKernel,
+}
+
+
+@pytest.mark.parametrize("name", ["gaussian", "epanechnikov", "triangular", "uniform"])
+def test_builtin_kernel_uses_the_configured_base_kernel(name: str) -> None:
+    dataset = _rng_dataset()
+    configuration = NumericalFeatureConfiguration("a", [0.0], kernel=name)
+
+    kernel = LocalityContext(_context(dataset, [configuration])).registry.get("kernel")
+
+    assert type(kernel) is _KERNEL_TYPES[name]
+    np.testing.assert_allclose(
+        kernel.bandwidth.widths, _paper_widths(dataset[["a"]].to_numpy()), rtol=1e-12
+    )
+
+
+def test_builtin_kernel_multiplies_each_silverman_width_by_its_factor() -> None:
+    dataset = _rng_dataset()
+    configurations = [
+        NumericalFeatureConfiguration("a", [0.0], bandwidth_factor=2.0),
+        NumericalFeatureConfiguration("b", [0.0], bandwidth_factor=0.5),
+    ]
+
+    kernel = LocalityContext(_context(dataset, configurations)).registry.get("kernel")
+
+    expected = _paper_widths(dataset[["a", "b"]].to_numpy()) * np.array([2.0, 0.5])
+    np.testing.assert_allclose(kernel.bandwidth.widths, expected, rtol=1e-12)
+    np.testing.assert_allclose(np.diag(kernel.bandwidth.matrix), expected**2, rtol=1e-12)
+
+
+@pytest.mark.parametrize("name", ["gaussian", "epanechnikov", "triangular", "uniform"])
+def test_builtin_kernel_wraps_every_base_kernel_for_cyclic_and_categorical_features(
+    name: str,
+) -> None:
+    dataset = pd.DataFrame(
+        {
+            "month": np.tile(np.arange(1.0, 13.0), 3),
+            "island": np.tile(["A", "B", "C"], 12),
+        }
+    )
+    month = NumericalFeatureConfiguration("month", [1.0, 12.0], period=12, kernel=name)
+    island = CategoricalFeatureConfiguration.from_default(dataset, "island", smoothing=0.2)
+    numerical_only = NumericalFeatureConfiguration("month", [1.0, 12.0], period=12, kernel=name)
+
+    context = LocalityContext(_context(dataset, [month, island]))
+    kernel = context.registry.get("kernel")
+    cyclic_only = LocalityContext(_context(dataset, [numerical_only])).registry.get("kernel")
+
+    assert isinstance(kernel, CategoricalKernel)
+    assert isinstance(kernel.kernel, CyclicKernel)
+    assert type(kernel.kernel.kernel) is _KERNEL_TYPES[name]
+    # The categorical dimension is neutral: the weight is the one-feature cyclic
+    # kernel times the Aitchison-Aitken factor (paper Eq. (10)).
+    codes = island.encode(dataset["island"])
+    for point in ([1.0, 0.0], [12.0, 2.0]):
+        factors = np.where(codes == point[1], 0.8, 0.1)
+        expected = cyclic_only.localities(np.array(point[:1]), dataset[["month"]].to_numpy())
+        weights = kernel.localities(np.array(point), np.column_stack([dataset["month"], codes]))
+        np.testing.assert_allclose(weights, expected * factors, rtol=1e-12)
+
+
+def test_builtin_kernel_options_ignore_constant_feature_repair_edge_case() -> None:
+    dataset = _rng_dataset().assign(constant=7.0)
+    configuration = NumericalFeatureConfiguration(
+        "constant", [7.0], kernel="uniform", bandwidth_factor=3.0
+    )
+
+    kernel = LocalityContext(_context(dataset, [configuration])).registry.get("kernel")
+
+    assert type(kernel) is UniformKernel
+    assert kernel.bandwidth.widths.tolist() == [3.0]
+
+
+def test_builtin_kernel_rejects_numerical_features_with_different_kernels() -> None:
+    configurations = [
+        NumericalFeatureConfiguration("a", [0.0], kernel="gaussian"),
+        NumericalFeatureConfiguration("b", [0.0], kernel="uniform"),
+    ]
+
+    with pytest.raises(ValueError, match="share one base kernel"):
+        LocalityContext(_context(_rng_dataset(), configurations))

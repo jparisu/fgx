@@ -24,4 +24,9 @@ class WeightedOpacityLineParameter(DataPlotterParameter):
 
     @classmethod
     def attributes(cls) -> dict[str, type]:
+        """Map each styling attribute to its expected type.
+
+        Returns:
+            ``color`` (:class:`Color`) and ``linewidth`` (float).
+        """
         return {"color": Color, "linewidth": float}

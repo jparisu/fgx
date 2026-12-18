@@ -166,6 +166,7 @@ def test_resolve_panel_labels_and_column_titles() -> None:
 
 def test_resolve_legend_cell_and_index() -> None:
     assert _shared.resolve_legend_cell(None) is None
+    assert _shared.resolve_legend_cell("auto") == (0, -1)
     assert _shared.resolve_legend_cell((0, -1)) == (0, -1)
     assert _shared.resolve_legend_cell([np.int64(1), 2]) == (1, 2)  # type: ignore[arg-type]
     assert _shared.resolve_index(-1, 3, "col") == 2
@@ -515,3 +516,54 @@ def test_plotly_figure_decorations() -> None:
     assert len(figure.layout.annotations) == 4
     with pytest.raises(ValueError):  # plotly rejects a cell outside the grid
         _shared.place_plotly_legend(figure, (5, 5))
+
+
+# ---------------------------------------------------------------------------
+# Kernel options
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("factor", [1, 0.25, 4.0])
+def test_validate_bandwidth_factor_returns_a_float(factor: float) -> None:
+    value = _shared.validate_bandwidth_factor(factor)
+    assert value == float(factor)
+    assert isinstance(value, float)
+
+
+def test_validate_bandwidth_factor_accepts_numpy_numbers_edge_case() -> None:
+    assert _shared.validate_bandwidth_factor(np.float32(0.5)) == 0.5
+
+
+@pytest.mark.parametrize(
+    ("factor", "error"),
+    [
+        (0.0, ValueError),
+        (-2.0, ValueError),
+        (np.nan, ValueError),
+        (True, TypeError),
+        ("1", TypeError),
+    ],
+)
+def test_validate_bandwidth_factor_rejects_invalid_values(
+    factor: object, error: type[Exception]
+) -> None:
+    with pytest.raises(error, match="bandwidth_factor"):
+        _shared.validate_bandwidth_factor(factor)
+
+
+def test_build_feature_configuration_passes_the_kernel_options() -> None:
+    frame = _context().configuration_context.reference_dataframe()
+    numerical = _shared.build_feature_configuration(
+        frame, "x", False, n_points=4, kernel="epanechnikov", bandwidth_factor=2.0
+    )
+    assert isinstance(numerical, NumericalFeatureConfiguration)
+    assert numerical.kernel == "epanechnikov"
+    assert numerical.bandwidth_factor == 2.0
+    default = _shared.build_feature_configuration(frame, "x", False, n_points=4)
+    assert isinstance(default, NumericalFeatureConfiguration)
+    assert (default.kernel, default.bandwidth_factor) == ("gaussian", 1.0)
+    # A categorical feature has no numerical kernel: the options do not apply.
+    categorical = _shared.build_feature_configuration(frame, "g", True, kernel="uniform")
+    assert isinstance(categorical, CategoricalFeatureConfiguration)
+    with pytest.raises(ValueError, match="kernel"):
+        _shared.build_feature_configuration(frame, "x", False, kernel="cosine")

@@ -73,6 +73,21 @@ class MultiLinePlot(DataPlotter):
         canvas: MatplotlibCanvas,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
+        """Draw one line per series with ``Axes.plot``.
+
+        A curve takes the styling ``color`` when set, else its entry of
+        ``colors``, else a viridis palette color; width, style and opacity
+        are shared by every curve.
+
+        Args:
+            canvas: Target matplotlib canvas.
+            params: Optional call-site styling (a :class:`LineParameter` or a dict of
+                its attributes) overriding the stored params.
+
+        Raises:
+            KeyError: If a ``params`` dict names an unknown styling attribute.
+            TypeError: If a ``params`` dict holds a value of the wrong type.
+        """
         base = self._base(params)
         for index, row in enumerate(self._series):
             Line(self._x, row).render_matplotlib(canvas, self._line_params(index, base))
@@ -82,6 +97,22 @@ class MultiLinePlot(DataPlotter):
         canvas: PlotlyCanvas,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
+        """Add one ``go.Scatter`` lines trace per series.
+
+        A curve takes the styling ``color`` when set, else its entry of
+        ``colors``, else a viridis palette color; width, style and opacity
+        are shared by every curve.
+
+        Args:
+            canvas: Target plotly canvas.
+            params: Optional call-site styling (a :class:`LineParameter` or a dict of
+                its attributes) overriding the stored params.
+
+        Raises:
+            ImportError: If plotly is not installed.
+            KeyError: If a ``params`` dict names an unknown styling attribute.
+            TypeError: If a ``params`` dict holds a value of the wrong type.
+        """
         base = self._base(params)
         for index, row in enumerate(self._series):
             Line(self._x, row).render_plotly(canvas, self._line_params(index, base))

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from numbers import Integral, Real
+from typing import ClassVar
 
 import numpy as np
 from numpy import ndarray
@@ -28,6 +29,23 @@ class NumericalFeatureConfiguration(FeatureConfiguration):
     ``1..12`` with ``period=12``): the built-in ``"kernel"`` locality then
     measures its distance as the shortest way around the cycle, modulo the
     period (the paper's cyclic kernel).
+
+    ``kernel`` and ``bandwidth_factor`` shape the built-in ``"kernel"``
+    locality (the l-PDP weights) on this feature: ``kernel`` names its base
+    kernel (one of :attr:`KERNELS`; the paper's normalized Gaussian by
+    default) and ``bandwidth_factor`` multiplies the feature's Silverman width
+    ``h_j`` (so ``H_jj`` by its square). The defaults give the paper's kernel.
+    """
+
+    KERNELS: ClassVar[tuple[str, ...]] = ("gaussian", "epanechnikov", "triangular", "uniform")
+    """Names of the base kernels of the built-in ``"kernel"`` locality.
+
+    ``"gaussian"`` is the paper's
+    :class:`~fgx.mathing.localiting.kerneling.NormalizedGaussianKernel`;
+    ``"epanechnikov"``, ``"triangular"`` and ``"uniform"`` are the
+    bounded-support :class:`~fgx.mathing.localiting.kerneling.EpanechnikovKernel`,
+    :class:`~fgx.mathing.localiting.kerneling.TriangularKernel` and
+    :class:`~fgx.mathing.localiting.kerneling.UniformKernel`.
     """
 
     def __init__(
@@ -35,6 +53,9 @@ class NumericalFeatureConfiguration(FeatureConfiguration):
         study_feature: str,
         feature_values: ndarray,
         period: float | None = None,
+        *,
+        kernel: str = "gaussian",
+        bandwidth_factor: float = 1.0,
     ) -> None:
         """Initialize the numerical feature configuration.
 
@@ -44,20 +65,40 @@ class NumericalFeatureConfiguration(FeatureConfiguration):
                 values (the grid of ``x_S`` values).
             period: Period ``P`` of a cyclic feature, or ``None`` (default)
                 for a linear feature.
+            kernel: Base kernel of the built-in ``"kernel"`` locality, one of
+                :attr:`KERNELS` (``"gaussian"`` by default).
+            bandwidth_factor: Positive factor applied to the feature's
+                Silverman width ``h_j`` in the built-in ``"kernel"`` locality
+                (``1.0`` by default).
 
         Raises:
-            TypeError: If ``period`` is neither ``None`` nor a real number.
+            TypeError: If ``period`` is neither ``None`` nor a real number,
+                ``kernel`` is not a string, or ``bandwidth_factor`` is not a
+                real number.
             ValueError: If ``study_feature`` is empty, ``feature_values`` is
                 not a non-empty one-dimensional array of finite real numbers,
-                or ``period`` is not positive and finite.
+                ``period`` or ``bandwidth_factor`` is not positive and finite,
+                or ``kernel`` is not one of :attr:`KERNELS`.
         """
         super().__init__(study_feature, _numeric_values(feature_values))
         self._period = _validate_period(period)
+        self._kernel = _validate_kernel(kernel, self.KERNELS)
+        self._bandwidth_factor = _validate_bandwidth_factor(bandwidth_factor)
 
     @property
     def period(self) -> float | None:
         """Return the period of a cyclic feature, or ``None`` when it is linear."""
         return self._period
+
+    @property
+    def kernel(self) -> str:
+        """Return the name of the base kernel of the built-in ``"kernel"`` locality."""
+        return self._kernel
+
+    @property
+    def bandwidth_factor(self) -> float:
+        """Return the factor applied to the feature's Silverman width ``h_j``."""
+        return self._bandwidth_factor
 
     @classmethod
     def from_default(
@@ -68,6 +109,9 @@ class NumericalFeatureConfiguration(FeatureConfiguration):
         n_bins: int | None = None,
         locality: MarginalLocality | None = None,
         period: float | None = None,
+        *,
+        kernel: str = "gaussian",
+        bandwidth_factor: float = 1.0,
     ) -> NumericalFeatureConfiguration:
         """Build a numerical configuration from the observed feature values.
 
@@ -89,17 +133,23 @@ class NumericalFeatureConfiguration(FeatureConfiguration):
             locality: Marginal locality whose bin midpoints for ``feature``
                 become the grid values.
             period: Period of a cyclic feature (see :attr:`period`).
+            kernel: Base kernel of the built-in ``"kernel"`` locality (see
+                :attr:`kernel`).
+            bandwidth_factor: Factor applied to the Silverman width (see
+                :attr:`bandwidth_factor`).
 
         Returns:
             The numerical feature configuration.
 
         Raises:
-            TypeError: If ``n_points`` is not an integer, or ``period`` is not
-                a real number.
+            TypeError: If ``n_points`` is not an integer, ``period`` or
+                ``bandwidth_factor`` is not a real number, or ``kernel`` is not
+                a string.
             ValueError: If the feature is missing from the dataset, is not
                 numeric, contains NaN values, if more than one of ``n_points``,
-                ``n_bins`` and ``locality`` is given, if ``n_points < 2``, or
-                if ``period`` is not positive and finite.
+                ``n_bins`` and ``locality`` is given, if ``n_points < 2``, if
+                ``period`` or ``bandwidth_factor`` is not positive and finite,
+                or ``kernel`` is unknown.
         """
         _validate_feature_column(dataset=dataset, feature=feature)
         given = [option is not None for option in (n_points, n_bins, locality)]
@@ -122,7 +172,13 @@ class NumericalFeatureConfiguration(FeatureConfiguration):
             else:
                 values = np.linspace(observed_min, observed_max, count, dtype=float)
 
-        return cls(study_feature=feature, feature_values=values, period=period)
+        return cls(
+            study_feature=feature,
+            feature_values=values,
+            period=period,
+            kernel=kernel,
+            bandwidth_factor=bandwidth_factor,
+        )
 
 
 def _numeric_values(feature_values: ndarray) -> np.ndarray:
@@ -151,6 +207,25 @@ def _validate_period(period: object) -> float | None:
     value = float(period)
     if not np.isfinite(value) or value <= 0.0:
         raise ValueError("period must be positive and finite")
+    return value
+
+
+def _validate_kernel(kernel: object, choices: tuple[str, ...]) -> str:
+    """Return ``kernel`` when it names one of the base kernels in ``choices``."""
+    if not isinstance(kernel, str):
+        raise TypeError(f"kernel must be a string, got {type(kernel).__name__}")
+    if kernel not in choices:
+        raise ValueError(f"kernel must be one of {choices}, got {kernel!r}")
+    return kernel
+
+
+def _validate_bandwidth_factor(factor: object) -> float:
+    """Return ``factor`` as a positive finite float."""
+    if isinstance(factor, bool) or not isinstance(factor, Real):
+        raise TypeError("bandwidth_factor must be a real number")
+    value = float(factor)
+    if not np.isfinite(value) or value <= 0.0:
+        raise ValueError(f"bandwidth_factor must be positive and finite, got {value}")
     return value
 
 
