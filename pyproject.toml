@@ -4,38 +4,57 @@ build-backend = "hatchling.build"
 
 [project]
 name = "fgx"
-version = "0.5.0"
-description = "Feature Attribution Generic Explanation Framework"
+version = "1.0.0"
+description = "Distribution-aware feature response explanations (PDP, ICE and l-PDP) for any machine learning model"
 readme = "README.md"
-requires-python = ">=3.12"
-license = { text = "Apache-2.0" }
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [
-  { name = "jparisu", email = "javier.paris.u@gmail.com" },
+  { name = "Javier Paris-Uhryn", email = "javier.paris.u@gmail.com" },
 ]
-keywords = []
+keywords = [
+  "explainability",
+  "interpretability",
+  "xai",
+  "partial dependence plot",
+  "pdp",
+  "ice",
+  "l-pdp",
+  "kernel density estimation",
+  "machine learning",
+]
 classifiers = [
-  "Development Status :: 3 - Alpha",
+  "Development Status :: 5 - Production/Stable",
   "Intended Audience :: Developers",
-  "License :: OSI Approved :: Apache Software License",
+  "Intended Audience :: Science/Research",
+  "Operating System :: OS Independent",
   "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+  "Topic :: Scientific/Engineering :: Visualization",
   "Typing :: Typed",
 ]
 dependencies = [
-  "PyYAML>=6.0",
-  "kaleido>=0.2.1",
   "matplotlib>=3.8.0",
   "numpy>=1.26.0",
   "pandas>=2.2.0",
-  "plotly>=5.0.0",
   "scikit-learn>=1.5.0",
+  "scipy>=1.11.0",
   "tqdm>=4.0.0",
 ]
 
 [project.urls]
 Homepage = "https://github.com/jparisu/fgx"
+Documentation = "https://fgx.readthedocs.io"
 Repository = "https://github.com/jparisu/fgx"
 Issues = "https://github.com/jparisu/fgx/issues"
+Changelog = "https://github.com/jparisu/fgx/blob/main/CHANGELOG.md"
+"Web app" = "https://jparisu.github.io/fgx/"
 
 
 [project.scripts]
@@ -44,53 +63,52 @@ fgx-trim-borders = "apps.trim_white_borders:main"
 
 
 [project.optional-dependencies]
-dev = [
-  "build>=1.2.2",
-  "coverage[toml]>=7.8.0",
-  "mkdocs>=1.6.0",
-  "mkdocs-include-markdown-plugin>=7.0.0",
-  "mkdocs-material>=9.6.0",
-  "mkdocstrings[python]>=0.30.0",
-  "mypy>=1.15.0",
-  "pandas-stubs>=2.0.0",
+# Interactive plotly backend and its static image export.
+plotly = [
+  "kaleido>=0.2.1",
+  "plotly>=5.0.0",
+]
+# Image helpers such as fgx.utilizing.trim_white_borders.
+image = [
   "Pillow>=10.0.0",
-  "pre-commit>=4.2.0",
+]
+test = [
+  "fgx[plotly,image]",
   "pytest>=8.3.0",
   "pytest-cov>=6.1.0",
+]
+lint = [
+  "codespell>=2.4.0",
+  "mypy>=1.15.0",
+  "pandas-stubs>=2.0.0",
   "ruff>=0.11.0",
   "scipy-stubs>=1.10.0",
-  "twine>=6.1.0",
-  "types-PyYAML",
   "types-tqdm",
 ]
 docs = [
   "mkdocs>=1.6.0",
-  "mkdocs-include-markdown-plugin>=7.0.0",
-  "mkdocs-material>=9.6.0",
-  "mkdocstrings[python]>=0.30.0",
+  "mkdocs-material>=9.5.0",
+  "mkdocstrings[python]>=0.26.0",
+  "pymdown-extensions>=10.0",
 ]
-image = [
-  "Pillow>=10.0.0",
+dev = [
+  "build>=1.2.2",
+  "fgx[test,lint,docs]",
+  "pre-commit>=4.2.0",
+  "twine>=6.1.0",
 ]
-lint = [
-  "mypy>=1.15.0",
-  "pandas-stubs>=2.0.0",
-  "ruff>=0.11.0",
-  "scipy-stubs>=1.10.0",
-  "types-PyYAML",
-  "types-tqdm",
-]
-test = [
-  "pytest>=8.3.0",
-  "pytest-cov>=6.1.0",
-]
+
+[tool.hatch.build]
+# Editable installs only need ``src`` on the import path; this avoids the extra
+# ``editables`` build dependency.
+dev-mode-dirs = ["src"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/fgx", "apps"]
 
 [tool.ruff]
 line-length = 100
-target-version = "py312"
+target-version = "py311"
 src = ["src", "tests"]
 # Jupyter notebooks are exploratory; import-ordering and line-length rules there
 # are noise, so they are excluded from linting and formatting consistently across
@@ -115,6 +133,8 @@ quote-style = "double"
 indent-style = "space"
 
 [tool.mypy]
+# Recent numpy stubs use the 3.12 ``type`` statement; Python 3.11 support is
+# verified by the test matrix instead.
 python_version = "3.12"
 strict = true
 warn_unused_configs = true
