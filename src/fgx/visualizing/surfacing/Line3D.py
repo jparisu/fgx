@@ -5,8 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any
 
-import plotly.graph_objects as go
-
+from fgx.visualizing._shared import require_plotly
 from fgx.visualizing.elementing.basing import DataPlotter, DataPlotterParameter
 from fgx.visualizing.elementing.canvasing import MatplotlibCanvas, PlotlyCanvas
 from fgx.visualizing.elementing.lining.LineParameter import LineParameter
@@ -55,6 +54,7 @@ class Line3D(DataPlotter):
         canvas: PlotlyCanvas,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
+        go = require_plotly()
         effective = self._effective_params(params)
         canvas.fig().add_trace(
             go.Scatter3d(x=self.x, y=self.y, z=self.z, mode="lines", **effective.to_plotly())

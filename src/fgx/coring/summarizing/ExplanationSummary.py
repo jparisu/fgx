@@ -14,8 +14,10 @@ class ExplanationSummary:
     """Locality-weighted summary of one ``FGXplanation`` along a study feature.
 
     Owns every aggregation used by the plotting layers (weighted PDP mean,
-    per-instance ICE curves, uncertainty band). It is backend-agnostic and never
-    imports any plotting backend.
+    per-instance ICE curves, uncertainty band, normalization factor). It is
+    backend-agnostic and never imports any plotting backend. With the
+    ``"uniform"``, ``"marginal"`` and ``"kernel"`` localities the weighted mean
+    is the PDP (paper Eq. (2)), the m-PDP and the l-PDP (paper Eq. (7)).
     """
 
     def __init__(
@@ -74,11 +76,20 @@ class ExplanationSummary:
     # ------------------------------------------------------------------
 
     def feature_values(self) -> np.ndarray:
-        """Return the study-feature values used as the x axis."""
+        """Return the study-feature values used as the x axis.
+
+        Returns:
+            The grid values ``x_S`` of the study feature.
+        """
         return self._x
 
     def feature_kind(self) -> FeatureKind:
-        """Return whether the study feature is numerical or categorical."""
+        """Return whether the study feature is numerical or categorical.
+
+        Returns:
+            The explicit kind given at construction, or the kind inferred from
+            the axis dtype.
+        """
         return self._feature_kind
 
     # ------------------------------------------------------------------
@@ -86,50 +97,105 @@ class ExplanationSummary:
     # ------------------------------------------------------------------
 
     def pdp_curve(self) -> Curve:
-        """Return the locality-weighted mean prediction per study-feature value."""
+        """Return the locality-weighted mean prediction per study-feature value.
+
+        This is the l-PDP estimator of paper Eq. (7)::
+
+            l-PDP(x_S) = sum_i f(x_S, x_C^(i)) K(x_S, x_S^(i)) / K_{x_S}
+
+        with ``K_{x_S} = sum_i K(x_S, x_S^(i))`` (:meth:`normalization_factor`).
+        With the ``"uniform"`` locality it is the PDP (paper Eq. (2)); with the
+        ``"marginal"`` locality it is the m-PDP (mean over the instances in the
+        bin of ``x_S``); for classification it is the per-class l-PDP of paper
+        Eq. (8), whose classes sum to 1. Where ``K_{x_S} = 0`` (no instance
+        supports ``x_S``) the value is NaN, a gap.
+
+        Returns:
+            The curve ``(x_S, l-PDP(x_S))``.
+        """
         return Curve(x=self._x, y=self._weighted_mean())
 
     def ice_curves(self) -> ICEBundle:
-        """Return per-instance prediction curves and their normalized weights."""
+        """Return per-instance prediction curves and their normalized weights.
+
+        Returns:
+            The ICE curves ``f(x_S, x_C^(i))`` (one per instance) with their
+            locality weights divided by the largest weight, so they lie in
+            ``[0, 1]`` (all zero when no weight is positive).
+        """
         curves = self._predictions.T  # shape (n_instances, n_feature_values)
         weights = self._weights.T
-        max_weight = float(np.max(weights)) if weights.size else 0.0
+        max_weight = _finite_max(weights)
         normalized = weights / max_weight if max_weight > 0.0 else np.zeros_like(weights)
         return ICEBundle(x=self._x, curves=curves, weights=normalized)
+
+    def normalization_factor(self) -> np.ndarray:
+        """Return the absolute normalization factor ``K_{x_S}`` per study-feature value.
+
+        ``K_{x_S} = sum_i K(x_S, x_S^(i))`` is the summed locality weight at
+        each ``x_S``, the denominator of the l-PDP (paper Eq. (7)). With the
+        built-in ``"kernel"`` locality it is in the paper's units,
+        ``K_{x_S} ~= N p(x_S)``.
+
+        Returns:
+            Float array with one value per study-feature value.
+        """
+        return np.sum(self._weights, axis=1)
 
     def reliability(self) -> np.ndarray:
         """Return a per-x reliability in ``[0, 1]`` from the locality mass.
 
-        This is the normalization factor ``K_{x_S} = sum_i K(x_S, x_S^{(i)})``
-        (the summed locality weights at each study-feature value), scaled by its
-        maximum. Higher values mark better-supported, more reliable regions.
+        This is the normalization factor ``K_{x_S}`` of
+        :meth:`normalization_factor` divided by its largest finite value.
+        Higher values mark better-supported, more reliable regions.
+
+        Returns:
+            Float array with one value per study-feature value (all zero when
+            no weight is positive).
         """
-        mass = np.sum(self._weights, axis=1)
-        peak = float(np.max(mass)) if mass.size else 0.0
+        mass = self.normalization_factor()
+        peak = _finite_max(mass)
         return mass / peak if peak > 0.0 else np.zeros_like(mass)
 
     def band(self, mode: str = "std", k: float = 1.0) -> Band:
         """Return an uncertainty envelope around the PDP curve.
 
+        In ``"std"`` mode the band is ``mean +- k * std`` with the
+        locality-weighted standard deviation of the ICE predictions::
+
+            std(x_S)^2 = sum_i K(x_S, x_S^(i)) (f(x_S, x_C^(i)) - mean(x_S))^2 / K_{x_S}
+
+        (the paper's one- and two-standard-deviation areas for ``k = 1, 2``).
+        In ``"minmax"`` mode it spans the smallest and largest ICE prediction
+        among the instances with a positive weight. Both are NaN where no
+        instance has a positive weight.
+
         Args:
             mode: ``"std"`` for a locality-weighted standard-deviation band
-                (default) or ``"minmax"`` for the per-x min/max of the ICE
-                curves.
+                (default) or ``"minmax"`` for the per-x min/max of the
+                weighted ICE curves.
             k: Multiplier applied to the standard deviation (e.g. ``2`` for a
                 two-sigma band). Ignored for ``"minmax"``.
+
+        Returns:
+            The lower and upper envelopes.
 
         Raises:
             ValueError: If ``mode`` is not a supported band mode.
         """
-        mean = self._weighted_mean()
         if mode == "std":
+            mean = self._weighted_mean()
             std = self._weighted_std(mean)
             return Band(x=self._x, lower=mean - k * std, upper=mean + k * std)
         if mode == "minmax":
+            supported = self._weights > 0.0
+            has_support = np.any(supported, axis=1)
+            lower = np.min(np.where(supported, self._predictions, np.inf), axis=1)
+            upper = np.max(np.where(supported, self._predictions, -np.inf), axis=1)
             return Band(
                 x=self._x,
-                lower=np.min(self._predictions, axis=1),
-                upper=np.max(self._predictions, axis=1),
+                lower=np.where(has_support, lower, np.nan),
+                upper=np.where(has_support, upper, np.nan),
             )
         raise ValueError(f"Unsupported band mode: {mode!r}")
 
@@ -138,26 +204,37 @@ class ExplanationSummary:
     # ------------------------------------------------------------------
 
     def _weighted_mean(self) -> np.ndarray:
+        """Return the locality-weighted mean (NaN where the weights sum to 0)."""
         weight_sums = np.sum(self._weights, axis=1)
         weighted = np.sum(self._predictions * self._weights, axis=1)
-        safe = np.where(weight_sums > 0.0, weight_sums, 1.0)
-        plain = np.mean(self._predictions, axis=1)
-        return np.where(weight_sums > 0.0, weighted / safe, plain)
+        supported = weight_sums > 0.0
+        safe = np.where(supported, weight_sums, 1.0)
+        return np.where(supported, weighted / safe, np.nan)
 
     def _weighted_std(self, mean: np.ndarray) -> np.ndarray:
+        """Return the locality-weighted standard deviation (NaN where unsupported)."""
         weight_sums = np.sum(self._weights, axis=1)
-        safe = np.where(weight_sums > 0.0, weight_sums, 1.0)
-        deviations = (self._predictions - mean[:, np.newaxis]) ** 2
+        supported = weight_sums > 0.0
+        safe = np.where(supported, weight_sums, 1.0)
+        centered = np.where(supported, mean, 0.0)
+        deviations = (self._predictions - centered[:, np.newaxis]) ** 2
         variance = np.sum(deviations * self._weights, axis=1) / safe
-        return np.sqrt(np.clip(variance, 0.0, None))
+        return np.where(supported, np.sqrt(np.clip(variance, 0.0, None)), np.nan)
 
     @staticmethod
     def _select_class(explanation: FGXplanation, class_selector: str | int | None) -> FGXplanation:
+        """Return the explanation restricted to the selected class."""
         sample = explanation.predictions._values.flat[0]
         if not isinstance(sample, dict):
             return explanation
         selector = class_selector if class_selector is not None else next(iter(sample))
         return explanation.for_class(selector)
+
+
+def _finite_max(values: np.ndarray) -> float:
+    """Return the largest finite value of ``values`` (``0.0`` when there is none)."""
+    finite = values[np.isfinite(values)]
+    return float(np.max(finite)) if finite.size else 0.0
 
 
 def _as_feature_by_dataset(values: np.ndarray, feature_axis: int, dataset_axis: int) -> np.ndarray:

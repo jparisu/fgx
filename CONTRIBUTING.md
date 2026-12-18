@@ -1,70 +1,83 @@
-# Contributing to Feature Attribution Generic Explanation Framework
+# Contributing to fgx
 
-## Development setup
+Thanks for helping. Bug reports, fixes, docs and new techniques are all welcome.
+Please follow the [code of conduct](CODE_OF_CONDUCT.md).
 
-1. Create and activate a virtual environment.
-2. Clone the repository:
-
-   ```bash
-   git clone https://github.com/jparisu/fgx.git
-   cd fgx
-   ```
-
-3. Install the project in editable mode:
-
-   ```bash
-   python -m pip install -e ".[dev]"
-   pre-commit install
-   ```
-
-## Useful commands
+## Set up
 
 ```bash
-make format
-make lint
-make test
-make docs
+git clone https://github.com/jparisu/fgx.git
+cd fgx
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+python -m pip install -e ".[dev]"
+pre-commit install
 ```
+
+## Everyday commands
+
+| Command | What it does |
+|---------|--------------|
+| `make test` | Run the test suite. |
+| `make coverage` | Run the tests with the coverage report and threshold. |
+| `make lint` | Ruff (style, complexity, docstrings), format check, mypy and codespell. |
+| `make format` | Apply ruff fixes and formatting. |
+| `make docs` | Build the documentation strictly (warnings fail). |
+| `make serve-docs` | Preview the documentation at `http://127.0.0.1:8000`. |
+| `make build` | Build the sdist and the wheel into `dist/`. |
+| `make web` | Build the web app with a fresh wheel and serve it locally. |
 
 ## Pull requests
 
-Please keep pull requests focused, add or update tests when behavior changes, and update the documentation when needed.
+1. Open an issue first for large changes, so we can agree on the design.
+2. Keep each pull request focused on one change.
+3. Add or update tests for every behavior change.
+4. Update the user docs in `docs/` when behavior changes.
+5. Add an entry to `CHANGELOG.md` under "Unreleased".
+6. Make sure `make lint` and `make test` pass.
 
-## Release notes
+## Project layout
 
-Add user-facing changes to `CHANGELOG.md`.
+| Path | Content |
+|------|---------|
+| `src/fgx/` | Library code. |
+| `tests/` | Unit tests mirror `src/`; `tests/integration/` holds cross-module tests; `tests/manual/` holds notebooks for visual checks. |
+| `docs/` | User documentation (MkDocs, hosted on Read the Docs). |
+| `apps/` | Runnable scripts, such as the paper figure reproduction in `apps/paper/`. |
+| `web/` | Static web app (GitHub Pages) that runs fgx in the browser with Pyodide. |
+| `resources/` | Small user helpers and examples. |
 
-## Project structure
+## Code conventions
 
-- `src/fgx/`: main source code for the project.
-- `tests/`: test suite for the project.
-- `docs/`: documentation for the project.
-- `apps/`: example applications and demos using the project.
+- **Packages** are named with gerunds: `mathing`, `explaining`, `visualizing`.
+- **One class per file.** A file that defines a class has the same `CamelCase` name as the class.
+- **Shared helpers** of a package live in `_shared.py`. Shared modules without a class use `snake_case` names.
+- **Functions and methods** use `snake_case`. Protected names start with `_`, private names with `__`.
+- **Type hints** everywhere; `mypy --strict` must pass.
+- **Docstrings** in Google style on every public module, class, method and function.
+  When code implements an equation of the paper, the docstring cites it (for example "paper Eq. (7)").
+- **Complexity**: ruff enforces a maximum McCabe complexity of 10 per function.
+- **Randomness**: never call `numpy.random` or `random` directly.
+  Take an `rng: RandomGenerator | int | None = None` argument and resolve it with
+  `fgx.mathing.randoming.resolve_rng`, so every result can be reproduced with a seed.
+- **Optional dependencies**: plotly and Pillow are optional.
+  Import them only inside the code paths that need them.
 
-### Format conventions
+## Tests
 
-#### Code
+- Unit tests mirror the `src/` tree: `src/fgx/a/B.py` is tested in `tests/fgx/a/test_b.py`.
+- Each public method gets at least two normal-case tests, one edge-case test and one error-case test.
+- Code that implements a paper equation also gets a test against an independent NumPy formula.
+- Tests that need plotly or Pillow carry the `plotly` or `image` marker, so the core install can run without them.
 
-- Classes would use `PascalCase`.
-- Functions and variables would use `snake_case`.
-- Constants would use `UPPER_SNAKE_CASE`.
+## Releases
 
-#### Tests
+1. Move the "Unreleased" entries of `CHANGELOG.md` under the new version.
+2. Bump the version in `pyproject.toml` and `src/fgx/_version.py`.
+3. Tag the commit as `vX.Y.Z` and push the tag.
+   The release workflow builds the package and attaches it to a GitHub release.
 
-- Every class and function should have corresponding tests inside `tests` directory.
-- Test directories must follow the same structure as the `src` directory.
-- Apps, scripts or documentation do not require tests by default.
-- Inside `tests`, a `manual` directory can be used for manual test scripts that require human interaction.
+## AI-assisted contributions
 
-#### Files and directories
-
-- Directories would use gerund `.ing` form.
-- If a file contains a single class, it would be named after the class.
-- If a file contains multiple classes or functions, it would be named after the main functionality it provides.
-- Use single files for each class or closely related classes.
-
-#### Python
-
-- Use typing annotations for all function signatures.
-- Use complete docstrings.
-- Use max line, max file and complexity checks to maintain readability and simplicity.
+You may use AI tools, but you are responsible for every line you submit:
+review it, test it, and make sure you have the right to contribute it.

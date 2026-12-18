@@ -18,7 +18,9 @@ class FGXplanation:
     """Bundle grid-aligned predictions and locality weights.
 
     Predictions and localities must share the same backing grid so that every
-    multi-index refers to the same virtual point.
+    multi-index refers to the same virtual point: cell ``(x_S, i)`` holds the
+    ICE prediction ``f(x_S, x_C^(i))`` and its weight ``K(x_S, x_S^(i))``, the
+    two factors of the l-PDP estimator (paper Eq. (7)).
     """
 
     def __init__(self, predictions: HyperPlane, localities: HyperPlane) -> None:
@@ -39,7 +41,20 @@ class FGXplanation:
         self.localities = localities
 
     def for_point(self, n: int) -> FGXplanation:
-        """Return a view restricted to one dataset-index point."""
+        """Return a view restricted to one dataset-index point.
+
+        Args:
+            n: Position of the reference instance (negative values count from
+                the end).
+
+        Returns:
+            The explanation of instance ``n`` alone (its ICE curve and
+            weights), without the dataset-index axis.
+
+        Raises:
+            IndexError: If ``n`` is out of bounds.
+            ValueError: If the grid has no study-feature axis.
+        """
         dataset_axis_length = self.predictions.shape()[-1]
         if n < -dataset_axis_length or n >= dataset_axis_length:
             raise IndexError("point index out of bounds")
@@ -53,39 +68,85 @@ class FGXplanation:
         )
 
     def for_class(self, c: str | int) -> FGXplanation:
-        """Return a view restricted to one prediction class."""
-        selected_key = _resolve_class_key(c, self.predictions._values.flat[0])
-        values = np.empty(self.predictions.shape(), dtype=object)
-        for indices in np.ndindex(self.predictions.shape()):
-            prediction = self.predictions._values[indices]
-            if selected_key is None:
-                values[indices] = prediction
-            else:
-                values[indices] = prediction[selected_key]
+        """Return a view restricted to one prediction class.
+
+        Each cell keeps only the prediction of class ``c``: for
+        classification ``f_{c_k}``, the probability of class ``c_k`` (paper
+        Eq. (8)); for regression the single ``"target"`` output. When the cells
+        hold a single value already (a class was selected before), only ``0``
+        and ``"target"`` are accepted and the predictions are kept as they are.
+
+        Args:
+            c: Class name, or its position in the class order.
+
+        Returns:
+            An explanation whose predictions hold one value per cell (a float
+            array when every value is numeric) and that shares the
+            localities of this explanation.
+
+        Raises:
+            KeyError: If ``c`` is not a known class name.
+            IndexError: If ``c`` is an out-of-range class position.
+        """
+        values = self.predictions._values
+        selected_key = _resolve_class_key(c, values.flat[0]) if values.size else None
+        if selected_key is not None:
+            extracted = [cast(dict[str, object], cell)[selected_key] for cell in values.reshape(-1)]
+            values = _as_value_array(extracted).reshape(values.shape)
 
         return FGXplanation(
             predictions=HyperPlane(self.predictions.grid(), values),
             localities=self.localities,
         )
 
+    def normalization_factor(self) -> HyperPlane:
+        """Return the summed locality weight of every grid point.
+
+        This is the paper's normalization factor
+        ``K_{x_S} = sum_i K_HS(x_S, x_S^(i)) ~= N p(x_S)`` (the denominator of
+        the l-PDP, paper Eq. (7)): the locality weights summed over the
+        dataset-index axis. With the built-in ``"kernel"`` locality it is in
+        the paper's units.
+
+        Returns:
+            A hyperplane over the study-feature axes (the grid without its
+            dataset-index axis).
+
+        Raises:
+            ValueError: If the grid has no study-feature axis (only the
+                dataset-index axis).
+        """
+        new_grid = _grid_without_last_axis(self.localities.grid())
+        values = np.sum(np.asarray(self.localities._values, dtype=float), axis=-1)
+        return HyperPlane(new_grid, values)
+
     def distributions(self, distribution_type: type[Distribution] | str) -> HyperPlane:
-        """Convert weighted dataset-axis slices into distributions."""
+        """Convert weighted dataset-axis slices into distributions.
+
+        Each grid point ``x_S`` becomes the locality-weighted distribution of
+        its ICE predictions ``f(x_S, x_C^(i))`` (the response distribution
+        ``Y_{x_S}`` of paper Eq. (1)).
+
+        Args:
+            distribution_type: ``"weighted_histogram"`` (alias
+                ``"histogram"``) or ``"weighted_kde"`` (alias ``"kde"``), or the
+                matching distribution class.
+
+        Returns:
+            A hyperplane over the study-feature axes holding one distribution
+            per grid point (a dictionary of distributions per class for
+            classification).
+
+        Raises:
+            ValueError: If ``distribution_type`` is not supported, or the grid
+                has no study-feature axis.
+        """
         new_grid = _grid_without_last_axis(self.predictions.grid())
         values = np.empty(new_grid.shape(), dtype=object)
-        dataset_axis_length = self.predictions.shape()[-1]
 
         for indices in np.ndindex(new_grid.shape()):
-            prediction_slice = [
-                self.predictions._values[indices + (dataset_index,)]
-                for dataset_index in range(dataset_axis_length)
-            ]
-            locality_slice = np.asarray(
-                [
-                    self.localities._values[indices + (dataset_index,)]
-                    for dataset_index in range(dataset_axis_length)
-                ],
-                dtype=float,
-            )
+            prediction_slice = list(self.predictions._values[indices])
+            locality_slice = np.asarray(self.localities._values[indices], dtype=float)
             values[indices] = _distribution_from_slice(
                 prediction_slice,
                 locality_slice,
@@ -98,6 +159,8 @@ class FGXplanation:
 def _grid_without_last_axis(grid: Grid) -> Grid:
     """Return a grid without its trailing dataset-index axis."""
     keys = grid.keys()[:-1]
+    if not keys:
+        raise ValueError("the grid has no study-feature axis")
     axes: dict[Hashable, np.ndarray] = {key: grid[key] for key in keys}
     return Grid(axes)
 
@@ -116,6 +179,16 @@ def _resolve_class_key(class_identifier: str | int, sample_value: object) -> str
     if class_identifier in (0, "target"):
         return None
     raise KeyError(class_identifier)
+
+
+def _as_value_array(values: list[object]) -> np.ndarray:
+    """Return ``values`` as a float array, or an object array if not numeric."""
+    try:
+        return np.asarray(values, dtype=float)
+    except (TypeError, ValueError):
+        array = np.empty(len(values), dtype=object)
+        array[:] = values
+        return array
 
 
 def _distribution_from_slice(
@@ -180,37 +253,25 @@ def _histogram_locality(samples: np.ndarray) -> MarginalLocality:
     """Return a marginal locality with Silverman-width bins covering the samples.
 
     Multiple equal-width bins per dimension (sized by Silverman's rule) make the
-    resulting histogram density informative. When the samples are too few or
-    degenerate for Silverman binning (for example a single row or a constant
-    dimension), a single covering bin is used as a fallback. ``limits="last"``
-    clamps out-of-range values so every stored sample maps to a bin.
+    resulting histogram density informative; :meth:`BinLimits.from_silverman`
+    gives a constant dimension the single bin ``[v - 0.5, v + 0.5]``. A single
+    sample gets that single bin in every dimension. ``limits="last"`` clamps
+    out-of-range values so every stored sample maps to a bin.
     """
-    try:
-        return MarginalLocality.from_bin_limits(BinLimits.from_silverman(samples), limits="last")
-    except ValueError:
-        pass
-
-    limits_per_dim: list[np.ndarray] = []
-    for dim_index in range(samples.shape[1]):
-        lower = float(np.min(samples[:, dim_index]))
-        upper = float(np.max(samples[:, dim_index]))
-        if lower == upper:
-            limits_per_dim.append(np.array([lower - 0.5, upper + 0.5], dtype=float))
-        else:
-            limits_per_dim.append(np.array([lower, upper], dtype=float))
-    return MarginalLocality(bin_limits=limits_per_dim, limits="last")
+    if samples.shape[0] < 2:
+        limits_per_dim = [np.array([value - 0.5, value + 0.5]) for value in samples[0]]
+        return MarginalLocality(bin_limits=limits_per_dim, limits="last")
+    return MarginalLocality.from_bin_limits(BinLimits.from_silverman(samples), limits="last")
 
 
 def _kernel_for_samples(samples: np.ndarray) -> NormalizedGaussianKernel:
     """Return a normalized Gaussian kernel that can evaluate the provided samples.
 
     The kernel is normalized (integrates to 1) because it backs a
-    :class:`KDEDistribution` density rather than a local-PDP weighting.
+    :class:`KDEDistribution` density rather than a local-PDP weighting. Its
+    bandwidth is Silverman's (a constant dimension gets the width ``1.0``);
+    a single sample gets the width ``1.0`` in every dimension.
     """
-    try:
-        bandwidth = Bandwidth.from_silverman(samples)
-    except ValueError:
-        widths = np.ptp(samples, axis=0).reshape(-1)
-        widths[widths <= 0.0] = 1.0
-        bandwidth = Bandwidth.from_diagonal(widths**2)
-    return NormalizedGaussianKernel(bandwidth)
+    if samples.shape[0] < 2:
+        return NormalizedGaussianKernel(Bandwidth.from_widths(np.ones(samples.shape[1])))
+    return NormalizedGaussianKernel(Bandwidth.from_silverman(samples))

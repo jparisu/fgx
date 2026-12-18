@@ -17,7 +17,12 @@ class ClassificationReport(Report):
     """
 
     def accuracy(self) -> float:
-        """Return prediction accuracy computed from stored probabilities."""
+        """Return the accuracy of the argmax labels of the explanation values.
+
+        Returns:
+            Fraction of points whose explanation and actual argmax agree, or
+            ``0.0`` for an empty report.
+        """
         actual_labels = self._actual_labels()
         predicted_labels = self._predicted_labels()
         if actual_labels.size == 0:
@@ -25,7 +30,11 @@ class ClassificationReport(Report):
         return float(np.mean(predicted_labels == actual_labels))
 
     def mean_baseline_accuracy(self) -> float:
-        """Return accuracy for the mean-prediction baseline."""
+        """Return the accuracy of the mean-prediction baseline.
+
+        Returns:
+            The baseline accuracy, or ``0.0`` for an empty report.
+        """
         actual_labels = self._actual_labels()
         predicted_labels = self._labels_from_values(
             np.asarray(self.mean_baseline_values(), dtype=float)
@@ -35,7 +44,14 @@ class ClassificationReport(Report):
         return float(np.mean(predicted_labels == actual_labels))
 
     def nn_baseline_accuracy(self, k: int = 1) -> float:
-        """Return accuracy for the nearest-neighbor baseline with the given k."""
+        """Return the accuracy of the nearest-neighbor baseline.
+
+        Args:
+            k: Number of neighbors of the baseline.
+
+        Returns:
+            The baseline accuracy, or ``0.0`` for an empty report.
+        """
         actual_labels = self._actual_labels()
         predicted_labels = self._labels_from_values(
             np.asarray(self.nn_baseline_values(k), dtype=float)
@@ -45,7 +61,20 @@ class ClassificationReport(Report):
         return float(np.mean(predicted_labels == actual_labels))
 
     def f1_score(self, class_label: str | int, average: str = "macro") -> float:
-        """Return F1 score for the selected class/averaging strategy."""
+        """Return the F1 score for one class or averaged over the classes.
+
+        Args:
+            class_label: Class name or index; used by ``average="binary"``.
+            average: ``"macro"`` (mean of the per-class scores),
+                ``"binary"`` (the selected class) or ``"micro"`` (global
+                counts).
+
+        Returns:
+            The F1 score.
+
+        Raises:
+            ValueError: If ``average`` or ``class_label`` is unknown.
+        """
         if average == "macro":
             labels = [
                 self._label_to_index(label)
@@ -71,7 +100,18 @@ class ClassificationReport(Report):
         raise ValueError("average must be one of: macro, binary, micro")
 
     def precision(self, class_label: str | int) -> float:
-        """Return precision for the selected class."""
+        """Return the precision of one class.
+
+        Args:
+            class_label: Class name or index.
+
+        Returns:
+            True positives over predicted positives, or ``0.0`` when the class
+            is never predicted.
+
+        Raises:
+            ValueError: If ``class_label`` is unknown.
+        """
         label_index = self._label_to_index(class_label)
         matrix = self.confusion_matrix()
         true_positive = float(matrix[label_index, label_index])
@@ -81,7 +121,18 @@ class ClassificationReport(Report):
         return true_positive / predicted_positive
 
     def recall(self, class_label: str | int) -> float:
-        """Return recall for the selected class."""
+        """Return the recall of one class.
+
+        Args:
+            class_label: Class name or index.
+
+        Returns:
+            True positives over actual positives, or ``0.0`` when the class
+            never occurs.
+
+        Raises:
+            ValueError: If ``class_label`` is unknown.
+        """
         label_index = self._label_to_index(class_label)
         matrix = self.confusion_matrix()
         true_positive = float(matrix[label_index, label_index])
@@ -91,7 +142,12 @@ class ClassificationReport(Report):
         return true_positive / actual_positive
 
     def confusion_matrix(self) -> ndarray:
-        """Return confusion matrix derived from argmax class predictions."""
+        """Return the confusion matrix of the argmax labels.
+
+        Returns:
+            Integer matrix whose entry ``[i, j]`` counts points of actual class
+            ``i`` explained as class ``j``.
+        """
         classes = self.configuration.base_configuration.classes()
         class_count = len(classes)
         matrix = np.zeros((class_count, class_count), dtype=int)

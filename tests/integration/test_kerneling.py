@@ -40,3 +40,14 @@ def test_kerneling_workflow_uses_shared_bandwidth_across_kernels() -> None:
     assert isclose(uniform(point1, point2), 0.0)
     assert isclose(triangular(point1, point2), 0.0)
     assert distance > 1.0
+
+
+def test_silverman_bandwidth_drives_vectorized_kernel_weights() -> None:
+    data = np.random.default_rng(5).normal(size=(100, 2))
+    kernel = GaussianKernel(Bandwidth.from_silverman(data))
+    point = np.array([0.2, -0.1])
+
+    vectorized = kernel.localities(point, data)
+
+    assert np.allclose(vectorized, [kernel.locality(point, row) for row in data])
+    assert np.all(vectorized > 0.0)

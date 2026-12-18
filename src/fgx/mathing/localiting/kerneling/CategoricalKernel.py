@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from fgx.mathing._shared import coerce_point
+from fgx.mathing._shared import coerce_point, coerce_reference_matrix
 from fgx.mathing.localiting.kerneling.Bandwidth import Bandwidth
 from fgx.mathing.localiting.kerneling.DegeneratedKernel import DegeneratedKernel
 
@@ -24,7 +24,7 @@ class CategoricalKernel(DegeneratedKernel):
     ``CategoricalKernel`` wraps another kernel and makes selected dimensions
     categorical. On a categorical dimension ``j`` with ``gamma_j`` categories
     and smoothing ``lambda_j`` it uses the Aitchison and Aitken (1976) discrete
-    kernel::
+    kernel of the paper's categorical l-PDP (paper Eq. (10))::
 
         K_j(x_j, y_j) = 1 - lambda_j               if x_j == y_j
                         lambda_j / (gamma_j - 1)   otherwise
@@ -124,7 +124,21 @@ class CategoricalKernel(DegeneratedKernel):
         point2: ndarray,
         bandwidth: Bandwidth | None = None,
     ) -> float:
-        """Return the wrapped locality times the categorical factors."""
+        """Return the wrapped locality times the categorical factors.
+
+        Args:
+            point1: First point of dimension ``d``.
+            point2: Second point of dimension ``d``.
+            bandwidth: Optional bandwidth overriding the wrapped kernel's.
+
+        Returns:
+            The wrapped kernel on the continuous components times the
+            Aitchison-Aitken factor of every categorical component.
+
+        Raises:
+            ValueError: If the points differ in shape or do not match the
+                number of levels.
+        """
         first = coerce_point(point1)
         second = coerce_point(point2)
         if first.shape != second.shape:
@@ -146,16 +160,25 @@ class CategoricalKernel(DegeneratedKernel):
         references: ndarray,
         bandwidth: Bandwidth | None = None,
     ) -> ndarray:
-        """Return categorical localities of ``point`` against each reference row."""
+        """Return categorical localities of ``point`` against each reference row.
+
+        Args:
+            point: Point of dimension ``d``.
+            references: ``(n, d)`` matrix of reference rows.
+            bandwidth: Optional bandwidth overriding the wrapped kernel's.
+
+        Returns:
+            Float array of shape ``(n,)``.
+
+        Raises:
+            ValueError: If ``point`` does not match the number of levels or
+                ``references`` cannot be read as rows of ``d`` values.
+        """
         first = coerce_point(point)
         dimension = first.size
         if dimension != self._categorical_mask.size:
             raise ValueError("point dimension must match the number of levels")
-        matrix = np.asarray(references, dtype=float)
-        if matrix.ndim == 1:
-            matrix = matrix.reshape(-1, dimension)
-        if matrix.ndim != 2 or matrix.shape[1] != dimension:
-            raise ValueError("references must be a matrix matching the point dimension")
+        matrix = coerce_reference_matrix(references, dimension)
 
         differences = matrix - first
         factors = self._factors(differences)
@@ -169,6 +192,12 @@ class CategoricalKernel(DegeneratedKernel):
 
         The wrapped kernel's marginal is wrapped again with that dimension's
         level and lambda, so a categorical dimension stays categorical.
+
+        Args:
+            dimension: Index of the dimension, in ``[0, d)``.
+
+        Returns:
+            The one-dimensional categorical kernel.
         """
         inner = self._kernel.marginal(dimension)
         index = int(dimension)
@@ -177,11 +206,19 @@ class CategoricalKernel(DegeneratedKernel):
         )
 
     def max_locality(self) -> float:
-        """Return the wrapped maximum times the same-category factors."""
+        """Return the wrapped maximum times the same-category factors.
+
+        Returns:
+            The locality of two identical points.
+        """
         return float(self._kernel.max_locality() * np.prod(self._same))
 
     def min_locality(self) -> float:
-        """Return the wrapped minimum times the other-category factors."""
+        """Return the wrapped minimum times the other-category factors.
+
+        Returns:
+            The lowest locality the kernel can return.
+        """
         return float(self._kernel.min_locality() * np.prod(self._other))
 
     def _apply(self, distance: float) -> float:

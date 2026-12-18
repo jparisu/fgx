@@ -25,7 +25,12 @@ class PredictionContext:
         self._predictions_cache: HyperPlane | None = None
 
     def predictions(self) -> HyperPlane:
-        """Return cached grid predictions for the configuration context."""
+        """Return cached grid predictions for the configuration context.
+
+        Returns:
+            The hyperplane of :meth:`ConfigurationContext.get_grid_predictions`,
+            computed on the first call only.
+        """
         if self._predictions_cache is None:
             self._predictions_cache = self.configuration_context.get_grid_predictions()
         return self._predictions_cache

@@ -5,12 +5,20 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any
 
-import plotly.graph_objects as go
+import numpy as np
 from matplotlib.collections import LineCollection
 
+from fgx.visualizing._shared import as_float_array, require_plotly
 from fgx.visualizing.coloring import Color
 from fgx.visualizing.elementing.basing import DataPlotter, DataPlotterParameter
 from fgx.visualizing.elementing.canvasing import MatplotlibCanvas, PlotlyCanvas
+from fgx.visualizing.elementing.lining._shared import (
+    MAX_PLOTLY_LEVELS,
+    as_segment_list,
+    joined_path,
+    polyline_segments,
+    quantize_levels,
+)
 from fgx.visualizing.elementing.lining.WeightedOpacityLineParameter import (
     WeightedOpacityLineParameter,
 )
@@ -21,8 +29,11 @@ _DEFAULT_COLOR = Color((0.0, 0.0, 0.0, 1.0))
 class WeightedOpacityLine(DataPlotter):
     """Render a polyline where each segment's opacity is set by a weight.
 
-    Segment-level rendering for plotly builds one trace per segment and is
-    expensive for large arrays.
+    Matplotlib draws every segment in one ``LineCollection`` with its own
+    opacity. Plotly groups the segment opacities into at most 16 opacity levels
+    and draws one ``None``-separated trace per level (consecutive segments of a
+    level are joined), so the trace count stays bounded for long lines. A
+    segment with a non-finite endpoint or weight is not drawn (a gap).
     """
 
     _param_class = WeightedOpacityLineParameter
@@ -55,10 +66,11 @@ class WeightedOpacityLine(DataPlotter):
         self.y = y
         self.weights = weights
 
-    def _segments(self) -> list[list[tuple[float, float]]]:
-        return [
-            [(self.x[i], self.y[i]), (self.x[i + 1], self.y[i + 1])] for i in range(len(self.x) - 1)
-        ]
+    def _segments(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Return the drawable segments, their continuity flags and their opacities."""
+        polyline = (as_float_array(self.x), as_float_array(self.y))
+        segments, continues, weights = polyline_segments([polyline], [as_float_array(self.weights)])
+        return segments, continues, np.clip(weights, 0.0, 1.0)
 
     def _base_color(self, effective: DataPlotterParameter) -> Color:
         if isinstance(effective, WeightedOpacityLineParameter) and effective.color is not None:
@@ -70,13 +82,24 @@ class WeightedOpacityLine(DataPlotter):
         canvas: MatplotlibCanvas,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
+        """Draw the segments as one ``LineCollection`` with per-segment opacity.
+
+        Args:
+            canvas: Target matplotlib canvas.
+            params: Optional call-site styling overriding the stored params.
+        """
         effective = self._effective_params(params)
+        segments, _, weights = self._segments()
+        if segments.shape[0] == 0:
+            return
         r, g, b, _ = self._base_color(effective).to_rgba()
-        colors = [(r, g, b, float(w)) for w in self.weights]
+        colors = np.column_stack(
+            (np.full(weights.size, r), np.full(weights.size, g), np.full(weights.size, b), weights)
+        )
         kwargs: dict[str, Any] = {"colors": colors}
         if isinstance(effective, WeightedOpacityLineParameter) and effective.linewidth is not None:
             kwargs["linewidths"] = effective.linewidth
-        collection = LineCollection(self._segments(), **kwargs)
+        collection = LineCollection(as_segment_list(segments), **kwargs)
         ax = canvas.ax()
         ax.add_collection(collection)
         ax.autoscale_view()
@@ -86,23 +109,43 @@ class WeightedOpacityLine(DataPlotter):
         canvas: PlotlyCanvas,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
+        """Draw at most 16 traces, one per opacity level.
+
+        Args:
+            canvas: Target plotly canvas.
+            params: Optional call-site styling overriding the stored params.
+
+        Raises:
+            ImportError: If plotly is not installed.
+        """
+        go = require_plotly()
         effective = self._effective_params(params)
-        color = effective._color_to_plotly(self._base_color(effective))
+        segments, continues, weights = self._segments()
+        if segments.shape[0] == 0:
+            return
+        base = self._base_color(effective)
         linewidth = None
         if isinstance(effective, WeightedOpacityLineParameter):
             linewidth = effective.linewidth
-        fig = canvas.fig()
-        for i in range(len(self.x) - 1):
-            line: dict[str, Any] = {"color": color}
+        labels, levels = quantize_levels(weights, MAX_PLOTLY_LEVELS)
+        traces: list[Any] = []
+        for level_index, level in enumerate(levels):
+            xs, ys = joined_path(segments, continues, labels == level_index)
+            # The opacity goes into the line color so overlapping segments
+            # compound like matplotlib's translucent segments.
+            line: dict[str, Any] = {
+                "color": effective._color_to_plotly(base.set_opacity(float(level)))
+            }
             if linewidth is not None:
                 line["width"] = linewidth
-            fig.add_trace(
+            traces.append(
                 go.Scatter(
-                    x=[self.x[i], self.x[i + 1]],
-                    y=[self.y[i], self.y[i + 1]],
+                    x=xs,
+                    y=ys,
                     mode="lines",
                     line=line,
-                    opacity=float(self.weights[i]),
+                    connectgaps=False,
                     showlegend=False,
                 )
             )
+        canvas.fig().add_traces(traces)

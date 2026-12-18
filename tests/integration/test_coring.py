@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from fgx.coring import ExplanationContext
 from fgx.coring.configuring import ConfigurationContext
@@ -39,3 +40,118 @@ def test_full_coring_workflow_with_marginal_locality() -> None:
     assert class_explanation.predictions[1, 2] == 6.0
     assert distributions.shape() == (2,)
     assert isinstance(distributions[0], Distribution)
+
+
+def _penguin_like_dataset() -> pd.DataFrame:
+    from fgx.mathing.randoming import RandomGenerator
+
+    rng = RandomGenerator(21).numpy
+    n = 150
+    island = rng.choice(np.array(["Biscoe", "Dream", "Torgersen"]), size=n)
+    bill = rng.normal(44.0, 5.0, n) + (island == "Dream") * 4.0
+    return pd.DataFrame({"island": island, "bill": bill, "station": "Palmer"})
+
+
+def _penguin_pipeline(dataset: pd.DataFrame):  # type: ignore[no-untyped-def]
+    from sklearn.compose import ColumnTransformer
+    from sklearn.ensemble import RandomForestClassifier
+    from sklearn.pipeline import make_pipeline
+    from sklearn.preprocessing import OneHotEncoder
+
+    species = np.where(
+        dataset["island"] == "Biscoe",
+        "Gentoo",
+        np.where(dataset["bill"] > 46.0, "Chinstrap", "Adelie"),
+    )
+    encoder = ColumnTransformer(
+        [("categories", OneHotEncoder(handle_unknown="ignore"), ["island", "station"])],
+        remainder="passthrough",
+    )
+    return make_pipeline(encoder, RandomForestClassifier(n_estimators=15, random_state=0)).fit(
+        dataset, species
+    )
+
+
+def test_string_feature_is_explained_through_a_one_hot_pipeline() -> None:
+    from fgx.coring.configuring.featuring import CategoricalFeatureConfiguration
+    from fgx.coring.summarizing import ExplanationSummary
+
+    dataset = _penguin_like_dataset()
+    pipeline = _penguin_pipeline(dataset)
+    base = ClassificationBaseConfiguration(pipeline.predict_proba, dataset)
+    configuration = CategoricalFeatureConfiguration.from_default(dataset, "island", smoothing=0.0)
+
+    explanation = ExplanationContext(ConfigurationContext(base, [configuration])).generate("kernel")
+
+    assert base.classes() == ["Adelie", "Chinstrap", "Gentoo"]
+    curves = [
+        ExplanationSummary(explanation, "island", class_selector=name).pdp_curve().y
+        for name in base.classes()
+    ]
+    np.testing.assert_allclose(np.sum(curves, axis=0), 1.0, atol=1e-12)
+    biscoe = dataset[dataset["island"] == "Biscoe"]
+    np.testing.assert_allclose(curves[2][0], pipeline.predict_proba(biscoe)[:, 2].mean())
+
+
+def test_numerical_feature_with_string_complement_columns_through_a_pipeline() -> None:
+    from fgx.coring.summarizing import ExplanationSummary
+
+    dataset = _penguin_like_dataset()
+    pipeline = _penguin_pipeline(dataset)
+    base = ClassificationBaseConfiguration(pipeline.predict_proba, dataset)
+    configuration = NumericalFeatureConfiguration.from_default(dataset, "bill", n_points=25)
+
+    context = ExplanationContext(ConfigurationContext(base, [configuration]))
+
+    for locality in ("uniform", "marginal", "kernel"):
+        summary = ExplanationSummary(context.generate(locality), "bill", class_selector="Gentoo")
+        y = summary.pdp_curve().y
+        assert y.shape == (25,)
+        assert np.all((y[np.isfinite(y)] >= 0.0) & (y[np.isfinite(y)] <= 1.0))
+
+
+def test_mixed_cyclic_and_categorical_study_features_work_end_to_end() -> None:
+    from fgx.coring.configuring.basing import RegressionBaseConfiguration
+    from fgx.coring.configuring.featuring import CategoricalFeatureConfiguration
+    from fgx.mathing.randoming import RandomGenerator
+
+    rng = RandomGenerator(4).numpy
+    dataset = pd.DataFrame(
+        {
+            "month": rng.integers(1, 13, 120).astype(float),
+            "weather": rng.choice(np.array(["GOOD", "MISTY", "RAIN"]), 120),
+            "temp": rng.normal(15.0, 5.0, 120),
+        }
+    )
+
+    def model(frame: pd.DataFrame) -> np.ndarray:
+        rain = (frame["weather"] == "RAIN").to_numpy(float)
+        return np.cos(frame["month"].to_numpy(float)) + frame["temp"].to_numpy(float) - rain
+
+    configurations = [
+        NumericalFeatureConfiguration("month", np.arange(1.0, 13.0), period=12),
+        CategoricalFeatureConfiguration.from_default(dataset, "weather", smoothing=0.2),
+    ]
+    context = ExplanationContext(
+        ConfigurationContext(RegressionBaseConfiguration(model, dataset), configurations)
+    )
+
+    explanation = context.generate("kernel")
+    factor = explanation.normalization_factor()
+
+    assert explanation.predictions.shape() == (12, 3, 120)
+    assert factor.shape() == (12, 3)
+    assert np.all(factor._values > 0.0)
+    assert explanation.distributions("kde").shape() == (12, 3)
+    marginal = np.asarray(context.generate("marginal").localities._values, dtype=float)
+    assert set(np.unique(marginal).tolist()) <= {0.0, 1.0}
+    assert np.all(marginal.sum(axis=1) <= 1.0)
+    months = dataset["month"].to_numpy(int) - 1
+    weathers = configurations[1].encode(dataset["weather"]).astype(int)
+    own = marginal[months, weathers, np.arange(120)]
+    np.testing.assert_array_equal(own, np.ones(120))
+    assert context.locality_context.registry.get("kernel").bandwidth.matrix.shape == (2, 2)
+    with pytest.raises(ValueError, match="single study-feature"):
+        from fgx.coring.summarizing import ExplanationSummary
+
+        ExplanationSummary(explanation, "month")

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 import pytest
 
 from fgx.visualizing.coloring import Color
@@ -58,11 +60,41 @@ def test_scatter_render_matplotlib_adds_collection(mpl_canvas: MatplotlibCanvas)
 
 
 def test_scatter_per_point_colors_plotly(plotly_canvas: PlotlyCanvas) -> None:
-    params = ScatterParameter(colors=[RED, BLUE], sizes=[5.0, 10.0])
+    params = ScatterParameter(colors=[RED, BLUE], sizes=[25.0, 100.0])
     Scatter([1, 2], [2, 1], params).render_plotly(plotly_canvas)
     marker = plotly_canvas.fig().data[0].marker
     assert len(marker.color) == 2
-    assert tuple(marker.size) == (5.0, 10.0)
+    # Matplotlib areas (points^2) become plotly diameters (pixels at 100 dpi).
+    assert tuple(marker.size) == pytest.approx((5.0 * 100 / 72, 10.0 * 100 / 72))
+
+
+def test_scatter_parameter_plotly_size_is_area_converted() -> None:
+    marker = ScatterParameter(size=36.0).to_plotly()["marker"]
+    assert marker["size"] == pytest.approx(6.0 * 100 / 72)
+
+
+def test_scatter_parameter_plotly_line_symbol_gets_visible_outline() -> None:
+    marker = ScatterParameter(color=RED, marker="|", size=20.0).to_plotly()["marker"]
+    assert marker["symbol"] == "line-ns"
+    assert marker["line"] == {"width": pytest.approx(100 / 72), "color": marker["color"]}
+
+
+def test_scatter_parameter_plotly_filled_symbol_has_no_outline() -> None:
+    marker = ScatterParameter(marker="o", size=4.0).to_plotly()["marker"]
+    assert "line" not in marker and marker["size"] == pytest.approx(2.0 * 100 / 72)
+
+
+def test_scatter_parameter_plotly_zero_size_edge_case() -> None:
+    assert ScatterParameter(size=0.0).to_plotly()["marker"]["size"] == 0.0
+
+
+def test_scatter_parameter_plotly_negative_size_is_clamped() -> None:
+    assert math.isclose(ScatterParameter(sizes=[-4.0]).to_plotly()["marker"]["size"][0], 0.0)
+
+
+def test_point_parameter_plotly_line_symbol_outline() -> None:
+    marker = PointParameter(marker="_").to_plotly()["marker"]
+    assert marker["symbol"] == "line-ew" and "color" not in marker["line"]
 
 
 def test_scatter_mismatched_xy_raises() -> None:

@@ -5,8 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any
 
-import plotly.graph_objects as go
-
+from fgx.visualizing._shared import require_plotly
 from fgx.visualizing.elementing.basing import DataPlotter, DataPlotterParameter
 from fgx.visualizing.elementing.boxing.BoxPlotParameter import BoxPlotParameter
 from fgx.visualizing.elementing.canvasing import MatplotlibCanvas, PlotlyCanvas
@@ -81,6 +80,7 @@ class BoxPlot(DataPlotter):
         canvas: PlotlyCanvas,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
+        go = require_plotly()
         effective = self._effective_params(params)
         trace_kwargs: dict[str, Any] = {"y": list(self.data)}
         if self.label is not None:

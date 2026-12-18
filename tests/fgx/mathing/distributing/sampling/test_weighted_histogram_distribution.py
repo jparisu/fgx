@@ -87,3 +87,11 @@ def test_constructor_rejects_negative_weights() -> None:
 def test_constructor_rejects_all_zero_weights() -> None:
     with pytest.raises(ValueError):
         WeightedHistogramDistribution(_samples(), _locality(), np.array([0.0, 0.0, 0.0]))
+
+
+def test_weighted_sampling_never_draws_zero_weight_rows() -> None:
+    distribution = WeightedHistogramDistribution(_samples(), _locality(), np.array([0.0, 1.0, 0.0]))
+
+    drawn = distribution.sample(50, 4)
+
+    assert np.allclose(drawn, distribution.samples[1])

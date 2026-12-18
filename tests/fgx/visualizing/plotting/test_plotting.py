@@ -34,6 +34,7 @@ _GROUP_DATA = [
 
 X = [0.0, 1.0, 2.0, 3.0]
 Y = [0.0, 1.0, 0.0, 1.0]
+NAN = float("nan")
 
 
 # ---------------------------------------------------------------------------
@@ -165,6 +166,57 @@ def test_line_cloud_bad_mask_shape_raises() -> None:
         LineCloudPlot(_cloud_series(3, 5), mask=[[True, False]])
 
 
+def test_line_cloud_ragged_series_raises() -> None:
+    with pytest.raises(ValueError, match="rectangular"):
+        LineCloudPlot([[0.0, 1.0], [0.0]])
+
+
+def test_line_cloud_nan_splits_curve_and_is_not_counted() -> None:
+    plot = LineCloudPlot([[0.0, 1.0, NAN, 3.0, 4.0], [0.0, 1.0, 2.0, 3.0, 4.0]])
+    assert len(plot._polylines()) == 3
+    # Column 2 is covered by one drawable line only.
+    assert plot.effective_overlap() == pytest.approx((2 + 2 + 1 + 2 + 2) / 5)
+
+
+def test_line_cloud_widths_single_collection_per_segment_widths(
+    mpl_canvas: MatplotlibCanvas,
+) -> None:
+    widths = [[1.0, 3.0, 1.0], [2.0, 2.0, 2.0]]
+    LineCloudPlot([[0.0, 1.0, 0.0], [1.0, 0.0, 1.0]], widths=widths).render_matplotlib(mpl_canvas)
+    collection = mpl_canvas.ax().collections[0]
+    assert len(mpl_canvas.ax().collections) == 1
+    # Each segment takes the mean width of its two end points.
+    assert np.asarray(collection.get_linewidths()).tolist() == [2.0, 2.0, 2.0, 2.0]
+
+
+def test_line_cloud_widths_bounded_plotly_traces(plotly_canvas: PlotlyCanvas) -> None:
+    rng = np.random.default_rng(1)
+    x = np.linspace(0.0, 1.0, 100)
+    centers = rng.uniform(0.0, 1.0, 731)
+    weights = np.exp(-0.5 * ((x[None, :] - centers[:, None]) / 0.1) ** 2)
+    curves = np.sin(6 * x)[None, :] + rng.normal(0.0, 0.3, (731, 1))
+    LineCloudPlot(
+        curves, x=x, mask=weights >= 0.05, alpha=0.15, widths=0.2 + 2.5 * weights
+    ).render_plotly(plotly_canvas)
+    assert 1 < len(plotly_canvas.fig().data) <= 16
+
+
+def test_line_cloud_widths_follow_mask_runs(mpl_canvas: MatplotlibCanvas) -> None:
+    # A cyclic-style mask (true at both ends) must not bridge the masked middle.
+    mask = [[True, True, False, False, True, True]]
+    plot = LineCloudPlot(
+        [[0.0, 1.0, 2.0, 3.0, 4.0, 5.0]], mask=mask, widths=[[1.0, 1.0, 9.0, 9.0, 2.0, 2.0]]
+    )
+    plot.render_matplotlib(mpl_canvas)
+    segments = mpl_canvas.ax().collections[0].get_segments()
+    assert [segment[:, 0].tolist() for segment in segments] == [[0.0, 1.0], [4.0, 5.0]]
+
+
+def test_line_cloud_bad_widths_shape_raises() -> None:
+    with pytest.raises(ValueError, match="widths"):
+        LineCloudPlot(_cloud_series(3, 5), widths=[[1.0] * 5])
+
+
 # ---------------------------------------------------------------------------
 # FilledLinePlot
 # ---------------------------------------------------------------------------
@@ -225,7 +277,19 @@ def test_band_plot_area_and_center(mpl_canvas: MatplotlibCanvas) -> None:
 
 def test_band_plot_no_center_plotly(plotly_canvas: PlotlyCanvas) -> None:
     BandPlot(X, [0, 0, 0, 0], [1, 2, 1, 2]).render_plotly(plotly_canvas)
-    assert len(plotly_canvas.fig().data) == 2  # area uses two traces
+    assert len(plotly_canvas.fig().data) == 1  # the area is one closed polygon
+    assert plotly_canvas.fig().data[0].fill == "toself"
+
+
+def test_band_plot_nan_band_is_a_gap(
+    mpl_canvas: MatplotlibCanvas, plotly_canvas: PlotlyCanvas
+) -> None:
+    band = BandPlot(X, [0, NAN, 0, 0], [1, NAN, 1, 2], center=[0.5, NAN, 0.5, 1.0])
+    band.render_matplotlib(mpl_canvas)
+    band.render_plotly(plotly_canvas)
+    paths = mpl_canvas.ax().collections[0].get_paths()
+    assert all(1.0 not in path.vertices[:, 0].tolist() for path in paths)
+    assert 1.0 not in np.asarray(plotly_canvas.fig().data[0].x, dtype=float).tolist()
 
 
 # ---------------------------------------------------------------------------
@@ -320,6 +384,43 @@ def test_grouped_violin_plotly_one_trace_per_series(plotly_canvas: PlotlyCanvas)
 def test_grouped_box_plotly_group_mode(plotly_canvas: PlotlyCanvas) -> None:
     GroupedDistributionPlot(_GROUPS, _SERIES, _GROUP_DATA, kind="box").render_plotly(plotly_canvas)
     assert plotly_canvas.fig().layout.boxmode == "group"
+
+
+def test_grouped_plotly_uses_numeric_positions_and_group_ticks(
+    plotly_canvas: PlotlyCanvas,
+) -> None:
+    GroupedDistributionPlot(_GROUPS, _SERIES, _GROUP_DATA, kind="violin").render_plotly(
+        plotly_canvas
+    )
+    figure = plotly_canvas.fig()
+    # As on matplotlib, group i sits at x = i and the ticks show the group labels.
+    assert sorted(set(figure.data[0].x)) == [0.0, 1.0, 2.0]
+    assert list(figure.layout.xaxis.tickvals) == [0, 1, 2]
+    assert list(figure.layout.xaxis.ticktext) == _GROUPS
+
+
+def test_grouped_plotly_series_are_legend_groups_in_series_color(
+    plotly_canvas: PlotlyCanvas,
+) -> None:
+    colors = [Color.from_name("red"), Color.from_name("blue")]
+    GroupedDistributionPlot(_GROUPS, _SERIES, _GROUP_DATA, colors=colors).render_plotly(
+        plotly_canvas
+    )
+    data = plotly_canvas.fig().data
+    assert [(trace.legendgroup, trace.showlegend) for trace in data] == [("x", True), ("y", True)]
+    assert [trace.line.color for trace in data] == ["rgb(255, 0, 0)", "rgb(0, 0, 255)"]
+
+
+def test_grouped_plotly_violins_end_at_data_extrema(plotly_canvas: PlotlyCanvas) -> None:
+    GroupedDistributionPlot(_GROUPS, _SERIES, _GROUP_DATA).render_plotly(plotly_canvas)
+    assert all(trace.spanmode == "hard" for trace in plotly_canvas.fig().data)
+
+
+def test_grouped_plotly_without_legend(plotly_canvas: PlotlyCanvas) -> None:
+    GroupedDistributionPlot(_GROUPS, _SERIES, _GROUP_DATA, legend=False).render_plotly(
+        plotly_canvas
+    )
+    assert all(trace.showlegend is False for trace in plotly_canvas.fig().data)
 
 
 def test_grouped_skips_empty_cell(mpl_canvas: MatplotlibCanvas) -> None:

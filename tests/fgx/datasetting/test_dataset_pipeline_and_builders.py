@@ -33,7 +33,7 @@ def test_closed_form_builder_returns_callable_and_preserves_class_names() -> Non
 
 
 def test_sklearn_builder_defaults_to_predict_proba_for_classification() -> None:
-    dataset = ToyClassificationDatasetAsset(n=40, seed=12)
+    dataset = ToyClassificationDatasetAsset(n=40, rng=12)
     builder = SklearnModelBuilder(LogisticRegression(max_iter=500))
 
     builder.fit(
@@ -48,7 +48,7 @@ def test_sklearn_builder_defaults_to_predict_proba_for_classification() -> None:
 
 
 def test_sklearn_builder_defaults_to_predict_for_regression() -> None:
-    dataset = ToyRegressionDatasetAsset(n=30, noise=0.0, seed=9)
+    dataset = ToyRegressionDatasetAsset(n=30, noise=0.0, rng=9)
     builder = SklearnModelBuilder(LinearRegression())
 
     builder.fit(
@@ -75,7 +75,7 @@ def test_sklearn_builder_raises_for_missing_prediction_method() -> None:
 
 
 def test_dataset_pipeline_fit_and_base_configuration_for_regression() -> None:
-    dataset = ToyRegressionDatasetAsset(n=25, noise=0.1, seed=17)
+    dataset = ToyRegressionDatasetAsset(n=25, noise=0.1, rng=17)
     pipeline = DatasetPipeline(dataset, SklearnModelBuilder(LinearRegression()))
 
     pipeline.fit()
@@ -86,7 +86,7 @@ def test_dataset_pipeline_fit_and_base_configuration_for_regression() -> None:
 
 
 def test_dataset_pipeline_fit_and_base_configuration_for_classification() -> None:
-    dataset = ToyClassificationDatasetAsset(n=30, seed=8)
+    dataset = ToyClassificationDatasetAsset(n=30, rng=8)
     pipeline = DatasetPipeline(dataset, SklearnModelBuilder(LogisticRegression(max_iter=500)))
 
     pipeline.fit()

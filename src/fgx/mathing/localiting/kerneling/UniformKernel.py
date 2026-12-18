@@ -23,5 +23,9 @@ class UniformKernel(DegeneratedKernel):
         return 0.5
 
     def min_locality(self) -> float:
-        """Return the minimum uniform kernel locality."""
+        """Return the minimum uniform kernel locality.
+
+        Returns:
+            ``0.0`` (outside the unit support).
+        """
         return 0.0

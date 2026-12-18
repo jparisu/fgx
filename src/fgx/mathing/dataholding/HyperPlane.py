@@ -27,6 +27,15 @@ class HyperPlane:
     """
 
     def __init__(self, grid: Grid, values: ndarray) -> None:
+        """Initialize the hyperplane (see the class docstring).
+
+        Args:
+            grid: Backing coordinate grid.
+            values: Array of values with ``values.shape == grid.shape()``.
+
+        Raises:
+            ValueError: If ``values.shape`` does not match ``grid.shape()``.
+        """
         values = np.asarray(values)
         if values.shape != grid.shape():
             raise ValueError(

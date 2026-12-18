@@ -48,17 +48,17 @@ def test_sampling_delegates_to_random_generator_distribution_methods(monkeypatch
     rng = RandomGenerator(seed=0)
     called: list[tuple[str, float, float, int] | tuple[str, float, int]] = []
 
-    def gaussian(mean: float, stddev: float, n: int = 1) -> list[float]:
+    def gaussian(mean: float, stddev: float, n: int = 1) -> np.ndarray:
         called.append(("gaussian", mean, stddev, n))
-        return [mean] * n
+        return np.full(n, mean)
 
-    def uniform(a: float, b: float, n: int = 1) -> list[float]:
+    def uniform(a: float, b: float, n: int = 1) -> np.ndarray:
         called.append(("uniform", a, b, n))
-        return [a] * n
+        return np.full(n, a)
 
-    def exponential(rate: float, n: int = 1) -> list[float]:
+    def exponential(rate: float, n: int = 1) -> np.ndarray:
         called.append(("exponential", rate, n))
-        return [1.0 / rate] * n
+        return np.full(n, 1.0 / rate)
 
     monkeypatch.setattr(rng, "gaussian", gaussian)
     monkeypatch.setattr(rng, "uniform", uniform)

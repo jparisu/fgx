@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from types import ModuleType
 
 import matplotlib
 
 matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt  # noqa: E402
-import plotly.graph_objects as go  # noqa: E402
 import pytest  # noqa: E402
 
 from fgx.visualizing.coloring import Color  # noqa: E402
@@ -27,8 +27,8 @@ def mpl_canvas() -> Iterator[MatplotlibCanvas]:
 
 
 @pytest.fixture
-def plotly_canvas() -> PlotlyCanvas:
-    """Provide a fresh plotly canvas wrapping an empty figure."""
+def plotly_canvas(go: ModuleType) -> PlotlyCanvas:
+    """Provide a fresh plotly canvas wrapping an empty figure (skipped without plotly)."""
     return PlotlyCanvas(go.Figure())
 
 

@@ -3,6 +3,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
+from fgx.mathing.localiting import silverman_bandwidth
 from fgx.mathing.localiting.kerneling import Bandwidth
 from fgx.mathing.localiting.marginalizing import BinLimits
 
@@ -93,11 +94,63 @@ def test_from_silverman_matches_bandwidth_diagonal_within_tolerance() -> None:
     data = _example_data_2d()
 
     bin_limits = BinLimits.from_silverman(data)
-    bandwidth = Bandwidth.from_silverman(data)
+    bandwidth = Bandwidth.from_silverman(data, dimensions=1)
 
     widths = np.array([np.diff(limits)[0] for limits in bin_limits.limits])
 
-    # BinLimits uses the Silverman width (a standard deviation) directly as the bin
-    # width, while Bandwidth stores its square (a variance) under the covariance
-    # convention, so the bin width matches the effective kernel bandwidth.
-    assert np.allclose(widths, np.sqrt(np.diag(bandwidth.matrix)))
+    # BinLimits uses the univariate Silverman width (a standard deviation) of each
+    # column directly as the bin width, while Bandwidth stores its square (a
+    # variance) under the covariance convention, so the bin width matches the
+    # effective univariate kernel bandwidth.
+    assert np.allclose(widths, bandwidth.widths)
+
+
+def test_from_silverman_repairs_only_the_constant_dimension() -> None:
+    varying = np.linspace(0.0, 10.0, 40)
+    data = np.column_stack([varying, np.full(40, 2.5), varying**2])
+
+    bin_limits = BinLimits.from_silverman(data)
+    alone = [BinLimits.from_silverman(data[:, [index]]).limits[0] for index in (0, 2)]
+
+    assert np.array_equal(bin_limits.limits[1], np.array([2.0, 3.0]))
+    assert np.array_equal(bin_limits.limits[0], alone[0])
+    assert np.array_equal(bin_limits.limits[2], alone[1])
+
+
+def test_from_silverman_bins_repairs_only_the_constant_dimension() -> None:
+    varying = np.linspace(-3.0, 3.0, 50)
+    data = np.column_stack([np.full(50, -1.0), varying])
+
+    bin_limits = BinLimits.from_silverman_bins(data)
+
+    assert np.array_equal(bin_limits.limits[0], np.array([-1.5, -0.5]))
+    assert np.array_equal(
+        bin_limits.limits[1], BinLimits.from_silverman_bins(varying.reshape(-1, 1)).limits[0]
+    )
+    assert bin_limits.limits[1].size > 2
+
+
+def test_from_silverman_bins_uses_the_univariate_rule_for_every_column() -> None:
+    data = np.column_stack([np.linspace(0.0, 9.0, 30), np.linspace(0.0, 9.0, 30)])
+    width = silverman_bandwidth(data[:, 0])[0]
+
+    bin_limits = BinLimits.from_silverman_bins(data)
+
+    expected_bins = max(int(round(9.0 / width)), 1)
+    assert [limits.size - 1 for limits in bin_limits.limits] == [expected_bins, expected_bins]
+
+
+def test_from_silverman_bins_all_constant_columns_give_unit_bins() -> None:
+    bin_limits = BinLimits.from_silverman_bins(np.full((5, 2), 4.0))
+
+    assert all(np.array_equal(limits, [3.5, 4.5]) for limits in bin_limits.limits)
+
+
+def test_from_silverman_bins_rejects_single_sample() -> None:
+    with pytest.raises(ValueError):
+        BinLimits.from_silverman_bins(np.array([[1.0, 2.0]]))
+
+
+def test_from_silverman_rejects_non_finite_data() -> None:
+    with pytest.raises(ValueError):
+        BinLimits.from_silverman(np.array([[1.0], [np.nan], [2.0]]))

@@ -1,23 +1,38 @@
 cff-version: 1.2.0
-
-message: "If you use this software, please cite it as below."
-
+message: >-
+  If you use fgx, please cite the paper below (preferred) and the software.
+type: software
+title: "fgx: Feature Attribution Generic Explanation Framework"
+abstract: >-
+  Python library for distribution-aware feature response explanations of any
+  machine learning model: PDP, ICE, binned m-PDP and the kernel-based local
+  partial dependence plot (l-PDP), with classification and categorical
+  extensions.
 authors:
-  - family-names: "Paris"
+  - family-names: "Paris-Uhryn"
     given-names: "Javier"
     orcid: "https://orcid.org/0000-0001-6489-0530"
-
-title: "Feature Attribution Generic Explanation Framework"
-
-version: 0.1.0
-
-url: "https://github.com/jparisu/fgx"
-
+version: 1.0.0
+license: MIT
+url: "https://fgx.readthedocs.io"
 repository-code: "https://github.com/jparisu/fgx"
-
-license: Apache-2.0
-
-# TODO: future repos
-# date-released: 2026-03-15
-# abstract: "Feature Attribution Generic Explanation Framework is a Python project generated from this Copier template."
-# keywords:
+keywords:
+  - explainability
+  - interpretability
+  - partial dependence plot
+  - l-PDP
+  - kernel density estimation
+preferred-citation:
+  type: article
+  title: "Distribution-Aware Feature Response Explanations"
+  authors:
+    - family-names: "Paris-Uhryn"
+      given-names: "Javier"
+      orcid: "https://orcid.org/0000-0001-6489-0530"
+    - family-names: "Martínez-Muñoz"
+      given-names: "Gonzalo"
+    - family-names: "Alaíz"
+      given-names: "Carlos M."
+  year: 2026
+  status: submitted
+  # When the paper is published, add: journal, volume, doi and url.

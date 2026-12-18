@@ -86,3 +86,19 @@ def test_bin_limits_and_marginal_locality_work_together_end_to_end() -> None:
 
     assert same_bin_value == pytest.approx(1.0)
     assert 0.0 <= different_bin_value <= 1.0
+
+
+def test_constant_column_does_not_collapse_the_other_bins() -> None:
+    """Regression: one constant column must not turn m-PDP into PDP."""
+    rng = np.random.default_rng(0)
+    data = np.column_stack([rng.normal(size=300), np.full(300, 1.0)])
+
+    bin_limits = BinLimits.from_silverman_bins(data)
+    locality = MarginalLocality.from_bin_limits(
+        bin_limits, dimension_independence=DimensionIndependence.MULTIPLICATION
+    )
+    weights = locality.localities(np.array([0.0, 1.0]), data)
+
+    assert bin_limits.limits[0].size > 3
+    assert np.array_equal(bin_limits.limits[1], [0.5, 1.5])
+    assert 0 < np.count_nonzero(weights) < data.shape[0]

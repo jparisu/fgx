@@ -1,0 +1,36 @@
+name: Bug report
+description: Something in fgx does not work as documented.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Minimal example
+      description: The shortest code that shows the problem. Use a bundled or synthetic dataset if you can.
+      render: python
+    validations:
+      required: true
+  - type: textarea
+    id: traceback
+    attributes:
+      label: Error output
+      description: Full traceback or wrong output, if any.
+      render: text
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Output of `python -c "import fgx, sys; print(fgx.__version__, sys.version)"`
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system

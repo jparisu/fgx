@@ -5,6 +5,10 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, Any
 
+import numpy as np
+
+from fgx.mathing._shared import coerce_point, coerce_reference_matrix
+
 if TYPE_CHECKING:
     from numpy import ndarray
 else:
@@ -31,22 +35,75 @@ class Locality(ABC):
             A floating locality score for the pair of points.
         """
 
+    def localities(self, point: ndarray, references: ndarray) -> ndarray:
+        """Return the locality of ``point`` against every reference row.
+
+        Batch counterpart of :meth:`locality`: the result equals
+        ``[locality(point, row) for row in references]``. In the l-PDP
+        (paper Eq. (7)) these are the weights ``K_HS(x_S, x_S^(i))`` of one
+        grid point against every instance.
+
+        This base implementation loops over the rows so every locality is
+        correct out of the box; concrete localities override it with a
+        vectorized computation.
+
+        Args:
+            point: Point of dimension ``d`` (flattened when multi-dimensional).
+            references: ``(n, d)`` matrix of reference rows (a one-dimensional
+                array is read as consecutive rows of ``d`` values).
+
+        Returns:
+            Float array of shape ``(n,)``.
+
+        Raises:
+            ValueError: If ``references`` cannot be read as rows of ``d``
+                values.
+        """
+        first = coerce_point(point)
+        matrix = coerce_reference_matrix(references, first.size)
+        return np.fromiter(
+            (self.locality(first, row) for row in matrix), dtype=float, count=matrix.shape[0]
+        )
+
     def apply(self, point1: ndarray, point2: ndarray) -> float:
-        """Alias for :meth:`locality`."""
+        """Alias for :meth:`locality`.
+
+        Args:
+            point1: First point.
+            point2: Second point.
+
+        Returns:
+            The locality value of the pair.
+        """
         return self.locality(point1, point2)
 
     def __call__(self, point1: ndarray, point2: ndarray) -> float:
-        """Alias for :meth:`locality`."""
+        """Alias for :meth:`locality`.
+
+        Args:
+            point1: First point.
+            point2: Second point.
+
+        Returns:
+            The locality value of the pair.
+        """
         return self.locality(point1, point2)
 
     @abstractmethod
     def max_locality(self) -> float:
-        """Return the maximum possible locality value for the implementation."""
+        """Return the maximum possible locality value for the implementation.
+
+        Returns:
+            The largest value :meth:`locality` can return.
+        """
 
     def min_locality(self) -> float:
         """Return the minimum possible locality value.
 
         Subclasses may override this when their minimum supported value differs
         from the default lower bound of ``0.0``.
+
+        Returns:
+            The smallest value :meth:`locality` can return.
         """
         return 0.0

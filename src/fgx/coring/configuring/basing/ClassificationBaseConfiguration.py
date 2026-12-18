@@ -14,10 +14,15 @@ from fgx.coring.configuring.basing.BaseConfiguration import BaseConfiguration
 class ClassificationBaseConfiguration(BaseConfiguration):
     """Base configuration for classification models.
 
-    When explicit ``class_names`` are not provided, the class labels are
-    inferred from the model output width. A one-dimensional output yields a
-    single ``"class_0"`` label, while a two-dimensional output with ``K``
-    columns yields ``"class_0"`` through ``"class_{K-1}"``.
+    The model returns one probability per class, ``f_{c_k}(x)`` (paper
+    Eq. (8)). When explicit ``class_names`` are not provided, the class labels
+    are inferred on first use. If ``model`` is a bound method of a fitted
+    estimator with a ``classes_`` attribute (for example
+    ``classifier.predict_proba``) and its output has one column per entry of
+    ``classes_``, those labels are used (as strings). Otherwise the labels
+    follow the output width: a one-dimensional output yields a single
+    ``"class_0"`` label, while a two-dimensional output with ``K`` columns
+    yields ``"class_0"`` through ``"class_{K-1}"``.
     """
 
     def __init__(
@@ -33,13 +38,21 @@ class ClassificationBaseConfiguration(BaseConfiguration):
                 returning classification scores or probabilities as an ndarray.
             dataset: Reference feature dataset used to infer prediction shape.
             class_names: Optional explicit class labels. When omitted, labels
-                are inferred from the model output shape on ``dataset``.
+                are inferred from the estimator's ``classes_`` or from the model
+                output shape on ``dataset``.
         """
         super().__init__(model=model, dataset=dataset)
-        self._class_names = class_names
+        self._class_names = None if class_names is None else list(class_names)
 
     def classes(self) -> list[str]:
-        """Return the class names for the configured classification model."""
+        """Return the class names for the configured classification model.
+
+        Returns:
+            The explicit ``class_names``, or the inferred labels (the
+            estimator's ``classes_`` when they match the output width,
+            ``"class_0"``, ``"class_1"``, ... otherwise). Inference calls the
+            model once on the dataset and is cached.
+        """
         if self._class_names is not None:
             return list(self._class_names)
 
@@ -49,5 +62,37 @@ class ClassificationBaseConfiguration(BaseConfiguration):
         else:
             class_count = int(predictions.shape[1])
 
-        self._class_names = [f"class_{index}" for index in range(class_count)]
+        estimator_names = _estimator_class_names(self.model)
+        if estimator_names is not None and len(estimator_names) == class_count:
+            self._class_names = estimator_names
+        else:
+            self._class_names = [f"class_{index}" for index in range(class_count)]
         return list(self._class_names)
+
+
+def _estimator_class_names(model: object) -> list[str] | None:
+    """Return the ``classes_`` of the estimator a bound method belongs to.
+
+    Args:
+        model: The model callable.
+
+    Returns:
+        The class labels as unique strings, or ``None`` when ``model`` is not
+        a bound method of an estimator with a usable ``classes_`` attribute.
+    """
+    owner = getattr(model, "__self__", None)
+    if owner is None:
+        return None
+    try:
+        classes = getattr(owner, "classes_", None)
+    except Exception:  # an unfitted estimator may raise anything from classes_
+        return None
+    if classes is None:
+        return None
+    try:
+        names = [str(label) for label in np.asarray(classes).reshape(-1).tolist()]
+    except (TypeError, ValueError):
+        return None
+    if len(names) == 0 or len(set(names)) != len(names):
+        return None
+    return names

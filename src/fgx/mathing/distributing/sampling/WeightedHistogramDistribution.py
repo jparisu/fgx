@@ -27,6 +27,17 @@ class WeightedHistogramDistribution(HistogramDistribution):
     """
 
     def __init__(self, samples: ndarray, locality: MarginalLocality, weights: ndarray) -> None:
+        """Initialize the distribution.
+
+        Args:
+            samples: One-dimensional samples or an ``(n, d)`` sample matrix.
+            locality: Marginal locality whose bins define the histogram.
+            weights: Non-negative finite weight per sample, not all zero.
+
+        Raises:
+            TypeError: If ``locality`` is not a :class:`MarginalLocality`.
+            ValueError: If the samples or the weights are invalid.
+        """
         super().__init__(samples=samples, locality=locality)
         self._sample_weights = _shared.coerce_weights(
             weights,
@@ -39,5 +50,9 @@ class WeightedHistogramDistribution(HistogramDistribution):
         return np.asarray(self._sample_weights, dtype=float).copy()
 
     def max_weight(self) -> float:
-        """Return the largest configured sample weight."""
+        """Return the largest configured sample weight.
+
+        Returns:
+            The maximum of :attr:`weights`.
+        """
         return _shared.max_weight(self._sample_weights)

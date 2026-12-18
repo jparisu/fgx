@@ -1,6 +1,6 @@
 [codespell]
 # Where to run
-skip = .git,dist,build,site,docs/_build,*.png,*.jpg,*.jpeg,*.gif,*.svg,*.pdf,*.ipynb
+skip = .git,.venv,dist,build,site,docs/_build,paper,devs,backup,tmp,paper_figures,*.png,*.jpg,*.jpeg,*.gif,*.svg,*.pdf,*.ipynb,*.csv,*.whl
 # File globs to include (adjust as you like)
 builtin = clear,rare
 check-filenames = true

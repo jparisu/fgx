@@ -83,3 +83,12 @@ def test_constructor_rejects_negative_weights() -> None:
 def test_constructor_rejects_all_zero_weights() -> None:
     with pytest.raises(ValueError):
         WeightedKDEDistribution(_samples(), _kernel(), np.array([0.0, 0.0, 0.0]))
+
+
+def test_weighted_kde_sampling_centers_only_on_positive_weight_rows() -> None:
+    kernel = GaussianKernel(Bandwidth.from_value(1e-6))
+    distribution = WeightedKDEDistribution(_samples(), kernel, np.array([0.0, 0.0, 1.0]))
+
+    drawn = distribution.sample(30, RandomGenerator(2))
+
+    assert np.allclose(drawn, 2.0, atol=0.01)

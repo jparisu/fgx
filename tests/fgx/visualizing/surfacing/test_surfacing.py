@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from types import ModuleType
 
 import matplotlib
 
 matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt  # noqa: E402
-import plotly.graph_objects as go  # noqa: E402
+import numpy as np  # noqa: E402
 import pytest  # noqa: E402
 
 from fgx.visualizing import (  # noqa: E402
@@ -29,6 +30,7 @@ from fgx.visualizing.elementing.spanning.AreaParameter import AreaParameter  # n
 
 Y = [0.0, 1.0, 2.0, 3.0]
 Z = [0.0, 0.5, 0.5, 0.0]
+NAN = float("nan")
 
 
 @pytest.fixture
@@ -39,11 +41,6 @@ def mpl3d_canvas() -> Iterator[MatplotlibCanvas]:
         yield MatplotlibCanvas(axes)
     finally:
         plt.close(figure)
-
-
-@pytest.fixture
-def plotly_canvas() -> PlotlyCanvas:
-    return PlotlyCanvas(go.Figure())
 
 
 # ---------------------------------------------------------------------------
@@ -58,9 +55,23 @@ def test_surface_builder_matplotlib_is_3d() -> None:
     plt.close(canvas.ax().get_figure())
 
 
-def test_surface_builder_plotly_returns_figure() -> None:
+def test_surface_builder_plotly_returns_figure(go: ModuleType) -> None:
     canvas = SurfaceFigureBuilder().build("plotly")
     assert isinstance(canvas, PlotlyCanvas)
+    assert canvas.fig().layout.width is None
+
+
+def test_surface_builder_plotly_figsize_in_pixels(go: ModuleType) -> None:
+    canvas = SurfaceFigureBuilder().build("plotly", figsize=(6.0, 4.5))
+    assert isinstance(canvas, PlotlyCanvas)
+    assert (canvas.fig().layout.width, canvas.fig().layout.height) == (600, 450)
+
+
+def test_surface_builder_matplotlib_figsize() -> None:
+    canvas = SurfaceFigureBuilder().build("matplotlib", figsize=(6.0, 4.5))
+    assert isinstance(canvas, MatplotlibCanvas)
+    assert tuple(canvas.figure().get_size_inches()) == (6.0, 4.5)
+    plt.close(canvas.figure())
 
 
 def test_surface_builder_set_labels_matplotlib() -> None:
@@ -72,7 +83,7 @@ def test_surface_builder_set_labels_matplotlib() -> None:
     plt.close(canvas.ax().get_figure())
 
 
-def test_surface_builder_set_labels_plotly() -> None:
+def test_surface_builder_set_labels_plotly(go: ModuleType) -> None:
     builder = SurfaceFigureBuilder()
     canvas = builder.build("plotly")
     builder.set_labels(canvas, "plotly", "x1", "prediction", "probability")
@@ -98,12 +109,30 @@ def test_ridge_area_matplotlib_adds_collection(mpl3d_canvas: MatplotlibCanvas) -
 def test_ridge_area_plotly_adds_mesh(plotly_canvas: PlotlyCanvas) -> None:
     params = AreaParameter(color=Color.from_name("teal"), alpha=0.5)
     RidgeArea(2.0, Y, Z, params=params).render_plotly(plotly_canvas)
-    assert isinstance(plotly_canvas.fig().data[0], go.Mesh3d)
+    assert plotly_canvas.fig().data[0].type == "mesh3d"
 
 
 def test_ridge_area_single_point_edge_case(mpl3d_canvas: MatplotlibCanvas) -> None:
     RidgeArea(0.0, [1.0], [0.2]).render_matplotlib(mpl3d_canvas)
     assert len(mpl3d_canvas.ax().collections) == 1
+
+
+def test_ridge_area_nan_is_a_gap_on_both_backends(
+    mpl3d_canvas: MatplotlibCanvas, plotly_canvas: PlotlyCanvas
+) -> None:
+    area = RidgeArea(1.0, [0.0, 1.0, 2.0, 3.0, 4.0], [0.1, 0.2, NAN, 0.2, 0.1])
+    area.render_matplotlib(mpl3d_canvas)
+    area.render_plotly(plotly_canvas)
+    mpl3d_canvas.figure().canvas.draw()  # 3D polygons are projected at draw time
+    assert len(mpl3d_canvas.ax().collections[0].get_paths()) == 2
+    mesh = plotly_canvas.fig().data[0]
+    assert np.all(np.isfinite(np.asarray(mesh.z, dtype=float)))
+    assert len(mesh.i) == 4  # two quads, two triangles each; none across the gap
+
+
+def test_ridge_area_all_nan_draws_nothing_on_matplotlib(mpl3d_canvas: MatplotlibCanvas) -> None:
+    RidgeArea(1.0, [0.0, 1.0], [NAN, NAN]).render_matplotlib(mpl3d_canvas)
+    assert len(mpl3d_canvas.ax().collections) == 0
 
 
 def test_ridge_area_length_mismatch_raises() -> None:
@@ -124,7 +153,20 @@ def test_wall_area_matplotlib_adds_collection(mpl3d_canvas: MatplotlibCanvas) ->
 def test_wall_area_plotly_adds_mesh(plotly_canvas: PlotlyCanvas) -> None:
     params = AreaParameter(color=Color.from_name("darkgreen"), alpha=0.3)
     WallArea([0.0, 1.0, 2.0], Z[:3], y_position=3.0, params=params).render_plotly(plotly_canvas)
-    assert isinstance(plotly_canvas.fig().data[0], go.Mesh3d)
+    assert plotly_canvas.fig().data[0].type == "mesh3d"
+
+
+def test_wall_area_nan_is_a_gap_on_both_backends(
+    mpl3d_canvas: MatplotlibCanvas, plotly_canvas: PlotlyCanvas
+) -> None:
+    area = WallArea([0.0, 1.0, 2.0, 3.0], [0.1, NAN, 0.2, 0.3], y_position=2.0)
+    area.render_matplotlib(mpl3d_canvas)
+    area.render_plotly(plotly_canvas)
+    mpl3d_canvas.figure().canvas.draw()  # 3D polygons are projected at draw time
+    assert len(mpl3d_canvas.ax().collections[0].get_paths()) == 2
+    mesh = plotly_canvas.fig().data[0]
+    assert set(np.asarray(mesh.y, dtype=float).tolist()) == {2.0}
+    assert len(mesh.i) == 2  # only the quad between x = 2 and x = 3
 
 
 def test_wall_area_length_mismatch_raises() -> None:
@@ -147,7 +189,7 @@ def test_line3d_plotly_dashed(plotly_canvas: PlotlyCanvas) -> None:
         plotly_canvas
     )
     trace = plotly_canvas.fig().data[0]
-    assert isinstance(trace, go.Scatter3d)
+    assert trace.type == "scatter3d"
     assert trace.line.dash == "dash"
 
 
@@ -219,9 +261,9 @@ def test_ridgeline_with_ground_layers_matplotlib(mpl3d_canvas: MatplotlibCanvas)
 
 
 def test_ridgeline_wall_adds_area_and_line(mpl3d_canvas: MatplotlibCanvas) -> None:
-    RidgelinePlot(
-        POSITIONS, YGRID, ZMATRIX, wall=(POSITIONS, [0.1, 0.3, 0.2])
-    ).render_matplotlib(mpl3d_canvas)
+    RidgelinePlot(POSITIONS, YGRID, ZMATRIX, wall=(POSITIONS, [0.1, 0.3, 0.2])).render_matplotlib(
+        mpl3d_canvas
+    )
     # ridge areas + one wall area; ridge outlines + one wall line.
     assert len(mpl3d_canvas.ax().collections) == len(POSITIONS) + 1
     assert len(mpl3d_canvas.ax().lines) == len(POSITIONS) + 1

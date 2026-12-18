@@ -5,6 +5,7 @@ from math import isclose
 import numpy as np
 import pytest
 
+from fgx.mathing.localiting import silverman_bandwidth
 from fgx.mathing.localiting.kerneling import Bandwidth
 
 
@@ -58,8 +59,9 @@ def test_bandwidth_from_silverman_matches_per_dimension_formula() -> None:
     )
 
     bandwidth = Bandwidth.from_silverman(data)
-    sample_count = data.shape[0]
-    silverman_std = 1.06 * np.std(data, axis=0, ddof=1) * sample_count ** (-1.0 / 5.0)
+    sample_count, dimension = data.shape
+    factor = (4.0 / ((dimension + 2) * sample_count)) ** (1.0 / (dimension + 4))
+    silverman_std = factor * np.std(data, axis=0, ddof=1)
 
     # Covariance convention: the diagonal holds the squared bandwidth (variance),
     # so the effective per-dimension standard deviation equals the Silverman value.
@@ -164,3 +166,101 @@ def test_silverman_bandwidth_is_scale_equivariant() -> None:
     scaled_std = np.sqrt(np.diag(Bandwidth.from_silverman(scale * data).matrix))
 
     assert np.allclose(scaled_std, scale * base_std)
+
+
+# ---------------------------------------------------------------------------
+# from_silverman: dimensions and degenerate repair
+# ---------------------------------------------------------------------------
+
+
+def test_bandwidth_from_silverman_dimensions_override_matches_univariate_rule() -> None:
+    data = np.array([[0.0, 1.0], [1.0, 3.0], [2.0, 4.0], [4.0, 9.0], [5.0, 2.0]])
+
+    bandwidth = Bandwidth.from_silverman(data, dimensions=1)
+
+    assert np.allclose(bandwidth.widths, silverman_bandwidth(data, dimensions=1))
+
+
+def test_bandwidth_from_silverman_repairs_only_the_constant_dimension() -> None:
+    varying = np.array([[0.0, 1.0], [1.0, 3.0], [2.0, 4.0], [4.0, 9.0], [5.0, 2.0]])
+    data = np.column_stack([varying[:, 0], np.full(5, 7.0), varying[:, 1]])
+
+    bandwidth = Bandwidth.from_silverman(data)
+    expected = silverman_bandwidth(data)
+
+    assert bandwidth.widths[1] == 1.0
+    assert bandwidth.widths[0] == pytest.approx(expected[0])
+    assert bandwidth.widths[2] == pytest.approx(expected[2])
+    assert np.allclose(bandwidth.matrix, np.diag(np.diag(bandwidth.matrix)))
+
+
+def test_bandwidth_from_silverman_all_constant_columns_gives_unit_widths() -> None:
+    data = np.full((6, 2), 3.0)
+
+    assert np.array_equal(Bandwidth.from_silverman(data).matrix, np.eye(2))
+
+
+def test_bandwidth_from_silverman_rejects_invalid_dimensions() -> None:
+    with pytest.raises(ValueError):
+        Bandwidth.from_silverman(np.array([0.0, 1.0, 2.0]), dimensions=0)
+
+
+# ---------------------------------------------------------------------------
+# from_widths / widths
+# ---------------------------------------------------------------------------
+
+
+def test_bandwidth_from_widths_squares_the_widths() -> None:
+    bandwidth = Bandwidth.from_widths(np.array([0.5, 2.0]))
+
+    assert np.array_equal(bandwidth.matrix, np.diag([0.25, 4.0]))
+
+
+def test_bandwidth_from_widths_round_trips_through_widths() -> None:
+    widths = np.array([0.3, 1.7, 4.2])
+
+    assert np.allclose(Bandwidth.from_widths(widths).widths, widths)
+
+
+def test_bandwidth_from_widths_accepts_a_scalar() -> None:
+    bandwidth = Bandwidth.from_widths(3.0)  # type: ignore[arg-type]
+
+    assert bandwidth.matrix.shape == (1, 1)
+    assert bandwidth.matrix[0, 0] == 9.0
+
+
+@pytest.mark.parametrize(
+    "widths",
+    [
+        np.array([]),
+        np.array([1.0, 0.0]),
+        np.array([1.0, -2.0]),
+        np.array([np.inf]),
+        np.ones((2, 2)),
+    ],
+)
+def test_bandwidth_from_widths_rejects_invalid_widths(widths: np.ndarray) -> None:
+    with pytest.raises(ValueError):
+        Bandwidth.from_widths(widths)
+
+
+def test_bandwidth_widths_of_diagonal_matrix_are_square_roots() -> None:
+    bandwidth = Bandwidth.from_diagonal(np.array([4.0, 9.0]))
+
+    assert np.array_equal(bandwidth.widths, np.array([2.0, 3.0]))
+
+
+def test_bandwidth_widths_scale_by_sqrt_of_multiplication_factor() -> None:
+    bandwidth = Bandwidth.from_widths(np.array([1.0, 2.0])) * 4.0
+
+    assert np.allclose(bandwidth.widths, np.array([2.0, 4.0]))
+
+
+def test_bandwidth_widths_of_full_matrix_use_the_diagonal() -> None:
+    bandwidth = Bandwidth(np.array([[4.0, 1.0], [1.0, 1.0]]))
+
+    assert np.allclose(bandwidth.widths, np.array([2.0, 1.0]))
+
+
+def test_bandwidth_widths_is_one_dimensional() -> None:
+    assert Bandwidth.from_value(2.0).widths.shape == (1,)

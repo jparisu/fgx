@@ -27,8 +27,39 @@ _MARKER_MAP = {
 }
 
 
+# Plotly pixels per typographic point at matplotlib's default 100 dpi (the
+# figure-size mapping of the builders), used to match marker sizes.
+_PIXELS_PER_POINT = 100.0 / 72.0
+
+# Matplotlib's default marker edge width (points), used for plotly line symbols.
+_LINE_SYMBOL_WIDTH = 1.0
+
+
 def _marker_to_plotly(marker: str) -> str:
     return _MARKER_MAP.get(marker, marker)
+
+
+def _plotly_line_symbol(symbol: str, color: Any) -> dict[str, Any] | None:
+    """Return the ``marker.line`` a plotly line symbol needs to be visible.
+
+    Plotly draws line symbols (``line-ns``, ``line-ew``, ``x-thin``, ...) with
+    the marker outline only, which has no width by default, so a rug of ``|``
+    markers would be invisible. Matplotlib strokes them with a 1-point edge.
+
+    Args:
+        symbol: The plotly marker symbol.
+        color: The plotly marker color(s), reused for the outline; ``None`` keeps
+            the plotly default.
+
+    Returns:
+        The ``line`` dict for a line symbol, or ``None`` for a filled symbol.
+    """
+    if not (symbol.startswith("line-") or symbol.endswith("-thin")):
+        return None
+    line: dict[str, Any] = {"width": _LINE_SYMBOL_WIDTH * _PIXELS_PER_POINT}
+    if color is not None:
+        line["color"] = color
+    return line
 
 
 class PointParameter(DataPlotterParameter):
@@ -73,6 +104,9 @@ class PointParameter(DataPlotterParameter):
             marker["size"] = self.size
         if self.marker is not None:
             marker["symbol"] = _marker_to_plotly(self.marker)
+            line = _plotly_line_symbol(marker["symbol"], marker.get("color"))
+            if line is not None:
+                marker["line"] = line
         result: dict[str, Any] = {}
         if marker:
             result["marker"] = marker

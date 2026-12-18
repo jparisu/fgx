@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from fgx.mathing._shared import coerce_point
+from fgx.mathing._shared import coerce_point, coerce_reference_matrix
 from fgx.mathing.localiting.kerneling.Bandwidth import Bandwidth
 from fgx.mathing.localiting.kerneling.DegeneratedKernel import DegeneratedKernel
 
@@ -31,6 +31,11 @@ class CyclicKernel(DegeneratedKernel):
     For a month feature encoded ``1..12`` with ``P = 12``, January and
     December are therefore at distance ``1`` instead of ``11``. Dimensions
     whose period is ``None`` keep the usual linear difference.
+
+    This is the paper's cyclic kernel ``K(x_S, x_S^(i)) =
+    K~(min((x_S - x_S^(i)) mod P, (x_S^(i) - x_S) mod P))``, the inner kernel
+    ``K~`` evaluated on the shortest distance modulo the period ``P`` (paper,
+    bike-sharing month feature).
 
     Because every kernel depends only on the difference between both points,
     the wrapped kernel is evaluated on the wrapped difference against the
@@ -102,7 +107,20 @@ class CyclicKernel(DegeneratedKernel):
         point2: ndarray,
         bandwidth: Bandwidth | None = None,
     ) -> float:
-        """Return the wrapped kernel locality on the cyclic difference."""
+        """Return the wrapped kernel locality on the cyclic difference.
+
+        Args:
+            point1: First point of dimension ``d``.
+            point2: Second point of dimension ``d``.
+            bandwidth: Optional bandwidth overriding the wrapped kernel's.
+
+        Returns:
+            The wrapped kernel evaluated on the wrapped difference.
+
+        Raises:
+            ValueError: If the points differ in shape or do not match the
+                number of periods.
+        """
         first = coerce_point(point1)
         second = coerce_point(point2)
         if first.shape != second.shape:
@@ -119,16 +137,25 @@ class CyclicKernel(DegeneratedKernel):
         references: ndarray,
         bandwidth: Bandwidth | None = None,
     ) -> ndarray:
-        """Return wrapped kernel localities of ``point`` against each row."""
+        """Return wrapped kernel localities of ``point`` against each row.
+
+        Args:
+            point: Point of dimension ``d``.
+            references: ``(n, d)`` matrix of reference rows.
+            bandwidth: Optional bandwidth overriding the wrapped kernel's.
+
+        Returns:
+            Float array of shape ``(n,)``.
+
+        Raises:
+            ValueError: If ``point`` does not match the number of periods or
+                ``references`` cannot be read as rows of ``d`` values.
+        """
         first = coerce_point(point)
         dimension = first.size
         if dimension != self._period_values.size:
             raise ValueError("point dimension must match the number of periods")
-        matrix = np.asarray(references, dtype=float)
-        if matrix.ndim == 1:
-            matrix = matrix.reshape(-1, dimension)
-        if matrix.ndim != 2 or matrix.shape[1] != dimension:
-            raise ValueError("references must be a matrix matching the point dimension")
+        matrix = coerce_reference_matrix(references, dimension)
 
         differences = self._wrap(matrix - first)
         return self._kernel.localities(np.zeros(dimension), differences, bandwidth)
@@ -138,16 +165,30 @@ class CyclicKernel(DegeneratedKernel):
 
         The wrapped kernel's marginal is wrapped again with that dimension's
         period, so a cyclic dimension stays cyclic (``None`` stays linear).
+
+        Args:
+            dimension: Index of the dimension, in ``[0, d)``.
+
+        Returns:
+            The one-dimensional cyclic kernel.
         """
         inner = self._kernel.marginal(dimension)
         return CyclicKernel(inner, periods=[self._periods[int(dimension)]])
 
     def max_locality(self) -> float:
-        """Return the wrapped kernel maximum locality."""
+        """Return the wrapped kernel maximum locality.
+
+        Returns:
+            The wrapped kernel's :meth:`max_locality`.
+        """
         return self._kernel.max_locality()
 
     def min_locality(self) -> float:
-        """Return the wrapped kernel minimum locality."""
+        """Return the wrapped kernel minimum locality.
+
+        Returns:
+            The wrapped kernel's :meth:`min_locality`.
+        """
         return self._kernel.min_locality()
 
     def _apply(self, distance: float) -> float:

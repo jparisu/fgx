@@ -66,3 +66,37 @@ def test_delta_locality_min_and_max_values_are_binary() -> None:
 
     assert locality.max_locality() == 1.0
     assert locality.min_locality() == 0.0
+
+
+def test_delta_localities_flag_rows_within_tolerance() -> None:
+    locality = DeltaLocality(0.5)
+    references = np.array([[0.0, 0.0], [0.3, 0.4], [0.6, 0.0], [3.0, 4.0]])
+
+    result = locality.localities(np.array([0.0, 0.0]), references)
+
+    assert np.array_equal(result, [1.0, 1.0, 0.0, 0.0])
+
+
+def test_delta_localities_match_scalar_locality() -> None:
+    locality = DeltaLocality(1.0)
+    references = np.random.default_rng(1).normal(size=(40, 3))
+    point = np.array([0.1, -0.2, 0.3])
+
+    expected = [locality.locality(point, row) for row in references]
+
+    assert np.array_equal(locality.localities(point, references), expected)
+
+
+def test_delta_localities_non_finite_rows_and_empty_input() -> None:
+    locality = DeltaLocality(0.0)
+
+    assert np.array_equal(
+        locality.localities(np.array([1.0]), np.array([[1.0], [np.nan], [np.inf]])),
+        [1.0, 0.0, 0.0],
+    )
+    assert locality.localities(np.array([1.0]), np.empty((0, 1))).shape == (0,)
+
+
+def test_delta_localities_reject_mismatched_references() -> None:
+    with pytest.raises(ValueError):
+        DeltaLocality(0.1).localities(np.array([0.0, 1.0]), np.ones(3))

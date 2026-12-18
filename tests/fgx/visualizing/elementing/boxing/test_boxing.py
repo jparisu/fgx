@@ -76,3 +76,9 @@ def test_violinplot_plotly_named_trace(plotly_canvas: PlotlyCanvas) -> None:
 def test_violinplot_no_params_renders(mpl_canvas: MatplotlibCanvas) -> None:
     ViolinPlot([1, 2, 3, 4]).render_matplotlib(mpl_canvas)
     assert len(mpl_canvas.ax().collections) >= 1
+
+
+def test_violin_plotly_ends_at_data_extrema(plotly_canvas: PlotlyCanvas) -> None:
+    # Like matplotlib's violinplot, the violin does not extend past the data.
+    ViolinPlot([0.1, 0.5, 0.9]).render_plotly(plotly_canvas)
+    assert plotly_canvas.fig().data[0].spanmode == "hard"

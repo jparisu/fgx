@@ -26,3 +26,11 @@ def test_diabetes_asset_full_dataframe_contains_target_column() -> None:
     asset = DiabetesDatasetAsset()
 
     assert asset.target_column() in asset.full_dataframe().columns
+
+
+def test_diabetes_asset_metadata_credits_efron_et_al() -> None:
+    metadata = DiabetesDatasetAsset().metadata()
+
+    assert metadata.name == "diabetes"
+    assert "Efron" in metadata.citation
+    assert "to confirm" in metadata.license

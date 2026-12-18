@@ -27,3 +27,12 @@ def test_wine_asset_full_dataframe_contains_target_column() -> None:
     asset = WineDatasetAsset()
 
     assert asset.target_column() in asset.full_dataframe().columns
+
+
+def test_wine_asset_metadata_credits_forina() -> None:
+    metadata = WineDatasetAsset().metadata()
+
+    assert metadata.name == "wine"
+    assert metadata.license == "CC-BY-4.0"
+    assert "Forina" in metadata.citation
+    assert metadata.task == "classification"

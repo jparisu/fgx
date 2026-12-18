@@ -2,11 +2,17 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 from typing import Any
 
 from fgx.visualizing.coloring import Color
-from fgx.visualizing.elementing.pointing.PointParameter import PointParameter, _marker_to_plotly
+from fgx.visualizing.elementing.pointing.PointParameter import (
+    _PIXELS_PER_POINT,
+    PointParameter,
+    _marker_to_plotly,
+    _plotly_line_symbol,
+)
 
 
 class ScatterParameter(PointParameter):
@@ -18,6 +24,11 @@ class ScatterParameter(PointParameter):
     Additional attributes:
         sizes: Per-point marker sizes; overrides ``size`` if set.
         colors: Per-point colors; overrides ``color`` if set.
+
+    ``size`` and ``sizes`` are marker areas in points squared, as in
+    matplotlib's ``Axes.scatter``. Plotly sizes markers by diameter in pixels,
+    so :meth:`to_plotly` converts each area to ``sqrt(area) * 100 / 72`` pixels
+    (100 dpi), and both backends draw markers of the same size.
     """
 
     def __init__(
@@ -60,19 +71,37 @@ class ScatterParameter(PointParameter):
         return result
 
     def to_plotly(self) -> dict[str, Any]:
+        """Return the plotly ``marker``/``opacity`` kwargs.
+
+        Marker areas (points squared) become diameters in pixels, and line
+        symbols (e.g. the ``|`` rug marker) get a visible outline in the marker
+        color.
+
+        Returns:
+            The plotly trace kwargs; ``None`` attributes are omitted.
+        """
         marker: dict[str, Any] = {}
-        size = self.sizes if self.sizes is not None else self.size
-        if size is not None:
-            marker["size"] = size
+        if self.sizes is not None:
+            marker["size"] = [_area_to_diameter(value) for value in self.sizes]
+        elif self.size is not None:
+            marker["size"] = _area_to_diameter(self.size)
         if self.colors is not None:
             marker["color"] = [self._color_to_plotly(c) for c in self.colors]
         elif self.color is not None:
             marker["color"] = self._color_to_plotly(self.color)
         if self.marker is not None:
             marker["symbol"] = _marker_to_plotly(self.marker)
+            line = _plotly_line_symbol(marker["symbol"], marker.get("color"))
+            if line is not None:
+                marker["line"] = line
         result: dict[str, Any] = {}
         if marker:
             result["marker"] = marker
         if self.alpha is not None:
             result["opacity"] = self.alpha
         return result
+
+
+def _area_to_diameter(area: float) -> float:
+    """Return the plotly diameter (pixels) of a matplotlib marker area (points squared)."""
+    return float(math.sqrt(max(float(area), 0.0)) * _PIXELS_PER_POINT)

@@ -51,3 +51,26 @@ def test_uniform_locality_aliases_match_locality() -> None:
 
     assert locality.apply(point1, point2) == expected
     assert locality(point1, point2) == expected
+
+
+def test_uniform_localities_fill_value_for_every_row() -> None:
+    locality = UniformLocality(0.3)
+
+    result = locality.localities(np.array([0.0, 1.0]), np.random.default_rng(0).normal(size=(5, 2)))
+
+    assert np.array_equal(result, np.full(5, 0.3))
+
+
+def test_uniform_localities_default_value_is_one() -> None:
+    result = UniformLocality().localities(np.array([0.0]), np.array([[1.0], [np.nan]]))
+
+    assert np.array_equal(result, [1.0, 1.0])
+
+
+def test_uniform_localities_with_empty_references_return_empty_array() -> None:
+    assert UniformLocality(0.5).localities(np.array([0.0]), np.empty((0, 1))).shape == (0,)
+
+
+def test_uniform_localities_reject_mismatched_references() -> None:
+    with pytest.raises(ValueError):
+        UniformLocality(0.5).localities(np.array([0.0, 1.0]), np.ones((2, 3)))

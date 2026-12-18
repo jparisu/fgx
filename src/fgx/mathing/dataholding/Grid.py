@@ -27,6 +27,15 @@ class Grid:
     """
 
     def __init__(self, axes: list[ndarray] | dict[Hashable, ndarray]) -> None:
+        """Initialize the grid from its axes (see the class docstring).
+
+        Args:
+            axes: List of 1-D arrays (integer keys) or dict of key -> 1-D array.
+
+        Raises:
+            TypeError: If ``axes`` is neither a list nor a dict.
+            ValueError: If ``axes`` is empty or an axis is not one-dimensional.
+        """
         if isinstance(axes, dict):
             items = list(axes.items())
         elif isinstance(axes, list):

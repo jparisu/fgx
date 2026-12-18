@@ -24,10 +24,19 @@ class ReportSet:
     """
 
     def __init__(self, reports: list[Report]) -> None:
+        """Create a set from reports.
+
+        Args:
+            reports: Reports to hold, in order.
+        """
         self._reports = list(reports)
 
     def reports(self) -> list[Report]:
-        """Return the contained reports in insertion order."""
+        """Return the contained reports in insertion order.
+
+        Returns:
+            A new list with the reports.
+        """
         return list(self._reports)
 
     def __iter__(self) -> Iterator[Report]:
@@ -45,7 +54,17 @@ class ReportSet:
         k: int | None = None,
         statistic: str | None = None,
     ) -> ReportSet:
-        """Return reports matching the provided configuration criteria."""
+        """Return reports matching the provided configuration criteria.
+
+        Args:
+            locality: Keep reports whose locality (or factory) equals this one.
+            features: Keep reports that study at least these features.
+            k: Keep reports with this fold count.
+            statistic: Keep reports with this statistic.
+
+        Returns:
+            A new set with the matching reports; ``None`` criteria match all.
+        """
         requested_features = set(features) if features is not None else None
         filtered_reports: list[Report] = []
 
@@ -72,7 +91,23 @@ class ReportSet:
         return ReportSet(filtered_reports)
 
     def query(self, metric: str, groupby: str | None = None) -> DataFrame:
-        """Compute one metric across reports and return a tabular summary."""
+        """Compute one metric across reports and return a tabular summary.
+
+        Args:
+            metric: Report method name, for example ``"rmse"`` or
+                ``"accuracy"``.
+            groupby: Optional configuration field (``"locality"``,
+                ``"features"``, ``"k"`` or ``"statistic"``) to aggregate by
+                mean and standard deviation.
+
+        Returns:
+            One row per report, or one row per group with ``<metric>_mean``
+            and ``<metric>_std`` columns.
+
+        Raises:
+            ValueError: If the metric or the grouping field is unknown, or the
+                metric does not apply to a report type.
+        """
         normalized_groupby = "features" if groupby == "features_to_study" else groupby
 
         if len(self._reports) == 0:
@@ -126,7 +161,14 @@ class ReportSet:
 
     @classmethod
     def from_runner_output(cls, reports: list[Report]) -> ReportSet:
-        """Create a report set from raw runner output reports."""
+        """Create a report set from raw runner output reports.
+
+        Args:
+            reports: Reports returned by :meth:`ValidationRunner.run`.
+
+        Returns:
+            The report set.
+        """
         return cls(reports)
 
 

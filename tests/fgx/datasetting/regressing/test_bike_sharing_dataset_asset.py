@@ -1,15 +1,19 @@
 from __future__ import annotations
 
+import numpy as np
 import pytest
 
 from fgx.datasetting.regressing import BikeSharingDatasetAsset
 
+# --- sweet path ---
 
-def test_bike_sharing_asset_loads_repository_dataset() -> None:
+
+def test_bike_sharing_asset_loads_bundled_dataset() -> None:
     asset = BikeSharingDatasetAsset()
 
     assert asset.problem_type() == "regression"
-    assert asset.feature_dataframe().shape[0] > 0
+    assert asset.feature_dataframe().shape == (728, 12)
+    assert asset.name() == "bike_sharing"
 
 
 def test_bike_sharing_asset_uses_default_target_column() -> None:
@@ -19,12 +23,92 @@ def test_bike_sharing_asset_uses_default_target_column() -> None:
     assert asset.target_column() in asset.full_dataframe().columns
 
 
-def test_bike_sharing_asset_accepts_alternative_target_column() -> None:
-    asset = BikeSharingDatasetAsset(target_column="cnt_2d_bfr")
+def test_bike_sharing_default_features_exclude_leaking_and_identifier_columns() -> None:
+    asset = BikeSharingDatasetAsset()
+
+    assert asset.columns() == list(BikeSharingDatasetAsset.DEFAULT_FEATURES)
+    for column in ("casual", "registered", "cnt_2d_bfr", "instant", "dteday", "cnt"):
+        assert column not in asset.columns()
+
+
+def test_bike_sharing_excluded_columns_really_leak_the_target() -> None:
+    raw = BikeSharingDatasetAsset(raw=True).full_dataframe()
+
+    np.testing.assert_array_equal(raw["casual"] + raw["registered"], raw["cnt"])
+    by_date = raw.set_index(raw["dteday"].astype("datetime64[ns]"))["cnt"]
+    lagged = by_date.shift(2, freq="D").reindex(by_date.index)
+    known = lagged.notna()
+    np.testing.assert_array_equal(
+        raw["cnt_2d_bfr"].to_numpy()[known.to_numpy()], lagged[known].to_numpy()
+    )
+
+
+def test_bike_sharing_encodes_month_and_weekday_as_cyclic_integers() -> None:
+    features = BikeSharingDatasetAsset().feature_dataframe()
+    raw = BikeSharingDatasetAsset(raw=True).feature_dataframe()
+
+    assert sorted(features["mnth"].unique().tolist()) == list(range(1, 13))
+    assert sorted(features["weekday"].unique().tolist()) == list(range(7))
+    assert (features.loc[raw["mnth"] == "JAN", "mnth"] == 1).all()
+    assert (features.loc[raw["weekday"] == "SUN", "weekday"] == 0).all()
+    assert (features.loc[raw["weekday"] == "SAT", "weekday"] == 6).all()
+
+
+def test_bike_sharing_metadata_declares_categorical_and_cyclic_features() -> None:
+    metadata = BikeSharingDatasetAsset().metadata()
+
+    assert metadata.categorical_features == ("season", "holiday", "workday", "weather")
+    assert dict(metadata.cyclic_features) == {"mnth": 12.0, "weekday": 7.0}
+    assert metadata.license.startswith("CC-BY-4.0")
+    assert "Fanaee-T" in metadata.citation
+    assert "Molnar" in metadata.citation
+
+
+def test_bike_sharing_accepts_other_rental_counts_as_target() -> None:
+    asset = BikeSharingDatasetAsset(target_column="casual")
+
+    assert asset.target_column() == "casual"
+    assert "cnt" not in asset.columns()
+
+
+def test_bike_sharing_raw_frame_keeps_every_file_column() -> None:
+    asset = BikeSharingDatasetAsset(raw=True)
+
+    assert asset.feature_dataframe().shape == (728, 17)
+    assert asset.feature_dataframe()["mnth"].iloc[0] == "JAN"
+
+
+# --- edge cases ---
+
+
+def test_bike_sharing_raw_frame_accepts_any_column_as_target() -> None:
+    asset = BikeSharingDatasetAsset(target_column="cnt_2d_bfr", raw=True)
 
     assert asset.target_column() == "cnt_2d_bfr"
+    assert "cnt" in asset.columns()
+
+
+def test_bike_sharing_raw_metadata_drops_cyclic_text_columns() -> None:
+    metadata = BikeSharingDatasetAsset(raw=True).metadata()
+
+    assert dict(metadata.cyclic_features) == {}
+    assert "mnth" in metadata.categorical_features
+    assert "dteday" in metadata.categorical_features
+
+
+# --- error cases ---
 
 
 def test_bike_sharing_asset_raises_for_unknown_target_column() -> None:
     with pytest.raises(ValueError, match="target_column"):
         BikeSharingDatasetAsset(target_column="unknown_target")
+
+
+def test_bike_sharing_rejects_derived_column_as_target_without_raw() -> None:
+    with pytest.raises(ValueError, match="raw=True"):
+        BikeSharingDatasetAsset(target_column="cnt_2d_bfr")
+
+
+def test_bike_sharing_raw_raises_for_unknown_target_column() -> None:
+    with pytest.raises(ValueError, match="target_column"):
+        BikeSharingDatasetAsset(target_column="unknown_target", raw=True)

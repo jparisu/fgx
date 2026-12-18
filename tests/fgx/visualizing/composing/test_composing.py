@@ -2,17 +2,47 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
+from types import ModuleType
 
+import matplotlib.pyplot as plt
 import pytest
 
 from fgx.visualizing import (
+    Color,
     GridShape,
+    GroupedDistributionPlot,
     LinePlot,
+    MatplotlibCanvas,
     MatplotlibFigureBuilder,
+    PanelGrid,
+    PlotlyCanvas,
     PlotlyFigureBuilder,
     ScatterPlot,
+    StackedHistogram,
 )
+
+PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
+_GROUP_DATA = [[[0.1, 0.2, 0.3], [0.6, 0.7, 0.8]], [[0.2, 0.3, 0.4], [0.5, 0.6, 0.7]]]
+
+
+def _plotly_panel(shape: GridShape) -> PanelGrid:
+    pytest.importorskip("plotly")
+    return PlotlyFigureBuilder().build(shape)
+
+
+def _cell(panel: PanelGrid, row: int, col: int) -> PlotlyCanvas:
+    canvas = panel.cell(row, col)
+    assert isinstance(canvas, PlotlyCanvas)
+    return canvas
+
+
+def _distribution(panel: PanelGrid, col: int) -> PlotlyCanvas:
+    canvas = panel.distribution_cell(col)
+    assert isinstance(canvas, PlotlyCanvas)
+    return canvas
+
 
 # ---------------------------------------------------------------------------
 # GridShape
@@ -119,34 +149,86 @@ def test_matplotlib_builder_render_and_save(tmp_path: Path) -> None:
     assert path.exists() and path.stat().st_size > 0
 
 
+def test_matplotlib_builder_hides_inner_tick_labels() -> None:
+    panel = MatplotlibFigureBuilder().build(GridShape(rows=2, cols=2))
+    inner = panel.cell(0, 1)
+    assert isinstance(inner, MatplotlibCanvas)
+    assert not inner.ax().xaxis.get_tick_params()["labelbottom"]
+    assert not inner.ax().yaxis.get_tick_params()["labelleft"]
+    plt.close(inner.figure())
+
+
+# ---------------------------------------------------------------------------
+# PanelGrid
+# ---------------------------------------------------------------------------
+
+
+def test_panel_grid_to_bytes_png() -> None:
+    panel = MatplotlibFigureBuilder().build(GridShape(rows=1, cols=1))
+    LinePlot([0, 1], [0, 1]).render_matplotlib(panel.cell(0, 0))
+    assert panel.to_bytes().startswith(PNG_MAGIC)
+    plt.close("all")
+
+
+def test_panel_grid_to_bytes_forwards_format_and_options() -> None:
+    panel = MatplotlibFigureBuilder().build(GridShape(rows=1, cols=1))
+    assert b"<svg" in panel.to_bytes("svg", transparent=True)
+    plt.close("all")
+
+
+def test_panel_grid_save_accepts_path(tmp_path: Path) -> None:
+    panel = MatplotlibFigureBuilder().build(GridShape(rows=1, cols=1))
+    path = tmp_path / "grid.pdf"
+    panel.save(path)
+    assert path.read_bytes().startswith(b"%PDF")
+    plt.close("all")
+
+
+def test_panel_grid_to_bytes_finalizes_once() -> None:
+    calls: list[int] = []
+    panel = MatplotlibFigureBuilder().build(GridShape(rows=1, cols=1))
+    reference = panel.cell(0, 0)
+    grid = PanelGrid({(0, 0): reference}, {}, lambda: reference, lambda: calls.append(1))
+    grid.to_bytes("png")
+    grid.to_bytes("png")
+    assert calls == [1]
+    plt.close("all")
+
+
+def test_panel_grid_to_bytes_unknown_format_raises() -> None:
+    panel = MatplotlibFigureBuilder().build(GridShape(rows=1, cols=1))
+    with pytest.raises(ValueError):
+        panel.to_bytes("html")
+    plt.close("all")
+
+
 # ---------------------------------------------------------------------------
 # PlotlyFigureBuilder
 # ---------------------------------------------------------------------------
 
 
 def test_plotly_builder_merges_cell_traces_into_master() -> None:
-    panel = PlotlyFigureBuilder().build(GridShape(rows=2, cols=1))
-    LinePlot([0, 1, 2], [0, 1, 0]).render_plotly(panel.cell(0, 0))
-    ScatterPlot([0, 1, 2], [1, 0, 1]).render_plotly(panel.cell(1, 0))
+    panel = _plotly_panel(GridShape(rows=2, cols=1))
+    LinePlot([0, 1, 2], [0, 1, 0]).render_plotly(_cell(panel, 0, 0))
+    ScatterPlot([0, 1, 2], [1, 0, 1]).render_plotly(_cell(panel, 1, 0))
     figure = panel.canvas().fig()
     assert len(figure.data) == 2
+    assert (figure.data[0].xaxis, figure.data[1].xaxis) == ("x", "x2")
 
 
 def test_plotly_builder_distribution_row_traces() -> None:
-    panel = PlotlyFigureBuilder().build(GridShape(rows=1, cols=2, distribution_row=True))
+    panel = _plotly_panel(GridShape(rows=1, cols=2, distribution_row=True))
     for col in range(2):
-        LinePlot([0, 1], [0, 1]).render_plotly(panel.cell(0, col))
-        dist = panel.distribution_cell(col)
-        assert dist is not None
-        ScatterPlot([0, 1], [1, 0]).render_plotly(dist)
+        LinePlot([0, 1], [0, 1]).render_plotly(_cell(panel, 0, col))
+        ScatterPlot([0, 1], [1, 0]).render_plotly(_distribution(panel, col))
     assert len(panel.canvas().fig().data) == 4
 
 
 def test_plotly_builder_axis_font_size_applies_to_every_axis() -> None:
     shape = GridShape(rows=1, cols=2, col_labels=["a", "b"], axis_font_size=16.0)
-    panel = PlotlyFigureBuilder().build(shape)
+    panel = _plotly_panel(shape)
     for col in range(2):
-        LinePlot([0, 1, 2], [0, 1, 0]).render_plotly(panel.cell(0, col))
+        LinePlot([0, 1, 2], [0, 1, 0]).render_plotly(_cell(panel, 0, col))
     layout = panel.canvas().fig().layout
     for axis in (layout.xaxis, layout.xaxis2, layout.yaxis, layout.yaxis2):
         assert axis.tickfont.size == 16.0
@@ -154,14 +236,155 @@ def test_plotly_builder_axis_font_size_applies_to_every_axis() -> None:
 
 
 def test_plotly_builder_without_axis_font_size_keeps_default() -> None:
-    panel = PlotlyFigureBuilder().build(GridShape(rows=1, cols=1))
-    LinePlot([0, 1, 2], [0, 1, 0]).render_plotly(panel.cell(0, 0))
+    panel = _plotly_panel(GridShape(rows=1, cols=1))
+    LinePlot([0, 1, 2], [0, 1, 0]).render_plotly(_cell(panel, 0, 0))
     assert panel.canvas().fig().layout.xaxis.tickfont.size is None
 
 
-def test_plotly_builder_save(tmp_path: Path) -> None:
-    panel = PlotlyFigureBuilder().build(GridShape(rows=1, cols=1))
-    LinePlot([0, 1, 2], [0, 1, 0]).render_plotly(panel.cell(0, 0))
+def test_plotly_builder_keeps_grouped_violins() -> None:
+    panel = _plotly_panel(GridShape(rows=1, cols=2))
+    for col in range(2):
+        GroupedDistributionPlot(["a", "b"], ["c0", "c1"], _GROUP_DATA).render_plotly(
+            _cell(panel, 0, col)
+        )
+    assert panel.canvas().fig().layout.violinmode == "group"
+
+
+def test_plotly_builder_keeps_box_mode_and_stacked_bars() -> None:
+    panel = _plotly_panel(GridShape(rows=2, cols=1))
+    GroupedDistributionPlot(["a", "b"], ["c0", "c1"], _GROUP_DATA, kind="box").render_plotly(
+        _cell(panel, 0, 0)
+    )
+    StackedHistogram([[0, 1], [1, 1]], bins=[-0.5, 0.5, 1.5]).render_plotly(_cell(panel, 1, 0))
+    layout = panel.canvas().fig().layout
+    assert (layout.boxmode, layout.barmode) == ("group", "stack")
+
+
+def test_plotly_builder_keeps_cell_axis_range_and_hidden_ticks() -> None:
+    panel = _plotly_panel(GridShape(rows=1, cols=2, distribution_row=True))
+    LinePlot([0, 1], [0, 1]).render_plotly(_cell(panel, 0, 1))
+    _cell(panel, 0, 1).fig().update_yaxes(showticklabels=False)
+    ScatterPlot([0, 1], [1, 2]).render_plotly(_distribution(panel, 0))
+    _distribution(panel, 0).fig().update_yaxes(range=[0.0, 2.5])
+    layout = panel.canvas().fig().layout
+    # Axes are numbered row-major: yaxis2 is cell (0, 1), yaxis3 the column-1 distribution.
+    assert list(layout.yaxis3.range) == [0.0, 2.5]
+    assert layout.yaxis2.showticklabels is False
+
+
+def test_plotly_builder_does_not_copy_grid_placement() -> None:
+    panel = _plotly_panel(GridShape(rows=1, cols=2))
+    _cell(panel, 0, 1).fig().update_xaxes(anchor="free", domain=[0.0, 0.1], title_text="t")
+    layout = panel.canvas().fig().layout
+    assert layout.xaxis2.anchor == "y2"
+    assert layout.xaxis2.domain[0] > 0.4
+    assert layout.xaxis2.title.text == "t"
+
+
+def test_plotly_builder_legend_one_entry_per_group() -> None:
+    panel = _plotly_panel(GridShape(rows=1, cols=3))
+    for col in range(3):
+        GroupedDistributionPlot(["a", "b"], ["c0", "c1"], _GROUP_DATA).render_plotly(
+            _cell(panel, 0, col)
+        )
+    figure = panel.canvas().fig()
+    shown = [trace.legendgroup for trace in figure.data if trace.showlegend]
+    assert shown == ["c0", "c1"]
+    assert figure.layout.showlegend is True
+
+
+def test_plotly_builder_unlabelled_traces_stay_out_of_legend() -> None:
+    panel = _plotly_panel(GridShape(rows=1, cols=2))
+    for col in range(2):
+        LinePlot([0, 1], [0, 1]).render_plotly(_cell(panel, 0, col))
+    figure = panel.canvas().fig()
+    assert all(trace.showlegend is False for trace in figure.data)
+    assert figure.layout.showlegend is False
+
+
+def test_plotly_builder_named_trace_without_group_gets_its_name_as_group(
+    go: ModuleType,
+) -> None:
+    panel = _plotly_panel(GridShape(rows=1, cols=2))
+    for col in range(2):
+        _cell(panel, 0, col).fig().add_trace(go.Scatter(x=[0], y=[0], name="k", showlegend=True))
+    figure = panel.canvas().fig()
+    assert [(trace.legendgroup, trace.showlegend) for trace in figure.data] == [
+        ("k", True),
+        ("k", False),
+    ]
+
+
+def test_plotly_builder_figsize_sets_pixels() -> None:
+    panel = _plotly_panel(GridShape(rows=1, cols=1, figsize=(12.0, 3.5)))
+    layout = panel.canvas().fig().layout
+    assert (layout.width, layout.height) == (1200, 350)
+
+
+def test_plotly_builder_without_figsize_autosizes() -> None:
+    panel = _plotly_panel(GridShape(rows=1, cols=1))
+    assert panel.canvas().fig().layout.width is None
+
+
+def test_plotly_builder_hides_inner_tick_labels_like_matplotlib() -> None:
+    panel = _plotly_panel(GridShape(rows=2, cols=2, shared_x=False))
+    layout = panel.canvas().fig().layout
+    # Cell (0, 1) is xaxis2/yaxis2: neither the bottom row nor the first column.
+    assert layout.xaxis2.showticklabels is False
+    assert layout.yaxis2.showticklabels is False
+    assert layout.xaxis3.showticklabels is None and layout.yaxis3.showticklabels is None
+
+
+def test_plotly_builder_distribution_row_keeps_own_y_axis() -> None:
+    panel = _plotly_panel(GridShape(rows=1, cols=2, distribution_row=True, shared_y=True))
+    layout = panel.canvas().fig().layout
+    assert layout.yaxis2.matches == "y"  # the main row shares y
+    assert layout.yaxis4.matches is None  # the distribution row does not
+
+
+def test_plotly_builder_shared_x_shares_explicit_ticks_along_column() -> None:
+    panel = _plotly_panel(GridShape(rows=1, cols=1, distribution_row=True))
+    GroupedDistributionPlot(["a", "b"], ["c0", "c1"], _GROUP_DATA).render_plotly(_cell(panel, 0, 0))
+    ScatterPlot([0, 1], [0, 0]).render_plotly(_distribution(panel, 0))
+    layout = panel.canvas().fig().layout
+    assert list(layout.xaxis2.ticktext) == ["a", "b"]  # bottom axis shows the labels
+
+
+def test_plotly_builder_unshared_x_keeps_ticks_per_cell() -> None:
+    panel = _plotly_panel(GridShape(rows=2, cols=1, shared_x=False))
+    GroupedDistributionPlot(["a", "b"], ["c0", "c1"], _GROUP_DATA).render_plotly(_cell(panel, 0, 0))
+    assert panel.canvas().fig().layout.xaxis2.ticktext is None
+
+
+def test_plotly_builder_html_and_json_export() -> None:
+    panel = _plotly_panel(GridShape(rows=1, cols=1))
+    LinePlot([0, 1, 2], [0, 1, 0]).render_plotly(_cell(panel, 0, 0))
+    assert json.loads(panel.to_bytes("json"))["data"][0]["type"] == "scatter"
+    assert b"<html>" in panel.to_bytes("html", include_plotlyjs=False)
+
+
+def test_plotly_builder_save(tmp_path: Path, static_export: None) -> None:
+    panel = _plotly_panel(GridShape(rows=1, cols=1))
+    LinePlot([0, 1, 2], [0, 1, 0]).render_plotly(_cell(panel, 0, 0))
     path = tmp_path / "grid.png"
     panel.save(str(path))
-    assert path.exists() and path.stat().st_size > 0
+    assert path.read_bytes().startswith(PNG_MAGIC)
+
+
+def test_plotly_builder_without_plotly_raises(monkeypatch: pytest.MonkeyPatch) -> None:
+    import sys
+
+    monkeypatch.setitem(sys.modules, "plotly", None)
+    monkeypatch.setitem(sys.modules, "plotly.subplots", None)
+    with pytest.raises(ImportError, match=r"fgx\[plotly\]"):
+        PlotlyFigureBuilder().build(GridShape(rows=1, cols=1))
+
+
+def test_plotly_builder_grid_colors_match_series(go: ModuleType) -> None:
+    colors = [Color.from_name("red"), Color.from_name("blue")]
+    panel = _plotly_panel(GridShape(rows=1, cols=1))
+    GroupedDistributionPlot(["a", "b"], ["c0", "c1"], _GROUP_DATA, colors=colors).render_plotly(
+        _cell(panel, 0, 0)
+    )
+    fills = [trace.fillcolor for trace in panel.canvas().fig().data]
+    assert fills == ["rgba(255, 0, 0, 1.000)", "rgba(0, 0, 255, 1.000)"]

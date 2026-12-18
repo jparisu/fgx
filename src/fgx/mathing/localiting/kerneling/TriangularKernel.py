@@ -23,5 +23,9 @@ class TriangularKernel(DegeneratedKernel):
         return 1.0
 
     def min_locality(self) -> float:
-        """Return the minimum triangular kernel locality."""
+        """Return the minimum triangular kernel locality.
+
+        Returns:
+            ``0.0`` (outside the unit support).
+        """
         return 0.0

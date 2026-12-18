@@ -23,5 +23,9 @@ class EpanechnikovKernel(DegeneratedKernel):
         return 0.75
 
     def min_locality(self) -> float:
-        """Return the minimum Epanechnikov kernel locality."""
+        """Return the minimum Epanechnikov kernel locality.
+
+        Returns:
+            ``0.0`` (outside the unit support).
+        """
         return 0.0

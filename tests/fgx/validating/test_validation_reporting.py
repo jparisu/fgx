@@ -311,3 +311,126 @@ def test_classification_report_accuracy_matches_known_reference() -> None:
     )
 
     assert report.accuracy() == pytest.approx(2.0 / 3.0)
+
+
+# --- pickle-free persistence ---
+
+
+def test_saved_report_loads_without_pickle(tmp_path: Path) -> None:
+    report = RegressionReport(_regression_configuration([1.0, 2.0], UniformLocality(), k=2))
+    report.add_point(
+        explanation_value=1.0,
+        actual_value=1.5,
+        weight_sum=2.0,
+        feature_coords={"x": np.float64(1.0)},
+        mean_baseline_value=1.2,
+        nn_baseline_values={1: 1.1, 3: 1.3},
+    )
+    destination = tmp_path / "report.npz"
+    report.save(destination)
+
+    with np.load(destination, allow_pickle=False) as raw:
+        for key in raw.files:
+            assert raw[key].dtype != object, key
+
+    loaded = Report.load(destination)
+    np.testing.assert_allclose(loaded.nn_baseline_values(3), [1.3])
+    assert loaded.feature_coords("x").tolist() == [1.0]
+
+
+def test_classification_report_round_trip_keeps_probability_vectors(tmp_path: Path) -> None:
+    dataset = pd.DataFrame({"x": [0.0, 1.0], "kind": [0.0, 1.0]})
+    base_configuration = ClassificationBaseConfiguration(
+        model=lambda X: np.column_stack((1.0 - X["x"].to_numpy(), X["x"].to_numpy())),
+        dataset=dataset,
+        class_names=["neg", "pos"],
+    )
+    configuration = ValidationConfiguration(
+        base_configuration=base_configuration,
+        locality=UniformLocality(),
+        feature_configurations=[NumericalFeatureConfiguration("x", np.array([0.0, 1.0]))],
+        k=2,
+        statistic="mean",
+    )
+    report = ClassificationReport(configuration)
+    report.add_point(
+        explanation_value=np.array([0.8, 0.2]),
+        actual_value=np.array([0.9, 0.1]),
+        weight_sum=1.0,
+        feature_coords={"x": 0.0, "label": "first"},
+        mean_baseline_value=np.array([0.5, 0.5]),
+    )
+    destination = tmp_path / "classification.npz"
+    report.save(destination)
+
+    loaded = Report.load(destination)
+
+    assert isinstance(loaded, ClassificationReport)
+    assert loaded.configuration.base_configuration.classes() == ["neg", "pos"]
+    np.testing.assert_allclose(loaded.explanation_values(), [[0.8, 0.2]])
+    np.testing.assert_allclose(loaded.mean_baseline_values(), [[0.5, 0.5]])
+    assert loaded.feature_coords("label").tolist() == ["first"]
+    assert loaded.accuracy() == pytest.approx(1.0)
+
+
+def test_empty_report_round_trip(tmp_path: Path) -> None:
+    report = RegressionReport(_regression_configuration([1.0], UniformLocality()))
+    destination = tmp_path / "empty.npz"
+    report.save(destination)
+
+    loaded = Report.load(destination)
+
+    assert loaded.n_points == 0
+    assert loaded.configuration.k == -1
+
+
+def _save_legacy_report(path: Path) -> None:
+    """Write a report the way fgx < 1.0 did, with Python-object arrays."""
+    np.savez(
+        path,
+        report_type=np.asarray("RegressionReport"),
+        configuration_kind=np.asarray("regression"),
+        class_names=np.asarray(["target"], dtype=object),
+        feature_names=np.asarray(["x"], dtype=object),
+        k=np.asarray(2),
+        statistic=np.asarray("mean"),
+        explanation_values=np.asarray([1.0, 2.0], dtype=object),
+        actual_values=np.asarray([1.5, 2.5], dtype=object),
+        weight_sums=np.asarray([1.0, 1.0]),
+        feature_coords=np.asarray([{"x": 1.0}, {"x": 2.0}], dtype=object),
+        mean_baseline_values=np.asarray([2.0, 2.0], dtype=object),
+        nn_k_list=np.asarray([1]),
+        nn_baseline_k1=np.asarray([1.2, 2.2], dtype=object),
+    )
+
+
+def test_legacy_report_requires_explicit_allow_pickle(tmp_path: Path) -> None:
+    destination = tmp_path / "legacy.npz"
+    _save_legacy_report(destination)
+
+    with pytest.raises(ValueError, match="allow_pickle=True"):
+        Report.load(destination)
+
+
+def test_legacy_report_loads_with_allow_pickle(tmp_path: Path) -> None:
+    destination = tmp_path / "legacy.npz"
+    _save_legacy_report(destination)
+
+    loaded = Report.load(destination, allow_pickle=True)
+
+    np.testing.assert_allclose(loaded.explanation_values(), [1.0, 2.0])
+    np.testing.assert_allclose(loaded.nn_baseline_values(1), [1.2, 2.2])
+    assert loaded.feature_coords("x").tolist() == [1.0, 2.0]
+
+
+def test_load_rejects_unknown_report_type(tmp_path: Path) -> None:
+    destination = tmp_path / "unknown.npz"
+    report = RegressionReport(_regression_configuration([1.0], UniformLocality()))
+    report.save(destination)
+    with np.load(destination) as raw:
+        content = {key: raw[key] for key in raw.files}
+    content["report_type"] = np.asarray("SurvivalReport")
+    np.savez(destination, **content)
+
+    with pytest.raises(ValueError, match="Unsupported report type"):
+        Report.load(destination)

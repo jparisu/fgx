@@ -352,3 +352,90 @@ def test_min_locality_depends_on_dimension_mode() -> None:
 
     assert addition.min_locality() == pytest.approx(0.7)
     assert multiplication.min_locality() == 0.0
+
+
+# ---------------------------------------------------------------------------
+# localities (vectorized)
+# ---------------------------------------------------------------------------
+
+
+def _reference_grid() -> np.ndarray:
+    values = np.array([-1.0, 0.0, 0.4, 1.0, 1.5, 2.0, 2.6, np.nan])
+    first, second = np.meshgrid(values, values[::-1])
+    return np.column_stack([first.ravel(), second.ravel()])
+
+
+@pytest.mark.parametrize("limits_mode", list(Limits))
+@pytest.mark.parametrize("dimension_mode", list(DimensionIndependence))
+@pytest.mark.parametrize("smoothness", [0.0, 0.3])
+def test_localities_match_the_scalar_locality_row_by_row(
+    limits_mode: Limits, dimension_mode: DimensionIndependence, smoothness: float
+) -> None:
+    locality = MarginalLocality(
+        bin_limits=[np.array([0.0, 0.5, 1.0, 1.5, 2.0]), np.array([0.0, 1.0, 2.0])],
+        smoothness=smoothness,
+        dimension_independence=dimension_mode,
+        limits=limits_mode,
+    )
+    references = _reference_grid()
+
+    for point in (np.array([0.7, 1.2]), np.array([2.2, -0.3]), np.array([1.0, 2.0])):
+        expected = [locality.locality(point, row) for row in references]
+
+        assert np.allclose(locality.localities(point, references), expected)
+
+
+def test_localities_multiplication_is_the_m_pdp_bin_indicator() -> None:
+    locality = MarginalLocality.from_bin_limits(
+        BinLimits([np.array([0.0, 1.0, 2.0, 3.0])]), dimension_independence="multiplication"
+    )
+    references = np.array([[0.2], [0.9], [1.1], [2.5], [3.5]])
+
+    weights = locality.localities(np.array([0.5]), references)
+
+    assert np.array_equal(weights, [1.0, 1.0, 0.0, 0.0, 0.0])
+
+
+def test_localities_with_empty_references_return_empty_array() -> None:
+    locality = MarginalLocality.from_bins(_example_data_2d(), n_bins=2)
+
+    result = locality.localities(np.array([0.5, 0.5]), np.empty((0, 2)))
+
+    assert result.shape == (0,)
+
+
+def test_localities_point_without_bin_gives_zero_everywhere() -> None:
+    locality = MarginalLocality.from_bins(_example_data_2d(), n_bins=2, smoothness=0.5)
+
+    result = locality.localities(np.array([10.0, 0.5]), _example_data_2d())
+
+    assert np.array_equal(result, np.zeros(4))
+
+
+def test_localities_accept_one_dimensional_references_for_univariate_bins() -> None:
+    locality = MarginalLocality([np.array([0.0, 1.0, 2.0])])
+
+    result = locality.localities(np.array([0.5]), np.array([0.1, 1.5, 0.9]))
+
+    assert np.array_equal(result, [1.0, 0.0, 1.0])
+
+
+def test_localities_reject_point_dimension_mismatch() -> None:
+    locality = MarginalLocality.from_bins(_example_data_2d(), n_bins=2)
+
+    with pytest.raises(ValueError):
+        locality.localities(np.array([0.5]), _example_data_2d())
+
+
+def test_localities_reject_reference_dimension_mismatch() -> None:
+    locality = MarginalLocality.from_bins(_example_data_2d(), n_bins=2)
+
+    with pytest.raises(ValueError):
+        locality.localities(np.array([0.5, 0.5]), np.ones((3, 3)))
+
+
+def test_locality_of_nan_coordinate_is_zero() -> None:
+    locality = MarginalLocality([np.array([0.0, 1.0, 2.0])], smoothness=0.5, limits=Limits.LAST)
+
+    assert locality.locality(np.array([np.nan]), np.array([0.5])) == 0.0
+    assert locality.locality(np.array([0.5]), np.array([np.nan])) == 0.0

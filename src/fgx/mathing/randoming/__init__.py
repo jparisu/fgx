@@ -1,11 +1,17 @@
 """Reproducible random number generation for use across :mod:`fgx`.
 
-The module exposes a single class:
+The module exposes:
 
-- :class:`RandomGenerator`: seeded wrapper around the standard library
-  ``random`` module that prevents shared global state between threads.
+- :class:`RandomGenerator`: seeded wrapper around
+  ``numpy.random.Generator(PCG64(seed))`` with array outputs.
+- :func:`set_seed`: re-seed the library-wide default generator.
+- :func:`get_default_rng`: return the library-wide default generator.
+- :func:`resolve_rng`: turn an ``rng: RandomGenerator | int | None`` argument
+  into a :class:`RandomGenerator` (``None`` -> default, ``int`` -> new seeded
+  generator).
 """
 
+from fgx.mathing.randoming.default_random import get_default_rng, resolve_rng, set_seed
 from fgx.mathing.randoming.RandomGenerator import RandomGenerator
 
-__all__ = ["RandomGenerator"]
+__all__ = ["RandomGenerator", "get_default_rng", "resolve_rng", "set_seed"]

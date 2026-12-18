@@ -177,3 +177,187 @@ def test_class_selection_changes_curve() -> None:
     other = ExplanationSummary(explanation, "x", class_selector="class_1").pdp_curve().y
     assert not np.allclose(first, other)
     assert np.allclose(first + other, 1.0)
+
+
+# ---------------------------------------------------------------------------
+# hand-built explanations (exact weights)
+# ---------------------------------------------------------------------------
+
+
+def _explanation_from_arrays(
+    predictions: np.ndarray, weights: np.ndarray, x: np.ndarray | None = None
+):
+    from fgx.coring.FGXplanation import FGXplanation
+    from fgx.mathing.dataholding import Grid, HyperPlane
+
+    n_values, n_instances = predictions.shape
+    axis = np.arange(n_values, dtype=float) if x is None else x
+    grid = Grid({"x": axis, "dataset_index": np.arange(n_instances)})
+    return FGXplanation(
+        HyperPlane(grid, np.asarray(predictions, dtype=float)),
+        HyperPlane(grid, np.asarray(weights, dtype=float)),
+    )
+
+
+_PREDICTIONS = np.array([[1.0, 2.0, 3.0], [4.0, 6.0, 8.0], [0.0, 5.0, 10.0]])
+_WEIGHTS = np.array([[1.0, 1.0, 2.0], [0.0, 0.0, 0.0], [0.0, 3.0, 1.0]])
+
+
+def test_pdp_curve_is_the_weighted_mean_with_nan_where_unsupported() -> None:
+    summary = ExplanationSummary(_explanation_from_arrays(_PREDICTIONS, _WEIGHTS), "x")
+
+    y = summary.pdp_curve().y
+
+    assert y[0] == pytest.approx((1.0 + 2.0 + 6.0) / 4.0)
+    assert np.isnan(y[1])
+    assert y[2] == pytest.approx((15.0 + 10.0) / 4.0)
+
+
+def test_pdp_curve_marginal_outside_the_data_range_is_nan() -> None:
+    dataset = pd.DataFrame({"x": np.linspace(0.0, 1.0, 20)})
+    configuration = ConfigurationContext(
+        RegressionBaseConfiguration(model=lambda f: f["x"].to_numpy(float), dataset=dataset),
+        [NumericalFeatureConfiguration("x", np.array([0.5, 3.0]))],
+    )
+    explanation = ExplanationContext(configuration).generate("marginal")
+
+    y = ExplanationSummary(explanation, "x").pdp_curve().y
+
+    assert y[0] == pytest.approx(0.5)
+    assert np.isnan(y[1])
+
+
+# ---------------------------------------------------------------------------
+# normalization_factor
+# ---------------------------------------------------------------------------
+
+
+def test_normalization_factor_is_the_summed_weight() -> None:
+    summary = ExplanationSummary(_explanation_from_arrays(_PREDICTIONS, _WEIGHTS), "x")
+
+    np.testing.assert_allclose(summary.normalization_factor(), [4.0, 0.0, 4.0])
+
+
+def test_normalization_factor_of_uniform_locality_is_the_instance_count() -> None:
+    summary = ExplanationSummary(_regression_explanation("uniform"), "x")
+
+    np.testing.assert_allclose(summary.normalization_factor(), np.full(_VALUES.size, 3.0))
+
+
+def test_normalization_factor_is_zero_without_support_edge_case() -> None:
+    weights = np.zeros_like(_PREDICTIONS)
+    summary = ExplanationSummary(_explanation_from_arrays(_PREDICTIONS, weights), "x")
+
+    np.testing.assert_array_equal(summary.normalization_factor(), [0.0, 0.0, 0.0])
+
+
+def test_normalization_factor_requires_a_single_feature_explanation() -> None:
+    from fgx.coring.FGXplanation import FGXplanation
+    from fgx.mathing.dataholding import Grid, HyperPlane
+
+    grid = Grid({"x": np.arange(2), "y": np.arange(2), "dataset_index": np.arange(2)})
+    explanation = FGXplanation(
+        HyperPlane(grid, np.ones((2, 2, 2))), HyperPlane(grid, np.ones((2, 2, 2)))
+    )
+
+    with pytest.raises(ValueError, match="single study-feature"):
+        ExplanationSummary(explanation, "x").normalization_factor()
+
+
+# ---------------------------------------------------------------------------
+# reliability
+# ---------------------------------------------------------------------------
+
+
+def test_reliability_is_normalization_factor_over_its_maximum() -> None:
+    summary = ExplanationSummary(_explanation_from_arrays(_PREDICTIONS, _WEIGHTS), "x")
+
+    np.testing.assert_allclose(summary.reliability(), [1.0, 0.0, 1.0])
+
+
+def test_reliability_ignores_non_finite_mass_for_the_peak_edge_case() -> None:
+    weights = np.array([[1.0, 1.0, 2.0], [np.nan, 1.0, 1.0], [0.0, 1.0, 1.0]])
+    summary = ExplanationSummary(_explanation_from_arrays(_PREDICTIONS, weights), "x")
+
+    reliability = summary.reliability()
+
+    np.testing.assert_allclose(reliability[[0, 2]], [1.0, 0.5])
+    assert np.isnan(reliability[1])
+
+
+def test_reliability_is_zero_without_support() -> None:
+    weights = np.zeros_like(_PREDICTIONS)
+    summary = ExplanationSummary(_explanation_from_arrays(_PREDICTIONS, weights), "x")
+
+    np.testing.assert_array_equal(summary.reliability(), [0.0, 0.0, 0.0])
+
+
+def test_reliability_requires_a_known_study_feature() -> None:
+    with pytest.raises(ValueError, match="not a grid axis"):
+        ExplanationSummary(_explanation_from_arrays(_PREDICTIONS, _WEIGHTS), "z").reliability()
+
+
+# ---------------------------------------------------------------------------
+# band
+# ---------------------------------------------------------------------------
+
+
+def test_band_std_is_the_weighted_standard_deviation() -> None:
+    summary = ExplanationSummary(_explanation_from_arrays(_PREDICTIONS, _WEIGHTS), "x")
+    mean = (1.0 + 2.0 + 6.0) / 4.0
+    std = np.sqrt(((1.0 - mean) ** 2 + (2.0 - mean) ** 2 + 2.0 * (3.0 - mean) ** 2) / 4.0)
+
+    band = summary.band("std", k=2.0)
+
+    assert band.lower[0] == pytest.approx(mean - 2.0 * std)
+    assert band.upper[0] == pytest.approx(mean + 2.0 * std)
+
+
+def test_band_minmax_spans_only_instances_with_positive_weight() -> None:
+    summary = ExplanationSummary(_explanation_from_arrays(_PREDICTIONS, _WEIGHTS), "x")
+
+    band = summary.band("minmax")
+
+    assert (band.lower[0], band.upper[0]) == (1.0, 3.0)
+    assert (band.lower[2], band.upper[2]) == (5.0, 10.0)
+
+
+def test_band_is_nan_where_no_instance_has_weight_edge_case() -> None:
+    summary = ExplanationSummary(_explanation_from_arrays(_PREDICTIONS, _WEIGHTS), "x")
+
+    for mode in ("std", "minmax"):
+        band = summary.band(mode)
+        assert np.isnan(band.lower[1]) and np.isnan(band.upper[1])
+
+
+# ---------------------------------------------------------------------------
+# ice_curves
+# ---------------------------------------------------------------------------
+
+
+def test_ice_curves_weights_are_divided_by_the_largest_weight() -> None:
+    summary = ExplanationSummary(_explanation_from_arrays(_PREDICTIONS, _WEIGHTS), "x")
+
+    ice = summary.ice_curves()
+
+    np.testing.assert_allclose(ice.curves, _PREDICTIONS.T)
+    np.testing.assert_allclose(ice.weights, _WEIGHTS.T / 3.0)
+
+
+def test_ice_curves_without_weights_are_zero_edge_case() -> None:
+    summary = ExplanationSummary(
+        _explanation_from_arrays(_PREDICTIONS, np.zeros_like(_PREDICTIONS)), "x"
+    )
+
+    np.testing.assert_array_equal(summary.ice_curves().weights, np.zeros((3, 3)))
+
+
+def test_ice_curves_require_a_dataset_axis() -> None:
+    from fgx.coring.FGXplanation import FGXplanation
+    from fgx.mathing.dataholding import Grid, HyperPlane
+
+    grid = Grid({"x": np.arange(2)})
+    explanation = FGXplanation(HyperPlane(grid, np.ones(2)), HyperPlane(grid, np.ones(2)))
+
+    with pytest.raises(ValueError, match="dataset_index"):
+        ExplanationSummary(explanation, "x").ice_curves()

@@ -5,6 +5,8 @@ from __future__ import annotations
 from abc import abstractmethod
 from typing import TYPE_CHECKING, Any
 
+import numpy as np
+
 from fgx.mathing.localiting.kerneling.Bandwidth import Bandwidth
 from fgx.mathing.localiting.kerneling.DegeneratedKernel import DegeneratedKernel
 
@@ -36,7 +38,16 @@ class Kernel(DegeneratedKernel):
         point2: ndarray,
         bandwidth: Bandwidth | None = None,
     ) -> float:
-        """Return the normalized kernel locality between two points."""
+        """Return the normalized kernel locality between two points.
+
+        Args:
+            point1: First point of dimension ``d``.
+            point2: Second point of dimension ``d``.
+            bandwidth: Optional bandwidth overriding :attr:`bandwidth`.
+
+        Returns:
+            The degenerated locality times :meth:`_density_normalization`.
+        """
         degenerated_value = super().locality(point1, point2, bandwidth)
         active_bandwidth = self.bandwidth if bandwidth is None else bandwidth
         dimension = active_bandwidth.matrix.shape[0]
@@ -48,14 +59,27 @@ class Kernel(DegeneratedKernel):
         references: ndarray,
         bandwidth: Bandwidth | None = None,
     ) -> ndarray:
-        """Return normalized kernel localities of ``point`` against each row."""
+        """Return normalized kernel localities of ``point`` against each row.
+
+        Args:
+            point: Point of dimension ``d``.
+            references: ``(n, d)`` matrix of reference rows.
+            bandwidth: Optional bandwidth overriding :attr:`bandwidth`.
+
+        Returns:
+            Float array of shape ``(n,)``.
+        """
         degenerated_values = super().localities(point, references, bandwidth)
         active_bandwidth = self.bandwidth if bandwidth is None else bandwidth
         dimension = active_bandwidth.matrix.shape[0]
-        return degenerated_values * self._density_normalization(dimension)
+        return np.asarray(degenerated_values * self._density_normalization(dimension), dtype=float)
 
     def max_locality(self) -> float:
-        """Return the maximum normalized locality under the default bandwidth."""
+        """Return the maximum normalized locality under the default bandwidth.
+
+        Returns:
+            The normalized locality of two identical points.
+        """
         dimension = self.bandwidth.matrix.shape[0]
         return super().max_locality() * self._density_normalization(dimension)
 

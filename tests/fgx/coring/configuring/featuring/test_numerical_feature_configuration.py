@@ -7,18 +7,107 @@ import pytest
 from fgx.coring.configuring.featuring import NumericalFeatureConfiguration
 from fgx.mathing.localiting.marginalizing import MarginalLocality
 
+# ---------------------------------------------------------------------------
+# constructor and period
+# ---------------------------------------------------------------------------
 
-def test_from_default_with_silverman_default_spans_feature_range() -> None:
-    dataset = pd.DataFrame({"age": [10.0, 20.0, 30.0, 40.0, 50.0]})
+
+def test_constructor_stores_values_and_default_linear_period() -> None:
+    configuration = NumericalFeatureConfiguration("age", np.array([1.0, 2.0]))
+
+    np.testing.assert_array_equal(configuration.feature_values, np.array([1.0, 2.0]))
+    assert configuration.period is None
+
+
+def test_constructor_stores_a_cyclic_period() -> None:
+    configuration = NumericalFeatureConfiguration("month", np.arange(1, 13), period=12)
+
+    assert configuration.period == 12.0
+    assert isinstance(configuration.period, float)
+
+
+def test_constructor_keeps_integer_values_dtype_edge_case() -> None:
+    configuration = NumericalFeatureConfiguration("month", np.array([1, 2, 3]))
+
+    assert np.issubdtype(configuration.feature_values.dtype, np.integer)
+
+
+def test_constructor_converts_numeric_object_arrays() -> None:
+    configuration = NumericalFeatureConfiguration("x", np.array([1.0, 2.0], dtype=object))
+
+    assert configuration.feature_values.dtype == float
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        np.array(["a", "b"]),
+        np.array([True, False]),
+        np.array([1.0, np.nan]),
+        np.array([1.0, np.inf]),
+        np.array([1 + 1j]),
+        np.array(["a", 1.0], dtype=object),
+    ],
+)
+def test_constructor_rejects_non_real_or_non_finite_values(values: np.ndarray) -> None:
+    with pytest.raises(ValueError):
+        NumericalFeatureConfiguration("x", values)
+
+
+@pytest.mark.parametrize("period", [0.0, -1.0, np.inf, np.nan])
+def test_constructor_rejects_non_positive_or_non_finite_period(period: float) -> None:
+    with pytest.raises(ValueError, match="period"):
+        NumericalFeatureConfiguration("x", np.array([1.0]), period=period)
+
+
+@pytest.mark.parametrize("period", [True, "12"])
+def test_constructor_rejects_non_real_period(period: object) -> None:
+    with pytest.raises(TypeError, match="period"):
+        NumericalFeatureConfiguration("x", np.array([1.0]), period=period)  # type: ignore[arg-type]
+
+
+# ---------------------------------------------------------------------------
+# from_default
+# ---------------------------------------------------------------------------
+
+
+def test_from_default_is_a_100_point_linspace_over_the_observed_range() -> None:
+    dataset = pd.DataFrame({"age": [10.0, 20.0, 35.0, 40.0, 50.0]})
 
     configuration = NumericalFeatureConfiguration.from_default(dataset, "age")
 
     assert configuration.study_feature == "age"
-    assert configuration.feature_values.ndim == 1
-    assert configuration.feature_values.size >= 1
-    assert float(configuration.feature_values.min()) >= float(dataset["age"].min())
-    assert float(configuration.feature_values.max()) <= float(dataset["age"].max())
-    assert np.all(np.diff(configuration.feature_values) > 0.0)
+    np.testing.assert_allclose(configuration.feature_values, np.linspace(10.0, 50.0, 100))
+    assert configuration.period is None
+
+
+def test_from_default_with_n_points_and_period() -> None:
+    dataset = pd.DataFrame({"month": [1, 4, 7, 12]})
+
+    configuration = NumericalFeatureConfiguration.from_default(
+        dataset, "month", n_points=12, period=12
+    )
+
+    np.testing.assert_allclose(configuration.feature_values, np.arange(1.0, 13.0))
+    assert configuration.period == 12.0
+
+
+def test_from_default_constant_column_yields_its_single_value_edge_case() -> None:
+    dataset = pd.DataFrame({"age": [3.0, 3.0, 3.0]})
+
+    configuration = NumericalFeatureConfiguration.from_default(dataset, "age")
+
+    np.testing.assert_array_equal(configuration.feature_values, np.array([3.0]))
+
+
+def test_from_default_accepts_integer_and_boolean_columns() -> None:
+    dataset = pd.DataFrame({"year": [0, 1, 1], "flag": [True, False, True]})
+
+    year = NumericalFeatureConfiguration.from_default(dataset, "year", n_points=2)
+    flag = NumericalFeatureConfiguration.from_default(dataset, "flag", n_points=2)
+
+    np.testing.assert_array_equal(year.feature_values, np.array([0.0, 1.0]))
+    np.testing.assert_array_equal(flag.feature_values, np.array([0.0, 1.0]))
 
 
 def test_from_default_with_explicit_n_bins_matches_requested_count() -> None:
@@ -60,3 +149,42 @@ def test_from_default_rejects_nan_values() -> None:
 
     with pytest.raises(ValueError, match="NaN"):
         NumericalFeatureConfiguration.from_default(dataset, "age")
+
+
+def test_from_default_rejects_non_numeric_column() -> None:
+    dataset = pd.DataFrame({"city": ["A", "B"]})
+
+    with pytest.raises(ValueError, match="CategoricalFeatureConfiguration"):
+        NumericalFeatureConfiguration.from_default(dataset, "city")
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        {"n_points": 10, "n_bins": 3},
+        {"n_points": 10, "locality": "placeholder"},
+        {"n_bins": 3, "locality": "placeholder"},
+    ],
+)
+def test_from_default_rejects_more_than_one_grid_option(options: dict[str, object]) -> None:
+    dataset = pd.DataFrame({"age": [0.0, 1.0, 2.0]})
+    if options.get("locality") == "placeholder":
+        options["locality"] = MarginalLocality.from_bins(dataset.to_numpy(), n_bins=2)
+
+    with pytest.raises(ValueError, match="at most one"):
+        NumericalFeatureConfiguration.from_default(dataset, "age", **options)  # type: ignore[arg-type]
+
+
+def test_from_default_rejects_too_few_points() -> None:
+    dataset = pd.DataFrame({"age": [0.0, 1.0]})
+
+    with pytest.raises(ValueError, match="at least 2"):
+        NumericalFeatureConfiguration.from_default(dataset, "age", n_points=1)
+
+
+@pytest.mark.parametrize("n_points", [True, 2.5])
+def test_from_default_rejects_non_integer_points(n_points: object) -> None:
+    dataset = pd.DataFrame({"age": [0.0, 1.0]})
+
+    with pytest.raises(TypeError, match="integer"):
+        NumericalFeatureConfiguration.from_default(dataset, "age", n_points=n_points)  # type: ignore[arg-type]

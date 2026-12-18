@@ -4,8 +4,6 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-import matplotlib.pyplot as plt
-
 from fgx.visualizing.composing.FigureBuilder import FigureBuilder
 from fgx.visualizing.composing.GridShape import GridShape
 from fgx.visualizing.composing.PanelGrid import PanelGrid
@@ -24,6 +22,17 @@ class MatplotlibFigureBuilder(FigureBuilder):
     """
 
     def build(self, shape: GridShape) -> PanelGrid:
+        """Create the figure and return its grid of :class:`MatplotlibCanvas` cells.
+
+        Args:
+            shape: Grid description (rows, columns, distribution row, sharing,
+                size and labels).
+
+        Returns:
+            The :class:`PanelGrid` over one pyplot figure.
+        """
+        import matplotlib.pyplot as plt
+
         total_rows = shape.total_rows()
         heights = shape.resolved_row_heights()
         figsize = shape.figsize or (shape.cols * 4.0, sum(heights) * 2.4)

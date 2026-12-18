@@ -185,9 +185,7 @@ class RidgelinePlot(DataPlotter):
         ]
         if self._wall_points is not None:
             point_x, point_z = self._wall_points
-            point_params = self._wall_point_params or ScatterParameter(
-                color=line.color, size=18.0
-            )
+            point_params = self._wall_point_params or ScatterParameter(color=line.color, size=18.0)
             plotters.append(
                 (Scatter3D(list(point_x), [wall_y] * len(point_x), list(point_z)), point_params)
             )

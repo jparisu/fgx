@@ -9,6 +9,7 @@ import pytest
 from fgx.coring.configuring.basing import RegressionBaseConfiguration
 from fgx.coring.configuring.featuring import NumericalFeatureConfiguration
 from fgx.mathing.localiting import Locality
+from fgx.mathing.randoming import RandomGenerator, set_seed
 from fgx.validating import ValidationConfiguration, ValidationSuite
 
 
@@ -230,3 +231,116 @@ def test_validation_suite_iterates_in_deterministic_product_order() -> None:
     ]
 
     assert observed == expected
+
+
+# --- shuffle and rng ---
+
+
+def test_validation_configuration_defaults_shuffle_and_rng() -> None:
+    configuration = ValidationConfiguration(
+        base_configuration=_base_configuration(),
+        locality=DummyLocality(),
+        feature_configurations=[_feature_configuration()],
+        k=2,
+        statistic="mean",
+    )
+
+    assert configuration.shuffle is True
+    assert configuration.rng is None
+
+
+def test_validation_configuration_accepts_seed_and_generator() -> None:
+    generator = RandomGenerator(3)
+    seeded = ValidationConfiguration(
+        base_configuration=_base_configuration(),
+        locality=DummyLocality(),
+        feature_configurations=[_feature_configuration()],
+        k=2,
+        statistic="mean",
+        shuffle=False,
+        rng=5,
+    )
+    with_generator = ValidationConfiguration(
+        base_configuration=_base_configuration(),
+        locality=DummyLocality(),
+        feature_configurations=[_feature_configuration()],
+        k=2,
+        statistic="mean",
+        rng=generator,
+    )
+
+    assert (seeded.shuffle, seeded.rng) == (False, 5)
+    assert with_generator.rng is generator
+
+
+def test_validation_configuration_rejects_non_bool_shuffle() -> None:
+    with pytest.raises(ValueError, match="shuffle"):
+        ValidationConfiguration(
+            base_configuration=_base_configuration(),
+            locality=DummyLocality(),
+            feature_configurations=[_feature_configuration()],
+            k=2,
+            statistic="mean",
+            shuffle=1,  # type: ignore[arg-type]
+        )
+
+
+@pytest.mark.parametrize(("rng", "error"), [("seed", TypeError), (-1, ValueError)])
+def test_validation_configuration_rejects_invalid_rng(rng: object, error: type[Exception]) -> None:
+    with pytest.raises(error):
+        ValidationConfiguration(
+            base_configuration=_base_configuration(),
+            locality=DummyLocality(),
+            feature_configurations=[_feature_configuration()],
+            k=2,
+            statistic="mean",
+            rng=rng,  # type: ignore[arg-type]
+        )
+
+
+def _suite(ks: list[int], **kwargs: object) -> ValidationSuite:
+    return ValidationSuite.from_product(
+        base_configurations=[_base_configuration()],
+        localities=[DummyLocality(), _locality_factory],
+        feature_configurations=[[_feature_configuration()]],
+        ks=ks,
+        statistics=["mean"],
+        **kwargs,  # type: ignore[arg-type]
+    )
+
+
+def test_validation_suite_shares_an_integer_seed_across_configurations() -> None:
+    suite = _suite([2, 3], rng=11)
+
+    assert {configuration.rng for configuration in suite} == {11}
+    assert all(configuration.shuffle for configuration in suite)
+
+
+def test_validation_suite_draws_one_fold_seed_from_a_generator() -> None:
+    expected = RandomGenerator(4).derive_seed()
+
+    suite = _suite([2], rng=RandomGenerator(4))
+
+    assert {configuration.rng for configuration in suite} == {expected}
+
+
+def test_validation_suite_draws_fold_seed_from_default_generator() -> None:
+    set_seed(8)
+    first = {configuration.rng for configuration in _suite([2])}
+    set_seed(8)
+    second = {configuration.rng for configuration in _suite([2])}
+    set_seed(42)
+
+    assert first == second
+    assert len(first) == 1
+    assert isinstance(next(iter(first)), int)
+
+
+def test_validation_suite_needs_no_seed_without_shuffled_folds() -> None:
+    assert {configuration.rng for configuration in _suite([-1])} == {None}
+    assert {configuration.rng for configuration in _suite([2], shuffle=False)} == {None}
+
+
+def test_validation_suite_rejects_invalid_rng() -> None:
+    with pytest.raises(TypeError, match="rng"):
+        _suite([2], rng="seed")

@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from fgx.mathing._shared import coerce_point
+from fgx.mathing._shared import coerce_point, coerce_reference_matrix
 from fgx.mathing.localiting.kerneling.Bandwidth import Bandwidth
 from fgx.mathing.localiting.Locality import Locality
 
@@ -36,6 +36,11 @@ class DegeneratedKernel(Locality):
     are normalized downstream. When a kernel that integrates to 1 is required
     (for example in kernel density estimation), use the normalized
     :class:`~fgx.mathing.localiting.kerneling.Kernel.Kernel` subclasses.
+
+    In the paper these kernels play the role of ``K_HS(x_S, x_S^(i))``: the
+    weights of the l-PDP estimator (paper Eq. (7)), whose sum over the
+    instances is the normalization factor ``K_{x_S} ~= N p(x_S)``. Because
+    l-PDP divides by that sum, any constant factor of the kernel cancels.
     """
 
     def __init__(self, bandwidth: Bandwidth) -> None:
@@ -44,6 +49,9 @@ class DegeneratedKernel(Locality):
         Args:
             bandwidth: Default bandwidth matrix used when no explicit override
                 is supplied to :meth:`locality`.
+
+        Raises:
+            TypeError: If ``bandwidth`` is not a :class:`Bandwidth`.
         """
         if not isinstance(bandwidth, Bandwidth):
             raise TypeError("bandwidth must be a Bandwidth instance")
@@ -70,6 +78,19 @@ class DegeneratedKernel(Locality):
         ``|H|^(-1/2)``. Identical points return the bandwidth-scaled
         :meth:`_max_locality`, while non-finite distances fall back to
         :meth:`min_locality`.
+
+        Args:
+            point1: First point of dimension ``d``.
+            point2: Second point of dimension ``d``.
+            bandwidth: Optional bandwidth overriding :attr:`bandwidth`.
+
+        Returns:
+            The kernel locality ``|H|^(-1/2) K(d)``.
+
+        Raises:
+            TypeError: If ``bandwidth`` is not a :class:`Bandwidth`.
+            ValueError: If the points differ in shape or the bandwidth does
+                not match their dimension.
         """
         active_bandwidth = self.bandwidth if bandwidth is None else bandwidth
         if not isinstance(active_bandwidth, Bandwidth):
@@ -115,6 +136,19 @@ class DegeneratedKernel(Locality):
         entries equal :meth:`locality` evaluated row by row. Because the scaled
         distance is symmetric, ``localities(p, R)[i]`` equals
         ``locality(R[i], p)``.
+
+        Args:
+            point: Point of dimension ``d``.
+            references: ``(n, d)`` matrix of reference rows.
+            bandwidth: Optional bandwidth overriding :attr:`bandwidth`.
+
+        Returns:
+            Float array of shape ``(n,)``.
+
+        Raises:
+            TypeError: If ``bandwidth`` is not a :class:`Bandwidth`.
+            ValueError: If ``references`` cannot be read as rows of ``d``
+                values or the bandwidth does not match ``d``.
         """
         active_bandwidth = self.bandwidth if bandwidth is None else bandwidth
         if not isinstance(active_bandwidth, Bandwidth):
@@ -122,11 +156,7 @@ class DegeneratedKernel(Locality):
 
         first = coerce_point(point)
         dimension = first.size
-        matrix = np.asarray(references, dtype=float)
-        if matrix.ndim == 1:
-            matrix = matrix.reshape(-1, dimension)
-        if matrix.ndim != 2 or matrix.shape[1] != dimension:
-            raise ValueError("references must be a matrix matching the point dimension")
+        matrix = coerce_reference_matrix(references, dimension)
         if active_bandwidth.matrix.shape != (dimension, dimension):
             raise ValueError("bandwidth dimensions must match the point dimension")
 
@@ -149,7 +179,11 @@ class DegeneratedKernel(Locality):
         return np.asarray(values, dtype=float)
 
     def max_locality(self) -> float:
-        """Return the maximum locality value under the default bandwidth."""
+        """Return the maximum locality value under the default bandwidth.
+
+        Returns:
+            The locality of two identical points.
+        """
         return self._apply_bandwidth(self._max_locality(), self.bandwidth)
 
     def marginal(self, dimension: int) -> DegeneratedKernel:
@@ -165,6 +199,9 @@ class DegeneratedKernel(Locality):
 
         Args:
             dimension: Index of the dimension, in ``[0, d)``.
+
+        Returns:
+            The one-dimensional kernel of that dimension.
 
         Raises:
             TypeError: If ``dimension`` is not an integer.

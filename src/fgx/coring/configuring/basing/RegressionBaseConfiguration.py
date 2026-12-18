@@ -28,5 +28,9 @@ class RegressionBaseConfiguration(BaseConfiguration):
         super().__init__(model=model, dataset=dataset)
 
     def classes(self) -> list[str]:
-        """Return the regression target names."""
+        """Return the regression target names.
+
+        Returns:
+            The single name ``["target"]``.
+        """
         return ["target"]

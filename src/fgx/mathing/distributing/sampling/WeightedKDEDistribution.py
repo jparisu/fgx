@@ -27,6 +27,17 @@ class WeightedKDEDistribution(KDEDistribution):
     """
 
     def __init__(self, samples: ndarray, kernel: DegeneratedKernel, weights: ndarray) -> None:
+        """Initialize the distribution.
+
+        Args:
+            samples: One-dimensional samples or an ``(n, d)`` sample matrix.
+            kernel: Kernel whose bandwidth matches the sample dimension.
+            weights: Non-negative finite weight per sample, not all zero.
+
+        Raises:
+            TypeError: If ``kernel`` is not a :class:`DegeneratedKernel`.
+            ValueError: If the samples or the weights are invalid.
+        """
         super().__init__(samples=samples, kernel=kernel)
         self._sample_weights = _shared.coerce_weights(
             weights,
@@ -39,5 +50,9 @@ class WeightedKDEDistribution(KDEDistribution):
         return np.asarray(self._sample_weights, dtype=float).copy()
 
     def max_weight(self) -> float:
-        """Return the largest configured sample weight."""
+        """Return the largest configured sample weight.
+
+        Returns:
+            The maximum of :attr:`weights`.
+        """
         return _shared.max_weight(self._sample_weights)

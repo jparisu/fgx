@@ -34,49 +34,133 @@ class Distribution(ABC):
 
     @abstractmethod
     def mean(self) -> ndarray:
-        """Return the mean of the distribution."""
+        """Return the mean of the distribution.
+
+        Returns:
+            Array of shape ``(d,)`` (``(1,)`` for univariate distributions).
+        """
 
     @abstractmethod
     def variance(self) -> ndarray:
-        """Return the variance of the distribution."""
+        """Return the per-dimension variance of the distribution.
+
+        Returns:
+            Array of shape ``(d,)`` (``(1,)`` for univariate distributions).
+        """
 
     @abstractmethod
     def median(self) -> ndarray:
-        """Return the median of the distribution."""
+        """Return the per-dimension median of the distribution.
+
+        Returns:
+            Array of shape ``(d,)`` (``(1,)`` for univariate distributions).
+        """
 
     @abstractmethod
     def mode(self) -> ndarray:
-        """Return the mode of the distribution."""
+        """Return a mode (a point of maximal density) of the distribution.
+
+        Returns:
+            Array of shape ``(d,)`` (``(1,)`` for univariate distributions).
+        """
 
     @abstractmethod
     def percentiles(self, percentiles: list[float]) -> ndarray:
-        """Return the requested percentiles."""
+        """Return the quantiles at the requested probabilities.
+
+        Args:
+            percentiles: Probabilities in ``[0, 1]``.
+
+        Returns:
+            Array with one quantile per probability.
+
+        Raises:
+            ValueError: If a probability is outside ``[0, 1]``.
+        """
 
     @abstractmethod
     def pdf(self, x: ndarray) -> float:
-        """Return the density evaluated at a single point."""
+        """Return the density evaluated at a single point.
+
+        Args:
+            x: Point of the distribution dimension.
+
+        Returns:
+            The density value.
+        """
 
     @abstractmethod
     def cdf(self, x: ndarray) -> float:
-        """Return the cumulative probability evaluated at a single point."""
+        """Return the cumulative probability evaluated at a single point.
+
+        Args:
+            x: Point of the distribution dimension.
+
+        Returns:
+            The cumulative probability.
+        """
 
     def pdfs(self, x: ndarray) -> ndarray:
-        """Return the density evaluated at multiple points."""
+        """Return the density evaluated at multiple points.
+
+        Args:
+            x: One-dimensional array of scalar points or an ``(n, d)`` matrix.
+
+        Returns:
+            Float array of shape ``(n,)``.
+
+        Raises:
+            ValueError: If ``x`` has more than two dimensions or non-finite
+                values.
+        """
         points = self._coerce_points(x)
         return np.asarray([self.pdf(point) for point in points], dtype=float)
 
     def cdfs(self, x: ndarray) -> ndarray:
-        """Return the cumulative probability evaluated at multiple points."""
+        """Return the cumulative probability evaluated at multiple points.
+
+        Args:
+            x: One-dimensional array of scalar points or an ``(n, d)`` matrix.
+
+        Returns:
+            Float array of shape ``(n,)``.
+
+        Raises:
+            ValueError: If ``x`` has more than two dimensions or non-finite
+                values.
+        """
         points = self._coerce_points(x)
         return np.asarray([self.cdf(point) for point in points], dtype=float)
 
     @abstractmethod
-    def sample(self, n: int, rng: RandomGenerator) -> ndarray:
-        """Draw ``n`` samples from the distribution."""
+    def sample(self, n: int, rng: RandomGenerator | int | None = None) -> ndarray:
+        """Draw ``n`` samples from the distribution.
+
+        Implementations resolve ``rng`` with
+        :func:`~fgx.mathing.randoming.resolve_rng`, so the call is
+        reproducible from a seed.
+
+        Args:
+            n: Number of samples to draw (non-negative).
+            rng: Random source: a :class:`~fgx.mathing.randoming.RandomGenerator`,
+                an integer seed, or ``None`` for the library-wide default
+                generator (see :func:`~fgx.mathing.randoming.set_seed`).
+
+        Returns:
+            Array of shape ``(n, d)`` with one sample per row.
+
+        Raises:
+            TypeError: If ``rng`` is not a valid random source.
+            ValueError: If ``n`` is negative.
+        """
 
     @abstractmethod
     def max_pdf(self) -> float:
-        """Return the maximum density supported by the distribution."""
+        """Return the maximum density supported by the distribution.
+
+        Returns:
+            The largest value of :meth:`pdf`.
+        """
 
     @staticmethod
     def _coerce_point(x: ndarray) -> np.ndarray:
@@ -151,6 +235,13 @@ class Distribution(ABC):
         return np.asarray([value], dtype=float)
 
     @staticmethod
-    def _samples(values: list[float]) -> np.ndarray:
+    def _samples(values: ndarray) -> np.ndarray:
         """Return sampled scalar values as an ``(n, 1)`` array."""
         return np.asarray(values, dtype=float).reshape(-1, 1)
+
+    @staticmethod
+    def _sample_count(n: int) -> int:
+        """Return ``n`` validated as a non-negative sample count."""
+        if n < 0:
+            raise ValueError("n must be non-negative")
+        return int(n)

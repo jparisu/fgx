@@ -25,3 +25,12 @@ def test_breast_cancer_asset_exposes_target_in_full_dataframe() -> None:
     asset = BreastCancerDatasetAsset()
 
     assert asset.target_column() in asset.full_dataframe().columns
+
+
+def test_breast_cancer_asset_metadata_credits_wolberg_street_mangasarian() -> None:
+    metadata = BreastCancerDatasetAsset().metadata()
+
+    assert metadata.name == "breast_cancer"
+    assert metadata.license == "CC-BY-4.0"
+    for author in ("Street", "Wolberg", "Mangasarian"):
+        assert author in metadata.citation

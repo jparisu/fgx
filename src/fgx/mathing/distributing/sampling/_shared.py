@@ -8,8 +8,8 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from fgx.mathing._shared import coerce_sample_matrix as _coerce_sample_matrix
-from fgx.mathing.localiting.marginalizing._shared import Limits, assign_bin
-from fgx.mathing.randoming import RandomGenerator
+from fgx.mathing.localiting.marginalizing._shared import Limits, assign_bin, assign_bins
+from fgx.mathing.randoming import RandomGenerator, resolve_rng
 
 if TYPE_CHECKING:
     from numpy import ndarray
@@ -113,23 +113,35 @@ def empirical_cdf(
 def resample_rows(
     samples: np.ndarray,
     n: int,
-    rng: RandomGenerator,
+    rng: RandomGenerator | int | None = None,
     weights: np.ndarray | None = None,
 ) -> np.ndarray:
-    """Return ``n`` resampled rows from the stored sample corpus."""
-    if not isinstance(rng, RandomGenerator):
-        raise TypeError("rng must be a RandomGenerator instance")
+    """Return ``n`` rows drawn with replacement from the stored sample corpus.
+
+    Args:
+        samples: ``(n_samples, d)`` sample matrix.
+        n: Number of rows to draw (non-negative).
+        rng: :class:`RandomGenerator`, integer seed, or ``None`` for the
+            library-wide default generator.
+        weights: Optional non-negative row weights (bootstrap probabilities
+            proportional to them).
+
+    Returns:
+        Array of shape ``(n, d)``.
+
+    Raises:
+        TypeError: If ``rng`` is not a valid random source.
+        ValueError: If ``n`` is negative.
+    """
+    generator = resolve_rng(rng)
     if n < 0:
         raise ValueError("n must be non-negative")
-
-    indices = list(range(samples.shape[0]))
-    chosen = rng.choice(
-        indices, values=n, weights=None if weights is None else list(weights), replace=True
-    )
     if n == 0:
         return np.empty((0, samples.shape[1]), dtype=float)
 
-    return np.asarray(samples[np.asarray(chosen, dtype=int)], dtype=float)
+    probabilities = None if weights is None else weights / float(np.sum(weights))
+    chosen = generator.numpy.choice(samples.shape[0], size=n, replace=True, p=probabilities)
+    return np.asarray(samples[chosen], dtype=float)
 
 
 def mode_from_pdf(
@@ -155,6 +167,30 @@ def histogram_bin(
     return tuple(indices)
 
 
+def histogram_bins(
+    samples: np.ndarray, *, bin_limits: list[np.ndarray], mode: Limits
+) -> tuple[np.ndarray, np.ndarray]:
+    """Return the histogram bin of every sample row (vectorized :func:`histogram_bin`).
+
+    Args:
+        samples: ``(n, d)`` sample matrix.
+        bin_limits: One breakpoint array per dimension.
+        mode: Out-of-range policy.
+
+    Returns:
+        A pair ``(indices, covered)``: an ``(n, d)`` integer array of bin
+        indices and an ``(n,)`` boolean array that is ``False`` for the rows
+        :func:`histogram_bin` maps to ``None``.
+    """
+    indices = np.zeros(samples.shape, dtype=np.int64)
+    covered = np.ones(samples.shape[0], dtype=bool)
+    for dim, limits in enumerate(bin_limits):
+        dim_indices, dim_valid = assign_bins(samples[:, dim], limits, mode)
+        indices[:, dim] = dim_indices
+        covered &= dim_valid
+    return indices, covered
+
+
 def histogram_volume(bin_index: tuple[int, ...], *, bin_limits: list[np.ndarray]) -> float:
     """Return the hypervolume of a histogram bin."""
     volume = 1.0
@@ -177,8 +213,8 @@ def histogram_pdf(
     if target_bin is None:
         return 0.0
 
-    sample_bins = [histogram_bin(sample, bin_limits=bin_limits, mode=mode) for sample in samples]
-    same_bin = np.asarray([sample_bin == target_bin for sample_bin in sample_bins], dtype=bool)
+    sample_bins, covered = histogram_bins(samples, bin_limits=bin_limits, mode=mode)
+    same_bin = covered & np.all(sample_bins == np.asarray(target_bin, dtype=np.int64), axis=1)
     if weights is None:
         mass = float(np.count_nonzero(same_bin)) / samples.shape[0]
     else:

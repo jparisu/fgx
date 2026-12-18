@@ -6,12 +6,13 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from fgx.mathing._shared import coerce_point, coerce_sample_matrix
+from fgx.mathing._shared import coerce_point, coerce_reference_matrix, coerce_sample_matrix
 from fgx.mathing.localiting.Locality import Locality
 from fgx.mathing.localiting.marginalizing._shared import (
     DimensionIndependence,
     Limits,
     assign_bin,
+    assign_bins,
 )
 from fgx.mathing.localiting.marginalizing.BinLimits import BinLimits
 
@@ -28,7 +29,17 @@ class MarginalLocality(Locality):
     the locality contribution is ``1.0`` when both points fall in the same bin,
     and ``smoothness`` otherwise. Per-dimension contributions are then combined
     either by average (``addition``) or product (``multiplication``). Breakpoint
-    arrays can be provided directly or through :class:`BinLimits`.
+    arrays can be provided directly or through :class:`BinLimits`. A point
+    without a bin (outside the limits in ``"zero"`` mode, or ``nan``) gets
+    locality ``0.0``.
+
+    With ``smoothness=0`` and ``dimension_independence="multiplication"`` the
+    locality is the indicator of sharing the bin ``R(x_S)`` in every
+    dimension, so weighting the ICE curves with it gives the paper's m-PDP
+    (the mean over the instances whose ``x_S^(i)`` lies in ``R(x_S)``). The
+    default ``"addition"`` averages the per-dimension indicators instead,
+    which differs from the m-PDP definition when more than one dimension is
+    binned.
     """
 
     def __init__(
@@ -197,6 +208,9 @@ class MarginalLocality(Locality):
             smoothness: Locality value for different bins.
             dimension_independence: Aggregation policy across dimensions.
             limits: Out-of-range policy.
+
+        Returns:
+            A configured :class:`MarginalLocality` instance.
         """
         return cls(
             bin_limits=bin_limits,
@@ -266,6 +280,17 @@ class MarginalLocality(Locality):
         point coordinates and emits either ``1.0`` (same bin) or
         :attr:`smoothness` (different bins). Final locality combines those
         values according to :attr:`dimension_independence`.
+
+        Args:
+            point1: First point with one coordinate per configured dimension.
+            point2: Second point with the same shape.
+
+        Returns:
+            The combined locality, or ``0.0`` when a coordinate has no bin.
+
+        Raises:
+            ValueError: If the points differ in shape or do not match the
+                configured dimensionality.
         """
         first = coerce_point(point1)
         second = coerce_point(point2)
@@ -289,12 +314,65 @@ class MarginalLocality(Locality):
 
         return float(np.prod(values))
 
+    def localities(self, point: ndarray, references: ndarray) -> ndarray:
+        """Return marginal localities of ``point`` against every reference row.
+
+        Vectorized counterpart of :meth:`locality`: bins are assigned to the
+        whole reference column of each dimension at once, so the result equals
+        ``[locality(point, row) for row in references]`` without a per-row
+        Python loop.
+
+        Args:
+            point: Point with one coordinate per configured dimension.
+            references: ``(n, d)`` matrix of reference rows.
+
+        Returns:
+            Float array of shape ``(n,)``.
+
+        Raises:
+            ValueError: If ``point`` does not match the configured
+                dimensionality or ``references`` cannot be read as rows of
+                ``d`` values.
+        """
+        first = coerce_point(point)
+        if first.size != len(self._bin_limits):
+            raise ValueError("points must match the configured dimensionality")
+        matrix = coerce_reference_matrix(references, first.size)
+        row_count = matrix.shape[0]
+
+        per_dimension = np.empty((row_count, first.size), dtype=float)
+        valid = np.ones(row_count, dtype=bool)
+        for dim_index, dim_limits in enumerate(self._bin_limits):
+            point_bin = assign_bin(float(first[dim_index]), dim_limits, self.limits)
+            if point_bin is None:
+                return np.zeros(row_count, dtype=float)
+            reference_bins, assigned = assign_bins(matrix[:, dim_index], dim_limits, self.limits)
+            valid &= assigned
+            per_dimension[:, dim_index] = np.where(
+                reference_bins == point_bin, 1.0, self.smoothness
+            )
+
+        if self.dimension_independence == DimensionIndependence.ADDITION:
+            combined = np.mean(per_dimension, axis=1)
+        else:
+            combined = np.prod(per_dimension, axis=1)
+        return np.where(valid, combined, 0.0)
+
     def max_locality(self) -> float:
-        """Return the maximum locality value supported by this implementation."""
+        """Return the maximum locality value supported by this implementation.
+
+        Returns:
+            ``1.0``.
+        """
         return 1.0
 
     def min_locality(self) -> float:
-        """Return the minimum locality value supported by this implementation."""
+        """Return the minimum locality value supported by this implementation.
+
+        Returns:
+            ``0.0`` for ``"multiplication"``, :attr:`smoothness` for
+            ``"addition"``.
+        """
         if self.dimension_independence == DimensionIndependence.MULTIPLICATION:
             return 0.0
         return float(self.smoothness)

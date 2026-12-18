@@ -46,6 +46,9 @@ class BinLimits:
                 ranges.
             n_bins: Number of equal-width bins created for each dimension.
 
+        Returns:
+            Breakpoints spanning each column's range with ``n_bins`` bins.
+
         Raises:
             ValueError: If ``data`` is not two-dimensional or if ``n_bins`` is
                 not strictly positive.
@@ -65,6 +68,9 @@ class BinLimits:
             data: Two-dimensional sample matrix used to infer per-dimension
                 ranges.
             bins_per_dim: Number of bins to create for each dimension.
+
+        Returns:
+            Breakpoints spanning each column's range.
 
         Raises:
             ValueError: If ``data`` is not two-dimensional, if
@@ -96,23 +102,40 @@ class BinLimits:
     def from_silverman(cls, data: ndarray) -> BinLimits:
         """Build breakpoint arrays using Silverman widths per dimension.
 
+        Each column gets bins of the univariate Silverman width
+        ``h_j = (4 / (3 n)) ** (1 / 5) * s_j`` (see
+        :func:`~fgx.mathing.localiting.silverman_bandwidth.silverman_bandwidth`
+        with ``dimensions=1``), starting at the column minimum; the last bin
+        may overshoot the column maximum. These are the regions ``R`` of the
+        paper's m-PDP (mean over the instances whose ``x_S^(i)`` lies in the
+        bin ``R(x_S)``).
+
+        A constant column (value ``v``) has no spread: only that dimension is
+        repaired, with the single bin ``[v - 0.5, v + 0.5]``. Every other
+        dimension keeps its Silverman bins.
+
         Args:
             data: Two-dimensional sample matrix used to infer per-dimension
                 ranges and Silverman widths.
+
+        Returns:
+            The per-dimension Silverman breakpoints.
 
         Raises:
             ValueError: If ``data`` is not a valid two-dimensional sample
                 matrix with at least two rows.
         """
         samples = _coerce_two_dimensional_data(data)
-        widths = silverman_bandwidth(samples)
+        widths = silverman_bandwidth(samples, dimensions=1)
 
         limits_per_dim: list[np.ndarray] = []
         for dim_index, width in enumerate(widths):
             lower = float(np.min(samples[:, dim_index]))
             upper = float(np.max(samples[:, dim_index]))
-            span = upper - lower
-            n_bins = max(int(ceil(span / float(width))), 1)
+            if not width > 0.0:
+                limits_per_dim.append(_degenerate_limits(lower))
+                continue
+            n_bins = max(int(ceil((upper - lower) / float(width))), 1)
             limits_per_dim.append(lower + np.arange(n_bins + 1, dtype=float) * float(width))
 
         return cls(limits_per_dim)
@@ -121,31 +144,46 @@ class BinLimits:
     def from_silverman_bins(cls, data: ndarray) -> BinLimits:
         """Build equal-width breakpoint arrays that exactly cover the data range.
 
-        The Silverman width sets the *number* of bins
-        (``round(range / width)``); the breakpoints are then evenly spaced from
-        the minimum to the maximum so every bin has the same width and the
-        partition starts at the leftmost value and ends at the rightmost one.
-        Unlike :meth:`from_silverman`, no bin overshoots the data range.
+        The univariate Silverman width of each column (``dimensions=1``) sets
+        the *number* of bins (``round(range / width)``, at least one); the
+        breakpoints are then evenly spaced from the minimum to the maximum so
+        every bin has the same width and the partition starts at the leftmost
+        value and ends at the rightmost one. Unlike :meth:`from_silverman`, no
+        bin overshoots the data range.
+
+        A constant column (value ``v``) is repaired with the single bin
+        ``[v - 0.5, v + 0.5]``; every other dimension is left untouched.
 
         Args:
             data: Two-dimensional sample matrix used to infer per-dimension
                 ranges and Silverman widths.
+
+        Returns:
+            The per-dimension breakpoints.
 
         Raises:
             ValueError: If ``data`` is not a valid two-dimensional sample
                 matrix with at least two rows.
         """
         samples = _coerce_two_dimensional_data(data)
-        widths = silverman_bandwidth(samples)
+        widths = silverman_bandwidth(samples, dimensions=1)
 
-        bins_per_dim: list[int] = []
+        limits_per_dim: list[np.ndarray] = []
         for dim_index, width in enumerate(widths):
             lower = float(np.min(samples[:, dim_index]))
             upper = float(np.max(samples[:, dim_index]))
-            span = upper - lower
-            bins_per_dim.append(max(int(round(span / float(width))), 1) if width > 0.0 else 1)
+            if not width > 0.0:
+                limits_per_dim.append(_degenerate_limits(lower))
+                continue
+            n_bins = max(int(round((upper - lower) / float(width))), 1)
+            limits_per_dim.append(np.linspace(lower, upper, n_bins + 1, dtype=float))
 
-        return cls.from_nbins(samples, np.asarray(bins_per_dim, dtype=int))
+        return cls(limits_per_dim)
+
+
+def _degenerate_limits(value: float) -> np.ndarray:
+    """Return the single unit-width bin ``[value - 0.5, value + 0.5]``."""
+    return np.array([value - 0.5, value + 0.5], dtype=float)
 
 
 def _coerce_two_dimensional_data(data: ndarray) -> np.ndarray:

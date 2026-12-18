@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from fgx.mathing.distributing import Distribution
-from fgx.mathing.randoming import RandomGenerator
+from fgx.mathing.randoming import RandomGenerator, resolve_rng
 
 
 class ConcreteDistribution(Distribution):
@@ -37,8 +37,8 @@ class ConcreteDistribution(Distribution):
             raise ValueError("expected a single scalar point")
         return float(value[0] + 0.5)
 
-    def sample(self, n: int, rng: RandomGenerator) -> np.ndarray:
-        return np.asarray(rng.uniform(0.0, 1.0, n=n), dtype=float).reshape(-1, 1)
+    def sample(self, n: int, rng: RandomGenerator | int | None = None) -> np.ndarray:
+        return self._samples(resolve_rng(rng).uniform(0.0, 1.0, n=self._sample_count(n)))
 
     def max_pdf(self) -> float:
         return 1.0
@@ -82,3 +82,18 @@ def test_cdfs_three_dimensional_input_raises() -> None:
 
     with pytest.raises(ValueError):
         distribution.cdfs(np.zeros((2, 1, 1)))
+
+
+def test_sample_helpers_shape_and_validate_counts() -> None:
+    distribution = ConcreteDistribution()
+
+    assert distribution.sample(3, 0).shape == (3, 1)
+    assert distribution.sample(0).shape == (0, 1)
+    with pytest.raises(ValueError):
+        distribution.sample(-2)
+
+
+def test_sample_signature_accepts_positional_generator() -> None:
+    distribution = ConcreteDistribution()
+
+    assert np.array_equal(distribution.sample(4, RandomGenerator(1)), distribution.sample(4, 1))

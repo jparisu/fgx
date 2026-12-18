@@ -5,12 +5,14 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any
 
-import plotly.graph_objects as go
+import numpy as np
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection  # type: ignore[import-untyped]
 
+from fgx.visualizing._shared import as_float_array, require_plotly
 from fgx.visualizing.elementing.basing import DataPlotter, DataPlotterParameter
 from fgx.visualizing.elementing.canvasing import MatplotlibCanvas, PlotlyCanvas
 from fgx.visualizing.elementing.spanning.AreaParameter import AreaParameter
+from fgx.visualizing.surfacing._shared import curtain_mesh, curtain_polygons
 
 
 class WallArea(DataPlotter):
@@ -57,8 +59,17 @@ class WallArea(DataPlotter):
         canvas: MatplotlibCanvas,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
+        """Draw the area as a ``Poly3DCollection`` (one polygon per finite run).
+
+        Args:
+            canvas: Target matplotlib 3D canvas.
+            params: Optional call-site styling overriding the stored params.
+        """
         effective = self._effective_params(params)
-        polygon = Poly3DCollection([self._polygon_vertices()])
+        polygons = self._polygons()
+        if not polygons:
+            return
+        polygon = Poly3DCollection(polygons)
         if isinstance(effective, AreaParameter):
             if effective.color is not None:
                 polygon.set_facecolor(effective.color.to_rgba())
@@ -76,6 +87,16 @@ class WallArea(DataPlotter):
         canvas: PlotlyCanvas,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
+        """Draw the area as one ``go.Mesh3d`` trace.
+
+        Args:
+            canvas: Target plotly 3D canvas.
+            params: Optional call-site styling overriding the stored params.
+
+        Raises:
+            ImportError: If plotly is not installed.
+        """
+        go = require_plotly()
         effective = self._effective_params(params)
         xs, ys, zs, i, j, k = self._mesh()
         mesh_kwargs: dict[str, Any] = {"i": i, "j": j, "k": k, "hoverinfo": "skip"}
@@ -87,36 +108,21 @@ class WallArea(DataPlotter):
                 mesh_kwargs["opacity"] = effective.alpha
         canvas.fig().add_trace(go.Mesh3d(x=xs, y=ys, z=zs, **mesh_kwargs))
 
-    def _polygon_vertices(self) -> list[tuple[float, float, float]]:
-        """Return the closed polygon vertices in ``(x, y, z)`` space."""
-        top = [
-            (float(xi), self.y_position, float(zi))
-            for xi, zi in zip(self.x, self.z, strict=True)
-        ]
-        bottom = [
-            (float(self.x[-1]), self.y_position, self.baseline),
-            (float(self.x[0]), self.y_position, self.baseline),
-        ]
-        return top + bottom
+    def _polygons(self) -> list[np.ndarray]:
+        """Return one closed ``(x, y, z)`` polygon per run of finite curve points."""
+        polygons: list[np.ndarray] = []
+        for outline in curtain_polygons(
+            as_float_array(self.x), as_float_array(self.z), self.baseline
+        ):
+            wall = np.full(len(outline), float(self.y_position))
+            polygons.append(np.column_stack((outline[:, 0], wall, outline[:, 1])))
+        return polygons
 
     def _mesh(
         self,
-    ) -> tuple[list[float], list[float], list[float], list[int], list[int], list[int]]:
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
         """Return mesh coordinates and triangle indices for the filled band."""
-        xs: list[float] = []
-        ys: list[float] = []
-        zs: list[float] = []
-        for xi, zi in zip(self.x, self.z, strict=True):
-            xs.extend([float(xi), float(xi)])
-            ys.extend([self.y_position, self.y_position])
-            zs.extend([self.baseline, float(zi)])
-        i: list[int] = []
-        j: list[int] = []
-        k: list[int] = []
-        for index in range(len(self.x) - 1):
-            bottom_0, top_0 = 2 * index, 2 * index + 1
-            bottom_1, top_1 = 2 * (index + 1), 2 * (index + 1) + 1
-            i.extend([bottom_0, bottom_0])
-            j.extend([bottom_1, top_1])
-            k.extend([top_1, top_0])
-        return xs, ys, zs, i, j, k
+        xs, zs, i, j, k = curtain_mesh(
+            as_float_array(self.x), as_float_array(self.z), self.baseline
+        )
+        return xs, np.full(xs.size, float(self.y_position)), zs, i, j, k

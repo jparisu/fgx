@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from fgx.mathing.distributing.parametrizing import GaussianDistribution
-from fgx.mathing.randoming import RandomGenerator
+from fgx.mathing.randoming import RandomGenerator, set_seed
 
 
 def test_mean_median_and_mode_match_the_distribution_center() -> None:
@@ -108,3 +108,50 @@ def test_from_samples_rejects_empty_data() -> None:
 def test_from_samples_rejects_multivariate_data() -> None:
     with pytest.raises(ValueError):
         GaussianDistribution.from_samples(np.array([[1.0, 2.0], [3.0, 4.0]]))
+
+
+# ---------------------------------------------------------------------------
+# sample: rng resolution (RandomGenerator | int | None)
+# ---------------------------------------------------------------------------
+
+
+def test_sample_with_int_seed_matches_random_generator_with_that_seed() -> None:
+    distribution = GaussianDistribution(mean=1.0, variance=4.0)
+
+    assert np.array_equal(distribution.sample(7, 3), distribution.sample(7, RandomGenerator(3)))
+
+
+def test_sample_without_rng_uses_the_reseedable_default_generator() -> None:
+    distribution = GaussianDistribution(mean=1.0, variance=4.0)
+    try:
+        set_seed(21)
+        first = distribution.sample(5)
+        set_seed(21)
+        second = distribution.sample(5)
+    finally:
+        set_seed(42)
+
+    assert np.array_equal(first, second)
+
+
+def test_sample_positional_generator_is_used_as_is() -> None:
+    distribution = GaussianDistribution(mean=1.0, variance=4.0)
+    rng = RandomGenerator(8)
+    first = distribution.sample(4, rng)
+    rng.reset()
+
+    assert np.array_equal(distribution.sample(4, rng), first)
+
+
+def test_sample_rejects_invalid_rng_type() -> None:
+    distribution = GaussianDistribution(mean=1.0, variance=4.0)
+
+    with pytest.raises(TypeError):
+        distribution.sample(3, "seed")  # type: ignore[arg-type]
+
+
+def test_sample_rejects_negative_count() -> None:
+    distribution = GaussianDistribution(mean=1.0, variance=4.0)
+
+    with pytest.raises(ValueError):
+        distribution.sample(-1, RandomGenerator(0))

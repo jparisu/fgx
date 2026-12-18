@@ -39,7 +39,12 @@ class BaseConfiguration(ABC):
         self._real_predictions_cache: dict[str, ndarray] | None = None
 
     def features(self) -> list[str]:
-        """Return the feature names represented by the configured dataset."""
+        """Return the feature names represented by the configured dataset.
+
+        Returns:
+            The DataFrame column names (as strings), or ``"feature_0"``,
+            ``"feature_1"``, ... for a NumPy dataset.
+        """
         if isinstance(self.dataset, DataFrame):
             return [str(column) for column in self.dataset.columns]
 
@@ -52,10 +57,25 @@ class BaseConfiguration(ABC):
 
     @abstractmethod
     def classes(self) -> list[str]:
-        """Return the class names associated with the model output."""
+        """Return the class names associated with the model output.
+
+        Returns:
+            One name per model output column.
+        """
 
     def predict(self, X: DataFrame | ndarray) -> dict[str, ndarray]:
-        """Run the model on ``X`` and return predictions keyed by class name."""
+        """Run the model on ``X`` and return predictions keyed by class name.
+
+        Args:
+            X: Input rows in the layout of the configured dataset.
+
+        Returns:
+            One prediction array per class name of :meth:`classes`.
+
+        Raises:
+            ValueError: If the model output is not one- or two-dimensional or
+                its width does not match the number of classes.
+        """
         predictions = np.asarray(self.model(X))
         class_names = self.classes()
 
@@ -88,7 +108,11 @@ class BaseConfiguration(ABC):
         return {class_name: predictions[:, index] for index, class_name in enumerate(class_names)}
 
     def get_real_predictions(self) -> dict[str, ndarray]:
-        """Return cached predictions for the configured reference dataset."""
+        """Return cached predictions for the configured reference dataset.
+
+        Returns:
+            The result of :meth:`predict` on :attr:`dataset`, computed once.
+        """
         if self._real_predictions_cache is None:
             self._real_predictions_cache = self.predict(self.dataset)
         return self._real_predictions_cache

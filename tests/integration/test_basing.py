@@ -38,3 +38,17 @@ def test_classification_and_regression_prediction_workflows() -> None:
     )
     assert regression.classes() == ["target"]
     np.testing.assert_array_equal(regression_predictions["target"], np.array([5.0, 10.0, 15.0]))
+
+
+def test_classification_configuration_reads_estimator_classes() -> None:
+    from sklearn.tree import DecisionTreeClassifier
+
+    features = np.array([[0.0], [1.0], [2.0], [3.0]])
+    classifier = DecisionTreeClassifier(random_state=0).fit(
+        features, ["low", "low", "high", "high"]
+    )
+
+    configuration = ClassificationBaseConfiguration(classifier.predict_proba, features)
+
+    assert configuration.classes() == ["high", "low"]
+    np.testing.assert_array_equal(configuration.get_real_predictions()["high"], [0, 0, 1, 1])

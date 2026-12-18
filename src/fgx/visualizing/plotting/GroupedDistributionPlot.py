@@ -6,8 +6,8 @@ from collections.abc import Sequence
 from typing import Any
 
 import numpy as np
-import plotly.graph_objects as go
 
+from fgx.visualizing._shared import require_plotly
 from fgx.visualizing.coloring import Color
 from fgx.visualizing.elementing import (
     BoxPlot,
@@ -118,13 +118,27 @@ class GroupedDistributionPlot(DataPlotter):
         canvas: PlotlyCanvas,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
+        """Draw one grouped violin/box trace per series.
+
+        As on matplotlib, group ``i`` sits at x position ``i`` and the x ticks
+        show the group labels, so the cell shares a numeric x axis with the
+        other cells of its column. Every series is one legend group.
+
+        Args:
+            canvas: Target plotly canvas.
+            params: Unused; accepted for :class:`DataPlotter` symmetry.
+
+        Raises:
+            ImportError: If plotly is not installed.
+        """
+        go = require_plotly()
         figure = canvas.fig()
         for series_index, series_label in enumerate(self.series_labels):
-            x: list[str] = []
+            x: list[float] = []
             y: list[float] = []
-            for group_index, group_label in enumerate(self.group_labels):
+            for group_index in range(len(self.group_labels)):
                 samples = self.data[group_index][series_index]
-                x.extend([group_label] * len(samples))
+                x.extend([float(group_index)] * len(samples))
                 y.extend(float(value) for value in samples)
             color = self._colors[series_index]
             r, g, b, a = color.to_rgba255()
@@ -135,10 +149,15 @@ class GroupedDistributionPlot(DataPlotter):
                 "legendgroup": series_label,
                 "showlegend": self._legend,
                 "fillcolor": f"rgba({r}, {g}, {b}, {a / 255.0:.3f})",
+                # Outline in the series color, as matplotlib ties the violin
+                # bars to it; otherwise plotly cycles its colorway per trace.
+                "line": {"color": f"rgb({r}, {g}, {b})"},
             }
             if self._alpha is not None:
                 trace_kwargs["opacity"] = self._alpha
             if self.kind == "violin":
+                # "hard" ends each violin at the data extrema, as matplotlib does.
+                trace_kwargs["spanmode"] = "hard"
                 if self._show_box is not None:
                     trace_kwargs["box_visible"] = self._show_box
                 figure.add_trace(go.Violin(**trace_kwargs))
@@ -147,6 +166,11 @@ class GroupedDistributionPlot(DataPlotter):
                     trace_kwargs["boxpoints"] = "outliers" if self._show_outliers else False
                 figure.add_trace(go.Box(**trace_kwargs))
         figure.update_layout(**{f"{self.kind}mode": "group"})
+        figure.update_xaxes(
+            tickmode="array",
+            tickvals=list(range(len(self.group_labels))),
+            ticktext=list(self.group_labels),
+        )
 
     def _element(
         self, series_index: int, samples: Sequence[float], position: float, width: float

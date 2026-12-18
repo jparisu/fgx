@@ -27,16 +27,26 @@ class HistogramDistribution(Distribution):
     """
 
     def __init__(self, samples: ndarray, locality: MarginalLocality) -> None:
+        """Initialize the distribution.
+
+        Args:
+            samples: One-dimensional samples or an ``(n, d)`` sample matrix.
+            locality: Marginal locality whose bins define the histogram.
+
+        Raises:
+            TypeError: If ``locality`` is not a :class:`MarginalLocality`.
+            ValueError: If the samples are empty or non-finite, their
+                dimension does not match the bins, or a sample has no bin.
+        """
         normalized_samples = _shared.coerce_sample_matrix(samples)
         if not isinstance(locality, MarginalLocality):
             raise TypeError("locality must be a MarginalLocality instance")
         if normalized_samples.shape[1] != len(locality.bin_limits):
             raise ValueError("sample dimension must match locality bin definitions")
-        if any(
-            _shared.histogram_bin(sample, bin_limits=locality.bin_limits, mode=locality.limits)
-            is None
-            for sample in normalized_samples
-        ):
+        _, covered = _shared.histogram_bins(
+            normalized_samples, bin_limits=locality.bin_limits, mode=locality.limits
+        )
+        if not np.all(covered):
             raise ValueError("all samples must be covered by the configured locality bins")
 
         self._sample_matrix = normalized_samples
@@ -53,18 +63,49 @@ class HistogramDistribution(Distribution):
         return self._locality
 
     def mean(self) -> ndarray:
+        """Return the (weighted) per-dimension empirical mean of the samples.
+
+        Returns:
+            Array of shape ``(d,)``.
+        """
         return _shared.statistic_mean(self._sample_matrix, weights=self._weights())
 
     def variance(self) -> ndarray:
+        """Return the (weighted) per-dimension empirical variance of the samples.
+
+        Returns:
+            Array of shape ``(d,)``.
+        """
         return _shared.statistic_variance(self._sample_matrix, weights=self._weights())
 
     def median(self) -> ndarray:
+        """Return the (weighted) per-dimension empirical median of the samples.
+
+        Returns:
+            Array of shape ``(d,)``.
+        """
         return _shared.statistic_median(self._sample_matrix, weights=self._weights())
 
     def mode(self) -> ndarray:
+        """Return the stored sample row with the largest estimated density.
+
+        Returns:
+            Array of shape ``(d,)``.
+        """
         return _shared.mode_from_pdf(self._sample_matrix, self.pdf)
 
     def percentiles(self, percentiles: list[float]) -> ndarray:
+        """Return the (weighted) per-dimension empirical quantiles.
+
+        Args:
+            percentiles: Probabilities in ``[0, 1]``.
+
+        Returns:
+            Array of shape ``(p,)`` for univariate samples, else ``(p, d)``.
+
+        Raises:
+            ValueError: If a probability is outside ``[0, 1]``.
+        """
         probabilities = self._coerce_percentiles(percentiles)
         return _shared.statistic_percentiles(
             self._sample_matrix,
@@ -73,6 +114,20 @@ class HistogramDistribution(Distribution):
         )
 
     def pdf(self, x: ndarray) -> float:
+        """Return the histogram density at a point.
+
+        The density is the (weighted) share of samples in the bin of ``x``
+        divided by the bin hypervolume (``0`` when ``x`` has no bin).
+
+        Args:
+            x: Point of the sample dimension ``d``.
+
+        Returns:
+            The density value.
+
+        Raises:
+            ValueError: If ``x`` does not match ``d`` or is not finite.
+        """
         point = _shared.coerce_point(x, dimension=self._sample_matrix.shape[1])
         return _shared.histogram_pdf(
             samples=self._sample_matrix,
@@ -83,14 +138,43 @@ class HistogramDistribution(Distribution):
         )
 
     def cdf(self, x: ndarray) -> float:
+        """Return the (weighted) empirical CDF at a point.
+
+        Args:
+            x: Point of the sample dimension ``d``.
+
+        Returns:
+            The share of the sample mass with every coordinate ``<= x``.
+
+        Raises:
+            ValueError: If ``x`` does not match ``d`` or is not finite.
+        """
         point = _shared.coerce_point(x, dimension=self._sample_matrix.shape[1])
         return _shared.empirical_cdf(self._sample_matrix, point, weights=self._weights())
 
-    def sample(self, n: int, rng: RandomGenerator) -> ndarray:
-        """Resample stored rows with replacement using ``rng``."""
+    def sample(self, n: int, rng: RandomGenerator | int | None = None) -> ndarray:
+        """Resample stored rows with replacement (weighted for weighted subclasses).
+
+        Args:
+            n: Number of rows to draw (non-negative).
+            rng: :class:`~fgx.mathing.randoming.RandomGenerator`, integer seed,
+                or ``None`` for the library-wide default generator.
+
+        Returns:
+            Array of shape ``(n, d)``.
+
+        Raises:
+            TypeError: If ``rng`` is not a valid random source.
+            ValueError: If ``n`` is negative.
+        """
         return _shared.resample_rows(self._sample_matrix, n, rng, weights=self._weights())
 
     def max_pdf(self) -> float:
+        """Return the largest density over the stored sample rows.
+
+        Returns:
+            ``max(pdf(row) for row in samples)``.
+        """
         return float(max(self.pdf(sample) for sample in self._sample_matrix))
 
     def _weights(self) -> np.ndarray | None:
