@@ -7,7 +7,14 @@ from typing import Any
 import numpy as np
 
 from fgx.coring.summarizing import FeatureKind
-from fgx.explaining.techniquing._shared import RenderRequest, as_list, merge_params, render_plotter
+from fgx.explaining._shared import bar_edges, category_positions
+from fgx.explaining.techniquing._shared import (
+    RenderRequest,
+    as_list,
+    merge_params,
+    render_plotter,
+    resolve_categories,
+)
 from fgx.explaining.techniquing.Technique import Technique
 from fgx.visualizing import (
     AreaParameter,
@@ -27,13 +34,24 @@ class ClassDensityTechnique(Technique):
     peak reaches the top; the y axis then carries no meaningful scale and its
     ticks are hidden. A class-color legend is added. For a categorical study
     feature the KDE is replaced by a stacked histogram of the class membership
-    per category.
+    per category, the categories at positions ``0 .. gamma - 1`` in the order
+    of ``RenderRequest.categories``.
     """
 
     def locality_name(self) -> str | None:
+        """Return ``None``: the technique draws the raw data only.
+
+        Returns:
+            ``None``.
+        """
         return None
 
     def default_params(self) -> dict[str, Any]:
+        """Return the default render style.
+
+        Returns:
+            The style keys and their default values.
+        """
         return {
             "palette": "tab10",
             "alpha": 0.6,
@@ -57,6 +75,18 @@ class ClassDensityTechnique(Technique):
         backend: str,
         params: dict[str, Any] | None = None,
     ) -> None:
+        """Draw one density per predicted class (stacked bars for a categorical feature).
+
+        Args:
+            request: The cell's raw data with per-instance predicted classes.
+            canvas: Target cell canvas.
+            backend: ``"matplotlib"`` or ``"plotly"``.
+            params: Optional overrides of :meth:`default_params`.
+
+        Raises:
+            ValueError: If the request has no raw data or predicted classes, or
+                the backend is not supported.
+        """
         if request.raw_x is None or request.raw_classes is None:
             raise ValueError("ClassDensityTechnique requires raw_x and raw_classes")
         style = merge_params(self.default_params(), params)
@@ -105,19 +135,16 @@ class ClassDensityTechnique(Technique):
         )
         labels = np.asarray(request.raw_classes)
         classes = request.classes if request.classes else list(dict.fromkeys(labels.tolist()))
-        categories = sorted(set(feature.tolist()))
-        index_of = {category: position for position, category in enumerate(categories)}
+        categories = resolve_categories(request.categories, feature)
+        positions = category_positions(feature, categories)
         # Center each category's bar on its integer index and separate adjacent
         # bars with a gap: the edges alternate a bar bin of width ``bar_width``
         # with an empty gap bin, so the gap renders as horizontal spacing.
-        half = 0.5 * float(style["bar_width"])
-        edges = [-half]
-        for position in range(len(categories)):
-            edges.append(position + half)
-            if position < len(categories) - 1:
-                edges.append(position + 1 - half)
+        edges = bar_edges(len(categories), float(style["bar_width"]))
+        known = np.isfinite(positions)
         datasets = [
-            [index_of[value] for value in feature[labels == name].tolist()] for name in classes
+            [int(position) for position in positions[known & (labels == name)].tolist()]
+            for name in classes
         ]
         if style["categorical_counts"]:
             # Height proportional to the number of instances per category.

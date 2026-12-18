@@ -7,6 +7,7 @@ from typing import Any
 import numpy as np
 
 from fgx.coring.summarizing import ExplanationSummary, FeatureKind
+from fgx.explaining._shared import finite_max
 from fgx.explaining.techniquing._shared import (
     RenderRequest,
     SummarySource,
@@ -30,12 +31,20 @@ from fgx.visualizing.elementing.canvasing import Canvas
 class StackedClassificationTechnique(Technique):
     """Stack each class probability curve as a filled band over the study feature.
 
-    For ``kernel`` locality (l-PDP) the stacked heights are scaled by the
-    per-region reliability, so poorly supported regions render as shorter total
-    area. For a categorical study feature the continuous stack is replaced by a
+    The class curves are the per-class l-PDP of paper Eq. (8) (the PDP with
+    the ``uniform`` locality); they sum to 1 at every feature value. With
+    ``scale_by_reliability`` every curve is multiplied by the reliability
+    ``K / max K``, so poorly supported regions render as a shorter total area.
+    Where no instance supports a feature value the curves are NaN and the
+    stack has a gap. Each band is labelled with its class, so the plotly grid
+    lists the classes in its legend.
+
+    For a categorical study feature the continuous stack is replaced by a
     grouped box/violin (``categorical_kind``): one distribution per class per
-    category of predicted probability. Set the ``categorical_weighted`` param to
-    weight those distributions by the technique's locality (for example a
+    category of predicted probability, the categories at positions
+    ``0 .. gamma - 1`` in the order of ``RenderRequest.categories``. Set the
+    ``categorical_weighted`` param to weight those distributions by the
+    technique's locality (for example a
     :class:`~fgx.mathing.localiting.kerneling.CategoricalKernel`).
     """
 
@@ -45,14 +54,33 @@ class StackedClassificationTechnique(Technique):
         scale_by_reliability: bool = False,
         categorical_kind: str = "violin",
     ) -> None:
+        """Store the locality and the default stacking and categorical styles.
+
+        Args:
+            locality: Name of the locality of the class curves (``"uniform"``
+                for PDP-class, ``"kernel"`` for l-PDP-class).
+            scale_by_reliability: Default of the ``scale_by_reliability`` param.
+            categorical_kind: Default of the ``categorical_kind`` param
+                (``"violin"`` or ``"box"``).
+        """
         self._locality = locality
         self._scale_by_reliability = scale_by_reliability
         self._categorical_kind = categorical_kind
 
     def locality_name(self) -> str | None:
+        """Return ``None``: the technique asks its source for one summary per class.
+
+        Returns:
+            ``None``.
+        """
         return None
 
     def default_params(self) -> dict[str, Any]:
+        """Return the default render style.
+
+        Returns:
+            The style keys and their default values.
+        """
         return {
             "palette": "tab10",
             "alpha": 0.85,
@@ -78,6 +106,18 @@ class StackedClassificationTechnique(Technique):
         backend: str,
         params: dict[str, Any] | None = None,
     ) -> None:
+        """Draw the stacked class curves (or grouped violins for a categorical feature).
+
+        Args:
+            request: The cell's summary source and raw data.
+            canvas: Target cell canvas.
+            backend: ``"matplotlib"`` or ``"plotly"``.
+            params: Optional overrides of :meth:`default_params`.
+
+        Raises:
+            ValueError: If the request has no summary source or no
+                classification model, or the backend is not supported.
+        """
         style = merge_params(self.default_params(), params)
         if request.feature_kind is FeatureKind.CATEGORICAL:
             self._render_categorical(request, canvas, backend, style)
@@ -108,6 +148,7 @@ class StackedClassificationTechnique(Technique):
             as_list(x),
             [as_list(curve) for curve in curves],
             StackedAreaParameter(colors=colors, alpha=style["alpha"]),
+            labels=[str(name) for name in classes],
         )
         render_plotter(plotter, canvas, backend)
         if style["show_boundary_std"]:
@@ -132,6 +173,7 @@ class StackedClassificationTechnique(Technique):
         A dashed line is drawn at ``C_j - std`` (inside area ``j``, colored with
         area ``j + 1``'s color) and at ``C_j + std`` (inside area ``j + 1``,
         colored with area ``j``'s color), so each line contrasts with its fill.
+        Where no instance supports a feature value the lines have a gap.
         """
         ice = [summary.ice_curves() for summary in summaries]
         # (K, n_instances, n_x) per-instance class probabilities and the shared
@@ -140,16 +182,20 @@ class StackedClassificationTechnique(Technique):
         weights = np.asarray(ice[0].weights, dtype=float)
         cumulative = np.cumsum(curves, axis=0)
         weight_sum = weights.sum(axis=0)
-        safe = np.where(weight_sum > 0.0, weight_sum, 1.0)
+        supported = weight_sum > 0.0
+        safe = np.where(supported, weight_sum, 1.0)
         mean_cum = (cumulative * weights[np.newaxis]).sum(axis=1) / safe
         variance = (weights[np.newaxis] * (cumulative - mean_cum[:, np.newaxis, :]) ** 2).sum(
             axis=1
         ) / safe
         std_cum = np.sqrt(np.clip(variance, 0.0, None))
+        # No supporting instance: the boundary is undefined (a gap), as the curves.
+        mean_cum = np.where(supported, mean_cum, np.nan)
+        std_cum = np.where(supported, std_cum, np.nan)
         if scale is not None:
             mean_cum = mean_cum * scale
             std_cum = std_cum * scale
-        top = float(mean_cum[-1].max()) if mean_cum.size else 1.0
+        top = finite_max(mean_cum[-1]) if mean_cum.size else 1.0
         spread = std_cum * float(style["std_k"])
         width = float(style["std_linewidth"])
         for boundary_index in range(len(summaries) - 1):
@@ -205,7 +251,7 @@ class StackedClassificationTechnique(Technique):
                 raise ValueError("StackedClassificationTechnique requires a classification model")
             classes = request.classes or list(request.raw_probabilities.keys())
             group_labels, data = grouped_class_probabilities(
-                request.raw_feature, request.raw_probabilities, classes
+                request.raw_feature, request.raw_probabilities, classes, request.categories
             )
         colors = [
             Color.from_palette(style["palette"], index, max(len(classes), 2))

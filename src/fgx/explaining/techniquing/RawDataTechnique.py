@@ -20,9 +20,19 @@ class RawDataTechnique(Technique):
     """
 
     def locality_name(self) -> str | None:
+        """Return ``None``: the technique draws the raw data only.
+
+        Returns:
+            ``None``.
+        """
         return None
 
     def default_params(self) -> dict[str, Any]:
+        """Return the default scatter style.
+
+        Returns:
+            The style keys and their default values.
+        """
         return {"color": "grey", "size": 15.0, "alpha": 0.5, "palette": "tab10"}
 
     def render(
@@ -32,6 +42,21 @@ class RawDataTechnique(Technique):
         backend: str,
         params: dict[str, Any] | None = None,
     ) -> None:
+        """Draw the ``(feature value, response)`` scatter, colored by class if any.
+
+        A categorical feature's points sit at their category position
+        ``0 .. gamma - 1``.
+
+        Args:
+            request: The cell's raw data.
+            canvas: Target cell canvas.
+            backend: ``"matplotlib"`` or ``"plotly"``.
+            params: Optional overrides of :meth:`default_params`.
+
+        Raises:
+            ValueError: If the request has no raw data, or the backend is not
+                supported.
+        """
         if request.raw_x is None or request.raw_y is None:
             raise ValueError("RawDataTechnique requires raw_x and raw_y")
         style = merge_params(self.default_params(), params)

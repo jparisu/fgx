@@ -9,6 +9,7 @@ class PDPTechnique(ExpectationTechnique):
     """Partial Dependence Plot: full ICE lines (light blue) and the PDP line (navy)."""
 
     def __init__(self) -> None:
+        """Set the PDP locality ('uniform') and palette."""
         super().__init__(
             locality="uniform",
             ice_color="lightblue",

@@ -66,3 +66,48 @@ def classification_context() -> ExplanationContext:
         [NumericalFeatureConfiguration.from_default(dataset, "x1", n_bins=8)],
     )
     return ExplanationContext(configuration)
+
+
+def _string_dataset() -> pd.DataFrame:
+    x1 = np.linspace(0.0, 6.0, 45)
+    island = np.array(["Torgersen", "Biscoe", "Dream"] * 15, dtype=object)
+    return pd.DataFrame({"x1": x1, "island": island})
+
+
+@pytest.fixture
+def string_classification_context() -> ExplanationContext:
+    """A 3-class model over a numerical ``x1`` and a string ``island`` column.
+
+    The context studies no feature, so the grid plot builds every feature
+    configuration itself.
+    """
+    dataset = _string_dataset()
+    shift = {"Biscoe": 0.0, "Dream": 1.5, "Torgersen": -1.5}
+
+    def model(frame: pd.DataFrame) -> np.ndarray:
+        x1 = frame["x1"].to_numpy(float)
+        offset = np.array([shift[value] for value in frame["island"]], dtype=float)
+        scores = np.column_stack([-(x1 - 1.0) + offset, np.zeros_like(x1), x1 - 5.0 - offset])
+        exp = np.exp(scores - scores.max(axis=1, keepdims=True))
+        return exp / exp.sum(axis=1, keepdims=True)
+
+    configuration = ConfigurationContext(
+        ClassificationBaseConfiguration(
+            model=model, dataset=dataset, class_names=["Adelie", "Chinstrap", "Gentoo"]
+        )
+    )
+    return ExplanationContext(configuration)
+
+
+@pytest.fixture
+def gap_context() -> ExplanationContext:
+    """A regression context whose ``x1`` has no data between 1.0 and 4.0."""
+    x1 = np.concatenate([np.linspace(0.0, 1.0, 30), np.linspace(4.0, 5.0, 30)])
+    dataset = pd.DataFrame({"x1": x1, "x2": np.tile(np.linspace(-1.0, 1.0, 30), 2)})
+
+    def model(frame: pd.DataFrame) -> np.ndarray:
+        return np.sin(frame["x1"].to_numpy(float)) + frame["x2"].to_numpy(float)
+
+    return ExplanationContext(
+        ConfigurationContext(RegressionBaseConfiguration(model=model, dataset=dataset))
+    )

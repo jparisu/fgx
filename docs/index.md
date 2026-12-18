@@ -1,18 +1,48 @@
-# Feature Attribution Generic Explanation Framework
+# fgx
 
-Welcome to the documentation for `Feature Attribution Generic Explanation Framework`.
+fgx shows how a machine learning model responds to one feature at a time.
+It draws partial dependence plots (PDP), individual conditional expectation (ICE) curves,
+their binned variants (m-PDP, m-ICE),
+and the local partial dependence plot (l-PDP) with its l-ICE curves.
+It works with any model that takes a pandas DataFrame and returns a NumPy array,
+for regression and for classification.
 
-## What this project contains
+PDP answers "what does the model predict when this feature takes this value?"
+by forcing the feature to the value in every row of the data and averaging the predictions.
+When features are correlated, many of those rows never happen in reality:
+a bike-sharing model is asked about January days with July temperatures.
+PDP gives them the same weight as real rows, and the curve can say nothing,
+or the wrong thing, about the model on real data.
 
-- Python package: `fgx`
-- Minimum Python version: `3.12`
-- Maintainer: `jparisu <javier.paris.u@gmail.com>`
+l-PDP keeps the same question and the same ICE curves,
+but weights each row by how close its own feature value is to the value being explained,
+with a kernel density estimate.
+The curve follows the data, the shaded band shows how much the predictions spread,
+and the line gets thinner where few rows support it.
+With an infinitely wide kernel, l-PDP is the PDP.
 
-- CLI command: `fgx`
+![PDP and l-PDP of a random forest on the bike-sharing data. PDP is flat over the months; l-PDP shows the winter drop.](images/index_bike_sharing.png)
 
+*PDP (top) and l-PDP with one and two standard deviations (middle) of a random forest
+trained on the bike-sharing data. The bottom row is the distribution of each feature,
+with the normalization factor of l-PDP as a green curve.
+Month is cyclic, so December and January are neighbors.*
 
-## Next steps
+## Where to go next
 
-- Start with the [installation guide](installation.md)
-- Follow the [getting started guide](getting-started.md)
-- Check the [development guide](development.md)
+- [Installation](installation.md): install from GitHub, with optional extras.
+- [Quickstart](quickstart.md): a regression and a classification example in ten lines each.
+- [Method](method.md): the equations of the paper and the code that implements each one.
+- [Web app](web-app.md): try fgx in the browser, no installation.
+- [API reference](api/index.md): every public class and function.
+
+## Paper
+
+fgx implements the method of
+
+> Javier Paris-Uhryn, Gonzalo Martínez-Muñoz and Carlos M. Alaíz.
+> *Distribution-Aware Feature Response Explanations*. Submitted, 2026.
+
+!!! note "Paper link"
+    The paper is under review. Its link and full citation will be added here once it is public.
+    Until then, cite it as above or use the repository's `CITATION.cff`.

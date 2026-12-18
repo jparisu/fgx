@@ -11,6 +11,11 @@ class LocalStdTechnique(LocalPDPTechnique):
     """Local PDP shown as a two-level weighted std band around the l-PDP line."""
 
     def default_params(self) -> dict[str, Any]:
+        """Return the default render style (two-level std band, no l-ICE).
+
+        Returns:
+            The style keys and their default values.
+        """
         style = super().default_params()
         style["show_ice"] = False
         style["show_band"] = True

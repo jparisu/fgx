@@ -119,7 +119,7 @@ class MarginalLocality(Locality):
         Returns:
             A configured :class:`MarginalLocality` instance.
 
-        Example:
+        Examples:
             >>> import numpy as np
             >>> locality = MarginalLocality.from_bins(
             ...     data=np.array([[0.0, 0.0], [2.0, 2.0]]),
@@ -162,7 +162,7 @@ class MarginalLocality(Locality):
         Returns:
             A configured :class:`MarginalLocality` instance.
 
-        Example:
+        Examples:
             >>> import numpy as np
             >>> locality = MarginalLocality.from_nbins(
             ...     data=np.array([[0.0, 0.0], [4.0, 6.0]]),
@@ -243,7 +243,7 @@ class MarginalLocality(Locality):
         Returns:
             A configured :class:`MarginalLocality` instance.
 
-        Example:
+        Examples:
             >>> import numpy as np
             >>> locality = MarginalLocality.from_distance(
             ...     data=np.array([[0.0], [2.5], [5.0]]),

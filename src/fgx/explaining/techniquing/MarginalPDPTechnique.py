@@ -15,6 +15,7 @@ class MarginalPDPTechnique(ExpectationTechnique):
     """
 
     def __init__(self) -> None:
+        """Set the m-PDP locality ('marginal') and palette."""
         super().__init__(
             locality="marginal",
             ice_color="burlywood",
@@ -23,6 +24,11 @@ class MarginalPDPTechnique(ExpectationTechnique):
         )
 
     def default_params(self) -> dict[str, Any]:
+        """Return the default render style (mean cut into one segment per bin).
+
+        Returns:
+            The style keys and their default values.
+        """
         style = super().default_params()
         style["segmented_mean"] = True
         return style

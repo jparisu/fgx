@@ -52,7 +52,7 @@ def silverman_bandwidth(data: ndarray, dimensions: int | None = None) -> ndarray
             dimensions or non-finite values, or ``dimensions`` is lower
             than ``1``.
 
-    Example:
+    Examples:
         >>> import numpy as np
         >>> data = np.array([[0.0, 1.0], [1.0, 1.0], [2.0, 1.0], [3.0, 1.0]])
         >>> widths = silverman_bandwidth(data, dimensions=1)

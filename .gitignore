@@ -233,3 +233,9 @@ backup/
 devs/
 paper/
 AGENTS.md
+
+#################
+# Web app: the wheel and its manifest are generated (make web, pages.yml)
+!web/wheels/
+web/wheels/*
+!web/wheels/.gitkeep

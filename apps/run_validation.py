@@ -48,6 +48,7 @@ from fgx.mathing.localiting.kerneling import (
     UniformKernel,
 )
 from fgx.mathing.localiting.marginalizing import MarginalLocality
+from fgx.mathing.randoming import RandomGenerator
 from fgx.validating import ValidationConfiguration, ValidationRunner
 
 # =============================================================================
@@ -136,7 +137,7 @@ def _make_dataset(
     linear (Pearson) correlation between x1 and x2 before transformation is
     exactly `corr`.  x3 is an independent standard normal.
     """
-    rng = np.random.default_rng(seed)
+    rng = RandomGenerator(seed).numpy
     z1 = rng.standard_normal(n)
     z2 = corr * z1 + np.sqrt(max(1.0 - corr**2, 0.0)) * rng.standard_normal(n)
     z3 = rng.standard_normal(n)
@@ -177,7 +178,9 @@ def _kernel_bandwidth(bw_spec: tuple[str, float], data: np.ndarray) -> Bandwidth
 def _marginal_distance(bw_spec: tuple[str, float], data: np.ndarray) -> np.ndarray:
     bw_type, bw_val = bw_spec
     if bw_type == "silverman":
-        return silverman_bandwidth(data) * bw_val
+        # Bins are built per feature, so use the one-feature Silverman rule
+        # (as BinLimits.from_silverman_bins does).
+        return silverman_bandwidth(data, dimensions=1) * bw_val
     if bw_type == "std":
         return np.std(data, axis=0) * bw_val
     if bw_type == "value":

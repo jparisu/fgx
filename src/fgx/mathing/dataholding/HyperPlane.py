@@ -58,7 +58,7 @@ class HyperPlane:
         Args:
             grid: Coordinate grid that defines the evaluation points.
             f: Callable that accepts one coordinate value per dimension and
-               returns the value to store at that point.
+                returns the value to store at that point.
 
         Returns:
             A new :class:`HyperPlane` with values populated from ``f``.

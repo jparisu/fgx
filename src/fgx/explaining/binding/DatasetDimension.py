@@ -9,4 +9,9 @@ class DatasetDimension(PlotDimension):
     """A dimension whose entries are dataset labels resolved by the facade."""
 
     def kind(self) -> str:
+        """Return ``"dataset"``.
+
+        Returns:
+            The coordinate kind.
+        """
         return "dataset"

@@ -2,20 +2,24 @@
 
 from __future__ import annotations
 
+import os
 from typing import Any
 
 import numpy as np
-from pandas import DataFrame
 
 from fgx.coring import ExplanationContext
 from fgx.coring.configuring import ConfigurationContext
-from fgx.coring.configuring.featuring import (
-    CategoricalFeatureConfiguration,
-    FeatureConfiguration,
-    NumericalFeatureConfiguration,
-)
+from fgx.coring.configuring.featuring import FeatureConfiguration
 from fgx.coring.FGXplanation import FGXplanation
 from fgx.coring.summarizing import ExplanationSummary
+from fgx.explaining._shared import (
+    build_feature_configuration,
+    class_key,
+    configured_feature,
+    dataframe_of,
+    is_categorical_column,
+    studies_only,
+)
 from fgx.explaining.surfacing.FeatureDistributionSurface import FeatureDistributionSurface
 from fgx.visualizing import SurfaceFigureBuilder
 from fgx.visualizing.elementing.canvasing import Canvas
@@ -31,6 +35,12 @@ class FeatureDistributionSurfacePlot:
     matching locality, evaluates the per-value prediction distributions, and
     renders the ridgeline with a ground scatter and a dashed locality mean line.
     Works on both backends.
+
+    When ``source`` studies exactly ``feature`` it is used as is (its feature
+    configuration, registered localities and cached predictions); otherwise a
+    single-feature context is derived from its base configuration, with the
+    source's configuration of the feature when it has one and the library
+    default (evenly spaced values over the observed range) otherwise.
     """
 
     def __init__(
@@ -102,9 +112,25 @@ class FeatureDistributionSurfacePlot:
         assert self._canvas is not None
         return self._canvas
 
-    def save(self, path: str) -> None:
-        """Render (if needed) and persist the figure."""
+    def save(self, path: str | os.PathLike[str]) -> None:
+        """Render (if needed) and persist the figure.
+
+        Args:
+            path: Destination file path; its suffix selects the format.
+        """
         self.canvas().save(path)
+
+    def to_bytes(self, format: str = "png", **kwargs: Any) -> bytes:
+        """Render (if needed) and encode the figure in memory.
+
+        Args:
+            format: Export format (see the backend canvas ``to_bytes``).
+            **kwargs: Backend export options.
+
+        Returns:
+            The encoded figure.
+        """
+        return self.canvas().to_bytes(format, **kwargs)
 
     def show(self) -> None:
         """Render (if needed) and display the figure."""
@@ -116,33 +142,31 @@ class FeatureDistributionSurfacePlot:
 
     def _feature_context(self) -> ExplanationContext:
         """Return a single-study-feature context for ``self._feature``."""
+        if studies_only(self._source, self._feature):
+            return self._source
         configuration = self._source.configuration_context
-        feature_configuration = self._feature_configuration(configuration)
-        single = ConfigurationContext(configuration.base_configuration, [feature_configuration])
+        single = ConfigurationContext(
+            configuration.base_configuration, [self._feature_configuration()]
+        )
         return ExplanationContext(single)
 
-    def _feature_configuration(self, configuration: ConfigurationContext) -> FeatureConfiguration:
-        for feature_configuration in configuration.feature_configurations:
-            if feature_configuration.study_feature == self._feature:
-                return feature_configuration
-        dataframe = _dataframe_of(configuration.base_configuration)
-        column = dataframe[self._feature].to_numpy()
-        if np.issubdtype(np.asarray(column).dtype, np.number):
-            return NumericalFeatureConfiguration.from_default(dataframe, self._feature)
-        return CategoricalFeatureConfiguration.from_default(dataframe, self._feature)
+    def _feature_configuration(self) -> FeatureConfiguration:
+        """Return the source's configuration of the feature, or the library default."""
+        configured = configured_feature(self._source, self._feature)
+        if configured is not None:
+            return configured
+        dataframe = dataframe_of(self._source.configuration_context.base_configuration)
+        categorical = is_categorical_column(dataframe[self._feature])
+        return build_feature_configuration(dataframe, self._feature, categorical=categorical)
 
     def _raw_points(self) -> tuple[np.ndarray, np.ndarray]:
+        """Return the feature value and cached model response of every instance."""
         base = self._source.configuration_context.base_configuration
-        dataframe = _dataframe_of(base)
+        dataframe = dataframe_of(base)
         raw_x = _numeric_column(dataframe[self._feature].to_numpy())
-        predictions = base.predict(base.dataset)
-        raw_y = np.asarray(predictions[self._class_key(predictions)], dtype=float)
-        return raw_x, raw_y
-
-    def _class_key(self, predictions: dict[str, Any]) -> str:
-        if self._class_selector is not None and self._class_selector in predictions:
-            return str(self._class_selector)
-        return next(iter(predictions))
+        predictions = base.get_real_predictions()
+        raw_y = np.asarray(predictions[class_key(list(predictions), self._class_selector)])
+        return raw_x, raw_y.astype(float)
 
     def _as_scalar(self, explanation: FGXplanation) -> FGXplanation:
         """Reduce a classification explanation to one class; pass through otherwise."""
@@ -153,17 +177,8 @@ class FeatureDistributionSurfacePlot:
         return explanation.for_class(selector)
 
 
-def _dataframe_of(base: Any) -> DataFrame:
-    dataset = base.dataset
-    if isinstance(dataset, DataFrame):
-        return dataset
-    array = np.asarray(dataset)
-    if array.ndim == 1:
-        array = array.reshape(-1, 1)
-    return DataFrame(array, columns=base.features())
-
-
 def _numeric_column(values: np.ndarray) -> np.ndarray:
+    """Return a numeric column as floats, and other values as sorted category codes."""
     if np.issubdtype(np.asarray(values).dtype, np.number):
         return np.asarray(values, dtype=float)
     _, codes = np.unique(values, return_inverse=True)

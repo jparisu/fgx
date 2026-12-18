@@ -45,7 +45,9 @@ def test_distribution_can_be_disabled(regression_context: ExplanationContext) ->
     assert plot.panel().distribution_cell(0) is None
 
 
+@pytest.mark.plotly
 def test_plotly_backend_renders(regression_context: ExplanationContext) -> None:
+    pytest.importorskip("plotly")
     plot = ExplanationGridPlot(
         regression_context, features="x1", techniques=["PDP", "l-PDP"], backend="plotly"
     ).render()
@@ -117,18 +119,21 @@ def test_legend_font_size_applies_to_technique_legends(
     assert all(text.get_fontsize() == 14.0 for text in legend.get_texts())
 
 
+@pytest.mark.plotly
 def test_axis_font_size_plotly_backend(regression_context: ExplanationContext) -> None:
+    pytest.importorskip("plotly")
     plot = ExplanationGridPlot(
         regression_context,
         features="x1",
         techniques=["PDP"],
         backend="plotly",
         axis_font_size=12.0,
-        legend_font_size=12.0,  # plotly grid hides legends: accepted, no effect
+        legend_font_size=13.0,
     ).render()
     layout = plot.panel().canvas().fig().layout
     assert layout.xaxis.tickfont.size == 12.0
     assert layout.yaxis.title.font.size == 12.0
+    assert layout.legend.font.size == 13.0
 
 
 def test_font_sizes_default_keep_technique_legend_size(
@@ -167,7 +172,9 @@ def test_axis_labels_replace_feature_and_technique_names(
     assert panel.cell(1, 0).ax().get_ylabel() == "l-PDP ± std"  # type: ignore[union-attr]
 
 
+@pytest.mark.plotly
 def test_axis_labels_plotly_backend(regression_context: ExplanationContext) -> None:
+    pytest.importorskip("plotly")
     plot = ExplanationGridPlot(
         regression_context,
         features="x1",
@@ -282,7 +289,7 @@ def test_feature_ticks_replace_categorical_technique_ticks() -> None:
     assert [tick.get_text() for tick in axes.get_xticklabels()] == list(names.values())
 
 
-def test_feature_ticks_unknown_feature_and_plotly_are_ignored(
+def test_feature_ticks_unknown_feature_is_ignored(
     regression_context: ExplanationContext,
 ) -> None:
     matplotlib_plot = ExplanationGridPlot(
@@ -290,14 +297,23 @@ def test_feature_ticks_unknown_feature_and_plotly_are_ignored(
     ).render()
     labels = matplotlib_plot.panel().distribution_cell(0).ax().get_xticklabels()  # type: ignore[union-attr]
     assert "Jan" not in [tick.get_text() for tick in labels]
+
+
+@pytest.mark.plotly
+def test_feature_ticks_plotly_backend(regression_context: ExplanationContext) -> None:
+    pytest.importorskip("plotly")
     plotly_plot = ExplanationGridPlot(
         regression_context,
-        features="x1",
+        features=["x1", "x2"],
         techniques=["PDP"],
         backend="plotly",
-        feature_ticks={"x1": {0: "low"}},
+        feature_ticks={"x1": {0: "low", 5: "high"}},
     ).render()
-    assert plotly_plot.panel().canvas().fig().layout.xaxis.ticktext is None
+    layout = plotly_plot.panel().canvas().fig().layout
+    # x1's column (main cell and distribution cell) carries the ticks; x2 keeps its own.
+    assert layout.xaxis.tickvals == (0.0, 5.0)
+    assert layout.xaxis3.ticktext == ("low", "high")
+    assert layout.xaxis2.ticktext is None
 
 
 @pytest.mark.parametrize(
@@ -359,11 +375,8 @@ def test_localities_override_is_used(regression_context: ExplanationContext) -> 
 
     from fgx.mathing.localiting.marginalizing import MarginalLocality
 
-    # A fixed 3-bin marginal (x2 as one wide bin) overrides the per-dataset default.
-    custom = MarginalLocality(
-        [np.linspace(0.0, 6.0, 4), np.array([-1e6, 1e6])],
-        dimension_independence="multiplication",
-    )
+    # A fixed 3-bin marginal over the studied feature overrides the per-dataset default.
+    custom = MarginalLocality([np.linspace(0.0, 6.0, 4)], dimension_independence="multiplication")
     plot = ExplanationGridPlot(
         regression_context,
         features="x1",
@@ -507,7 +520,9 @@ def test_pdf_kernel_is_marginal_of_default_kernel(regression_context: Explanatio
 
     kernel = plot._feature_context(label, "x2").locality_context.registry.get("kernel")
     assert pdf_kernel is not None
-    np.testing.assert_allclose(pdf_kernel.bandwidth.matrix, kernel.marginal(1).bandwidth.matrix)
+    # Localities span the studied features only: x2 is dimension 0 of its own context.
+    np.testing.assert_allclose(pdf_kernel.bandwidth.matrix, kernel.marginal(0).bandwidth.matrix)
+    assert pdf_kernel.bandwidth.matrix.shape == (1, 1)
 
 
 def test_pdf_kernel_follows_cyclic_localities_override(
@@ -515,7 +530,7 @@ def test_pdf_kernel_follows_cyclic_localities_override(
 ) -> None:
     from fgx.mathing.localiting.kerneling import Bandwidth, CyclicKernel, GaussianKernel
 
-    cyclic = CyclicKernel(GaussianKernel(Bandwidth.from_diagonal([1.0, 0.5])), periods=[6.0, None])
+    cyclic = CyclicKernel(GaussianKernel(Bandwidth.from_value(1.0)), periods=[6.0])
     plot = ExplanationGridPlot(
         regression_context,
         features="x1",
@@ -561,3 +576,869 @@ def test_categorical_lpdp_class_weighted_by_categorical_kernel() -> None:
         distribution=False,
     ).render()
     assert plot.panel().cell(0, 0) is not None
+
+
+# ---------------------------------------------------------------------------
+# Helpers for the v1 options
+# ---------------------------------------------------------------------------
+
+import matplotlib.pyplot as _plt  # noqa: E402
+import numpy as _np  # noqa: E402
+import pandas as _pd  # noqa: E402
+
+from fgx.coring.configuring import ConfigurationContext as _ConfigurationContext  # noqa: E402
+from fgx.coring.configuring.basing import (  # noqa: E402
+    RegressionBaseConfiguration as _RegressionBase,
+)
+from fgx.coring.configuring.featuring import (  # noqa: E402
+    CategoricalFeatureConfiguration as _CategoricalConfiguration,
+)
+from fgx.coring.configuring.featuring import (  # noqa: E402
+    NumericalFeatureConfiguration as _NumericalConfiguration,
+)
+from fgx.coring.summarizing import FeatureKind as _FeatureKind  # noqa: E402
+from fgx.mathing.localiting.kerneling import (  # noqa: E402
+    Bandwidth as _Bandwidth,
+)
+from fgx.mathing.localiting.kerneling import (  # noqa: E402
+    CategoricalKernel as _CategoricalKernel,
+)
+from fgx.mathing.localiting.kerneling import (  # noqa: E402
+    CyclicKernel as _CyclicKernel,
+)
+from fgx.mathing.localiting.kerneling import (  # noqa: E402
+    EpanechnikovKernel as _EpanechnikovKernel,
+)
+from fgx.mathing.localiting.kerneling import (  # noqa: E402
+    GaussianKernel as _GaussianKernel,
+)
+
+
+def _month_context(calls: list[int] | None = None) -> ExplanationContext:
+    """A bike-sharing-like regression with a cyclic month (1..12) and a temperature."""
+    rng = _np.random.default_rng(3)
+    mnth = _np.tile(_np.arange(1.0, 13.0), 10)
+    dataset = _pd.DataFrame({"mnth": mnth, "temp": rng.uniform(0.0, 1.0, mnth.size)})
+
+    def model(frame: _pd.DataFrame) -> _np.ndarray:
+        if calls is not None:
+            calls.append(len(frame))
+        month = frame["mnth"].to_numpy(float)
+        return _np.cos(2.0 * _np.pi * (month - 7.0) / 12.0) + frame["temp"].to_numpy(float)
+
+    return ExplanationContext(_ConfigurationContext(_RegressionBase(model=model, dataset=dataset)))
+
+
+def _segment_x_jumps(axes: object) -> list[float]:
+    """Return the x extent of every drawn line segment of the LineCollections of an axes."""
+    jumps: list[float] = []
+    for collection in axes.collections:  # type: ignore[attr-defined]
+        for segment in collection.get_segments():
+            if len(segment) >= 2:
+                jumps.extend(_np.abs(_np.diff(_np.asarray(segment)[:, 0])).tolist())
+    return jumps
+
+
+# ---------------------------------------------------------------------------
+# Feature configurations: categorical_features, cyclic_features, smoothing, grid
+# ---------------------------------------------------------------------------
+
+
+def test_string_column_is_categorical_with_observed_categories(
+    string_classification_context: ExplanationContext,
+) -> None:
+    plot = ExplanationGridPlot(
+        string_classification_context, features="island", techniques=["PDP-class"]
+    ).render()
+    configuration = plot._feature_configuration("dataset", "island")
+    assert isinstance(configuration, _CategoricalConfiguration)
+    assert list(configuration.feature_values) == ["Biscoe", "Dream", "Torgersen"]
+    assert plot._feature_kind("dataset", "island") is _FeatureKind.CATEGORICAL
+    axes = plot.panel().distribution_cell(0).ax()  # type: ignore[union-attr]
+    assert list(axes.get_xticks()) == [0.0, 1.0, 2.0]
+    assert [tick.get_text() for tick in axes.get_xticklabels()] == ["Biscoe", "Dream", "Torgersen"]
+
+
+def test_categorical_features_builds_categorical_grid_for_numeric_codes() -> None:
+    codes = _np.array([3.0, 1.0, 7.0] * 10)
+    dataset = _pd.DataFrame({"code": codes, "x": _np.linspace(0.0, 1.0, 30)})
+    context = ExplanationContext(
+        _ConfigurationContext(
+            _RegressionBase(model=lambda frame: frame["code"].to_numpy(float), dataset=dataset)
+        )
+    )
+    plot = ExplanationGridPlot(
+        context, features="code", techniques=["raw", "PDP"], categorical_features=["code"]
+    ).render()
+    configuration = plot._feature_configuration("dataset", "code")
+    assert isinstance(configuration, _CategoricalConfiguration)
+    # The model is evaluated at the real categories only, drawn at 0 .. gamma - 1.
+    assert list(configuration.feature_values) == [1.0, 3.0, 7.0]
+    raw = plot._raw_data("dataset", "code")
+    assert set(raw.x.tolist()) == {0.0, 1.0, 2.0}
+    labels = plot.panel().distribution_cell(0).ax().get_xticklabels()  # type: ignore[union-attr]
+    assert [tick.get_text() for tick in labels] == ["1", "3", "7"]
+
+
+def test_categorical_features_keeps_a_source_configuration(
+    regression_context: ExplanationContext,
+) -> None:
+    # The source configures x1 numerically: the configuration is reused as is
+    # and only the drawing becomes categorical.
+    plot = ExplanationGridPlot(
+        regression_context, features="x1", techniques=["PDP"], categorical_features=["x1"]
+    )
+    configuration = plot._feature_configuration("dataset", "x1")
+    assert configuration is regression_context.configuration_context.feature_configurations[0]
+    assert plot._feature_kind("dataset", "x1") is _FeatureKind.CATEGORICAL
+    assert plot.render().panel().cell(0, 0) is not None
+
+
+def test_feature_both_cyclic_and_categorical_raises(regression_context: ExplanationContext) -> None:
+    with pytest.raises(ValueError, match="both cyclic and categorical"):
+        ExplanationGridPlot(
+            regression_context,
+            features="x1",
+            categorical_features=["x1"],
+            cyclic_features={"x1": 6.0},
+        )
+
+
+def test_cyclic_features_build_a_cyclic_kernel() -> None:
+    plot = ExplanationGridPlot(
+        _month_context(), features="mnth", techniques=["l-PDP"], cyclic_features={"mnth": 12}
+    )
+    configuration = plot._feature_configuration("dataset", "mnth")
+    assert isinstance(configuration, _NumericalConfiguration)
+    assert configuration.period == 12.0
+    kernel = plot._feature_context("dataset", "mnth").locality_context.registry.get("kernel")
+    assert isinstance(kernel, _CyclicKernel)
+    assert kernel.periods == (12.0,)
+    # December and January are neighbors: their l-PDP weights to a January
+    # instance are the same as February's.
+    january = _np.array([1.0])
+    assert kernel.locality(january, _np.array([12.0])) == pytest.approx(
+        kernel.locality(january, _np.array([2.0]))
+    )
+
+
+def test_cyclic_l_ice_lines_never_jump_over_clipped_months() -> None:
+    plot = ExplanationGridPlot(
+        _month_context(),
+        features="mnth",
+        techniques=["l-PDP"],
+        cyclic_features={"mnth": 12},
+        distribution=False,
+    ).render()
+    step = 11.0 / 99.0  # the default 100-point grid over [1, 12]
+    jumps = _segment_x_jumps(plot.panel().cell(0, 0).ax())  # type: ignore[union-attr]
+    assert jumps
+    assert max(jumps) <= step + 1e-9
+
+
+def test_cyclic_features_ignored_for_a_source_configuration(
+    regression_context: ExplanationContext,
+) -> None:
+    plot = ExplanationGridPlot(regression_context, features="x1", cyclic_features={"x1": 6.0})
+    configuration = plot._feature_configuration("dataset", "x1")
+    assert isinstance(configuration, _NumericalConfiguration)
+    assert configuration.period is None
+
+
+@pytest.mark.parametrize(
+    ("periods", "error"),
+    [({"x1": 0.0}, ValueError), ({"x1": "12"}, TypeError), (["x1"], TypeError)],
+)
+def test_invalid_cyclic_features_raise(
+    regression_context: ExplanationContext, periods: object, error: type[Exception]
+) -> None:
+    with pytest.raises(error, match="cyclic_features"):
+        ExplanationGridPlot(regression_context, features="x1", cyclic_features=periods)  # type: ignore[arg-type]
+
+
+def test_cyclic_feature_must_be_numeric(string_classification_context: ExplanationContext) -> None:
+    plot = ExplanationGridPlot(
+        string_classification_context, features="island", cyclic_features={"island": 3}
+    )
+    with pytest.raises(ValueError, match="cyclic_features"):
+        plot.render()
+
+
+def test_categorical_smoothing_number_applies_to_every_categorical_feature(
+    string_classification_context: ExplanationContext,
+) -> None:
+    plot = ExplanationGridPlot(
+        string_classification_context, features="island", categorical_smoothing=1 / 6
+    )
+    configuration = plot._feature_configuration("dataset", "island")
+    assert isinstance(configuration, _CategoricalConfiguration)
+    assert configuration.smoothing == pytest.approx(1 / 6)
+    kernel = plot._feature_context("dataset", "island").locality_context.registry.get("kernel")
+    assert isinstance(kernel, _CategoricalKernel)
+    same = kernel.locality(_np.array([0.0]), _np.array([0.0]))
+    other = kernel.locality(_np.array([0.0]), _np.array([1.0]))
+    assert same / other == pytest.approx((5 / 6) / (1 / 12))  # paper Eq. (10)
+
+
+def test_categorical_smoothing_mapping_is_per_feature(
+    string_classification_context: ExplanationContext,
+) -> None:
+    plot = ExplanationGridPlot(
+        string_classification_context,
+        features="island",
+        categorical_smoothing={"island": 0.0, "unplotted": 0.5},
+    )
+    configuration = plot._feature_configuration("dataset", "island")
+    assert isinstance(configuration, _CategoricalConfiguration)
+    assert configuration.smoothing == 0.0
+
+
+def test_categorical_smoothing_defaults_to_library_value(
+    string_classification_context: ExplanationContext,
+) -> None:
+    plot = ExplanationGridPlot(string_classification_context, features="island")
+    configuration = plot._feature_configuration("dataset", "island")
+    assert isinstance(configuration, _CategoricalConfiguration)
+    assert (
+        configuration.smoothing
+        == _CategoricalConfiguration("island", _np.array(["a", "b"])).smoothing
+    )
+
+
+@pytest.mark.parametrize(
+    ("smoothing", "error"),
+    [(-0.1, ValueError), (1.5, ValueError), (True, TypeError), ({"island": "x"}, TypeError)],
+)
+def test_invalid_categorical_smoothing_raises(
+    string_classification_context: ExplanationContext,
+    smoothing: object,
+    error: type[Exception],
+) -> None:
+    with pytest.raises(error, match="categorical_smoothing"):
+        ExplanationGridPlot(
+            string_classification_context,
+            features="island",
+            categorical_smoothing=smoothing,  # type: ignore[arg-type]
+        )
+
+
+def test_categorical_smoothing_above_gamma_bound_raises_on_render(
+    string_classification_context: ExplanationContext,
+) -> None:
+    # 3 categories: lambda must be at most 2/3.
+    plot = ExplanationGridPlot(
+        string_classification_context, features="island", categorical_smoothing=0.9
+    )
+    with pytest.raises(ValueError, match="smoothing"):
+        plot.render()
+
+
+def test_grid_size_default_is_one_hundred_values(
+    string_classification_context: ExplanationContext,
+) -> None:
+    plot = ExplanationGridPlot(string_classification_context, features="x1")
+    values = plot._feature_configuration("dataset", "x1").feature_values
+    assert len(values) == 100
+    assert values[0] == 0.0 and values[-1] == 6.0
+
+
+def test_grid_size_sets_the_number_of_grid_values(
+    string_classification_context: ExplanationContext,
+) -> None:
+    plot = ExplanationGridPlot(string_classification_context, features="x1", grid_size=25)
+    assert len(plot._feature_configuration("dataset", "x1").feature_values) == 25
+
+
+def test_grid_size_constant_column_gives_its_single_value() -> None:
+    dataset = _pd.DataFrame({"c": _np.full(10, 2.0), "x": _np.linspace(0.0, 1.0, 10)})
+    context = ExplanationContext(
+        _ConfigurationContext(
+            _RegressionBase(model=lambda frame: frame["x"].to_numpy(float), dataset=dataset)
+        )
+    )
+    plot = ExplanationGridPlot(context, features="c", grid_size=7, techniques=["PDP"])
+    assert list(plot._feature_configuration("dataset", "c").feature_values) == [2.0]
+    assert plot.render().panel().cell(0, 0) is not None
+
+
+@pytest.mark.parametrize(("size", "error"), [(1, ValueError), (2.5, TypeError), (True, TypeError)])
+def test_invalid_grid_size_raises(
+    regression_context: ExplanationContext, size: object, error: type[Exception]
+) -> None:
+    with pytest.raises(error, match="grid_size"):
+        ExplanationGridPlot(regression_context, features="x1", grid_size=size)  # type: ignore[arg-type]
+
+
+def test_default_grid_makes_every_m_pdp_bin_a_visible_segment(
+    string_classification_context: ExplanationContext,
+) -> None:
+    from fgx.explaining.techniquing._shared import bin_segments
+
+    plot = ExplanationGridPlot(
+        string_classification_context, features="x1", techniques=["m-PDP"]
+    ).render()
+    segments = bin_segments(plot._summary("dataset", "x1", "marginal", None))
+    assert len(segments) > 1
+    assert all(len(xs) >= 2 for xs, _ in segments)
+
+
+# ---------------------------------------------------------------------------
+# Localities
+# ---------------------------------------------------------------------------
+
+
+def test_source_context_studying_the_feature_is_reused(
+    regression_context: ExplanationContext,
+) -> None:
+    base = regression_context.configuration_context.base_configuration
+    single = ExplanationContext(
+        _ConfigurationContext(
+            base, [_NumericalConfiguration.from_default(base.dataset, "x1", n_points=30)]
+        )
+    )
+    custom = _GaussianKernel(_Bandwidth.from_value(4.0))
+    single.locality_context.registry.remove("kernel")
+    single.locality_context.register("kernel", custom)
+    single.prediction_context.predictions()  # cached before plotting
+
+    plot = ExplanationGridPlot(single, features="x1", techniques=["l-PDP"]).render()
+
+    context = plot._feature_context("dataset", "x1")
+    assert context is single
+    assert context.locality_context.registry.get("kernel") is custom
+
+
+def test_localities_override_on_a_reused_context_does_not_modify_it(
+    regression_context: ExplanationContext,
+) -> None:
+    base = regression_context.configuration_context.base_configuration
+    single = ExplanationContext(
+        _ConfigurationContext(
+            base, [_NumericalConfiguration.from_default(base.dataset, "x1", n_points=30)]
+        )
+    )
+    original = single.locality_context.registry.get("kernel")
+    override = _GaussianKernel(_Bandwidth.from_value(0.25))
+
+    plot = ExplanationGridPlot(
+        single, features="x1", techniques=["l-PDP"], localities={"kernel": override}
+    ).render()
+
+    context = plot._feature_context("dataset", "x1")
+    assert context is not single
+    assert context.prediction_context is single.prediction_context
+    assert context.locality_context.registry.get("kernel") is override
+    assert single.locality_context.registry.get("kernel") is original
+
+
+def test_localities_per_feature_override_wins(regression_context: ExplanationContext) -> None:
+    shared = _GaussianKernel(_Bandwidth.from_value(1.0))
+    x2_only = _GaussianKernel(_Bandwidth.from_value(0.04))
+    plot = ExplanationGridPlot(
+        regression_context,
+        features=["x1", "x2"],
+        techniques=["l-PDP"],
+        localities={"kernel": shared, "x2": {"kernel": x2_only}},
+    ).render()
+    registry_x1 = plot._feature_context("dataset", "x1").locality_context.registry
+    registry_x2 = plot._feature_context("dataset", "x2").locality_context.registry
+    assert registry_x1.get("kernel") is shared
+    assert registry_x2.get("kernel") is x2_only
+
+
+def test_localities_of_unknown_dimension_are_accepted(
+    regression_context: ExplanationContext,
+) -> None:
+    from fgx.mathing.localiting import UniformLocality
+
+    plot = ExplanationGridPlot(
+        regression_context, features="x1", localities={"flat": UniformLocality()}
+    )
+    assert plot._feature_context("dataset", "x1").locality_context.registry.contains("flat")
+
+
+@pytest.mark.parametrize(
+    ("localities", "error"),
+    [
+        ({"kernel": _GaussianKernel(_Bandwidth.from_diagonal([1.0, 1.0]))}, ValueError),
+        ({"x1": {"kernel": _GaussianKernel(_Bandwidth.from_diagonal([1.0, 1.0]))}}, ValueError),
+        ({"kernel": 1.0}, TypeError),
+        ({"x1": {"kernel": "gauss"}}, TypeError),
+    ],
+)
+def test_invalid_localities_raise(
+    regression_context: ExplanationContext, localities: object, error: type[Exception]
+) -> None:
+    with pytest.raises(error, match="localities"):
+        ExplanationGridPlot(regression_context, features="x1", localities=localities)  # type: ignore[arg-type]
+
+
+# ---------------------------------------------------------------------------
+# NaN gaps, caching and plotly size
+# ---------------------------------------------------------------------------
+
+
+def test_unsupported_values_are_gaps_not_the_pdp(gap_context: ExplanationContext) -> None:
+    compact = _EpanechnikovKernel(_Bandwidth.from_value(0.3**2))
+    plot = ExplanationGridPlot(
+        gap_context,
+        features="x1",
+        techniques=["l-PDP", "l-PDP-std", "m-PDP"],
+        localities={"kernel": compact},
+        distribution_reliability=True,
+    ).render()
+    curve = plot._summary("dataset", "x1", "kernel", None).pdp_curve()
+    unsupported = (curve.x > 2.0) & (curve.x < 3.0)
+    assert _np.isnan(curve.y[unsupported]).all()
+    # No l-PDP / l-ICE segment is drawn inside the data gap.
+    axes = plot.panel().cell(0, 0).ax()  # type: ignore[union-attr]
+    for collection in axes.collections:
+        for segment in collection.get_segments():
+            middle = _np.asarray(segment)[:, 0].mean()
+            assert not 2.0 < middle < 3.0
+
+
+def test_m_pdp_gap_on_empty_bins(gap_context: ExplanationContext) -> None:
+    plot = ExplanationGridPlot(
+        gap_context, features="x1", techniques=["m-PDP"], distribution=False
+    ).render()
+    curve = plot._summary("dataset", "x1", "marginal", None).pdp_curve()
+    assert _np.isnan(curve.y).any()
+    line = plot.panel().cell(0, 0).ax().lines[0]  # type: ignore[union-attr]
+    xdata = _np.asarray(line.get_xdata(), dtype=float)
+    ydata = _np.asarray(line.get_ydata(), dtype=float)
+    inside = (xdata > 2.0) & (xdata < 3.0)
+    assert inside.any()
+    assert _np.isnan(ydata[inside]).all()  # the empty bins are a gap
+    assert _np.isfinite(ydata[xdata < 0.9]).all()
+
+
+@pytest.mark.plotly
+def test_unsupported_values_are_gaps_on_plotly(gap_context: ExplanationContext) -> None:
+    pytest.importorskip("plotly")
+    compact = _EpanechnikovKernel(_Bandwidth.from_value(0.3**2))
+    plot = ExplanationGridPlot(
+        gap_context,
+        features="x1",
+        techniques=["l-PDP-std", "m-PDP"],
+        localities={"kernel": compact},
+        backend="plotly",
+    ).render()
+    for trace in plot.figure.data:
+        if trace.x is None or trace.y is None or trace.type != "scatter":
+            continue
+        xs = _np.asarray([_np.nan if value is None else value for value in trace.x], dtype=float)
+        ys = _np.asarray([_np.nan if value is None else value for value in trace.y], dtype=float)
+        drawn = _np.isfinite(xs) & _np.isfinite(ys)
+        # A polyline may jump over the gap only through a NaN separator.
+        inside = drawn & (xs > 2.0) & (xs < 3.0)
+        assert not inside.any()
+
+
+def test_reference_predictions_are_computed_once() -> None:
+    calls: list[int] = []
+    context = _month_context(calls)
+    ExplanationGridPlot(
+        context, features=["mnth", "temp"], techniques=["raw", "PDP", "l-PDP", "all"]
+    ).render()
+    # Full-dataset (120-row) predictions: one call; the rest are the two grids.
+    assert calls.count(120) == 1
+    assert sorted(set(calls)) == [120, 120 * 100]
+
+
+def test_summaries_are_cached_per_locality_and_class(
+    classification_context: ExplanationContext,
+) -> None:
+    plot = ExplanationGridPlot(classification_context, features="x1")
+    first = plot._summary("dataset", "x1", "kernel", None)
+    assert plot._summary("dataset", "x1", "kernel", None) is first
+    assert plot._summary("dataset", "x1", "kernel", "class_1") is not first
+
+
+@pytest.mark.plotly
+def test_plotly_default_figure_size_matches_cells(regression_context: ExplanationContext) -> None:
+    pytest.importorskip("plotly")
+    plot = ExplanationGridPlot(
+        regression_context, features=["x1", "x2"], techniques=["PDP", "l-PDP"], backend="plotly"
+    )
+    layout = plot.figure.layout
+    assert layout.width == 800  # 2 columns x 4 in x 100 px
+    assert layout.height == round((2 + 0.35) * 2.4 * 100)
+
+
+# ---------------------------------------------------------------------------
+# Class selection, band mode and name validation
+# ---------------------------------------------------------------------------
+
+
+def test_integer_class_selector_picks_the_same_class_everywhere(
+    classification_context: ExplanationContext,
+) -> None:
+    plot = ExplanationGridPlot(
+        classification_context, features="x1", techniques=["raw", "PDP"], class_selector=1
+    ).render()
+    base = classification_context.configuration_context.base_configuration
+    expected = base.get_real_predictions()["class_1"]
+    _np.testing.assert_allclose(plot._raw_data("dataset", "x1").y, expected)
+    curve = plot._summary("dataset", "x1", "uniform", None).pdp_curve()
+    assert curve.y[-1] > curve.y[0]  # class_1 probability rises with x1
+
+
+@pytest.mark.parametrize(("selector", "error"), [("nope", ValueError), (5, ValueError)])
+def test_invalid_class_selector_raises_on_render(
+    classification_context: ExplanationContext, selector: object, error: type[Exception]
+) -> None:
+    plot = ExplanationGridPlot(
+        classification_context,
+        features="x1",
+        techniques=["PDP"],
+        class_selector=selector,  # type: ignore[arg-type]
+    )
+    with pytest.raises(error, match="class_selector"):
+        plot.render()
+
+
+def test_band_mode_is_passed_to_band_techniques(regression_context: ExplanationContext) -> None:
+    minmax = ExplanationGridPlot(
+        regression_context, features="x1", techniques=["l-PDP-std"], band_mode="minmax"
+    )
+    explicit = ExplanationGridPlot(
+        regression_context,
+        features="x1",
+        techniques=[("l-PDP-std", {"band_mode": "std"})],
+        band_mode="minmax",
+    )
+    technique = minmax._registry.get("l-PDP-std")
+    assert minmax._cell_params(technique, "l-PDP-std") == {"band_mode": "minmax"}
+    assert explicit._cell_params(technique, "l-PDP-std") == {"band_mode": "std"}
+    assert minmax._cell_params(minmax._registry.get("raw"), "raw") is None
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "match"),
+    [
+        ({"techniques": ["lPDP "]}, "unknown technique"),
+        ({"features": "nope"}, "not in dataset"),
+        ({"backend": "svg"}, "backend"),
+        ({"band_mode": "iqr"}, "band_mode"),
+        ({"rows": "class"}, "rows"),
+    ],
+)
+def test_invalid_names_raise_on_construction(
+    regression_context: ExplanationContext, kwargs: dict[str, object], match: str
+) -> None:
+    arguments: dict[str, object] = {"features": "x1", **kwargs}
+    with pytest.raises(ValueError, match=match):
+        ExplanationGridPlot(regression_context, **arguments)  # type: ignore[arg-type]
+
+
+# ---------------------------------------------------------------------------
+# Distribution row: K in count units, categorical bars, shared y on plotly
+# ---------------------------------------------------------------------------
+
+
+def test_reliability_line_is_in_count_units_with_the_kernel(
+    regression_context: ExplanationContext,
+) -> None:
+    plot = ExplanationGridPlot(
+        regression_context, features="x1", techniques=["PDP"], distribution_reliability=True
+    )
+    x, values, units = plot._reliability_curve("dataset", "x1")
+    summary = plot._summary("dataset", "x1", "kernel", None)
+    assert units == "count"
+    _np.testing.assert_allclose(values, summary.normalization_factor())
+    assert x.shape == values.shape
+
+
+def test_reliability_line_is_relative_without_a_kernel(
+    regression_context: ExplanationContext,
+) -> None:
+    from fgx.mathing.localiting.marginalizing import MarginalLocality
+
+    marginal = MarginalLocality(
+        [_np.linspace(0.0, 6.0, 4)], dimension_independence="multiplication"
+    )
+    plot = ExplanationGridPlot(
+        regression_context,
+        features="x1",
+        techniques=["PDP"],
+        distribution_reliability=True,
+        localities={"kernel": marginal},
+    ).render()
+    _, values, units = plot._reliability_curve("dataset", "x1")
+    assert units == "relative"
+    assert float(_np.max(values)) == pytest.approx(1.0)
+
+
+@pytest.mark.plotly
+def test_distribution_shared_y_plotly(regression_context: ExplanationContext) -> None:
+    pytest.importorskip("plotly")
+    plot = ExplanationGridPlot(
+        regression_context,
+        features=["x1", "x2"],
+        techniques=["PDP"],
+        distribution_shared_y=True,
+        backend="plotly",
+    )
+    layout = plot.figure.layout
+    assert layout.yaxis3.range == layout.yaxis4.range
+    assert layout.yaxis3.range[1] > 0.0
+
+
+# ---------------------------------------------------------------------------
+# Paper styling: panel labels, column titles, single legend
+# ---------------------------------------------------------------------------
+
+
+def test_panel_labels_true_letters_every_row(regression_context: ExplanationContext) -> None:
+    plot = ExplanationGridPlot(
+        regression_context, features="x1", techniques=["raw", "PDP"], panel_labels=True
+    ).render()
+    panel = plot.panel()
+    labels = [
+        panel.cell(0, 0).ax().get_ylabel(),  # type: ignore[union-attr]
+        panel.cell(1, 0).ax().get_ylabel(),  # type: ignore[union-attr]
+        panel.distribution_cell(0).ax().get_ylabel(),  # type: ignore[union-attr]
+    ]
+    assert labels == ["a)", "b)", "c)"]
+    assert panel.cell(0, 0).ax().yaxis.label.get_rotation() == 0.0  # type: ignore[union-attr]
+
+
+def test_panel_labels_custom_texts_and_title_size(regression_context: ExplanationContext) -> None:
+    plot = ExplanationGridPlot(
+        regression_context,
+        features="x1",
+        techniques=["PDP"],
+        distribution=False,
+        panel_labels=["(i)"],
+        title_font_size=21.0,
+    ).render()
+    label = plot.panel().cell(0, 0).ax().yaxis.label  # type: ignore[union-attr]
+    assert label.get_text() == "(i)"
+    assert label.get_fontsize() == 21.0
+
+
+def test_panel_labels_off_by_default_keeps_row_labels(
+    regression_context: ExplanationContext,
+) -> None:
+    plot = ExplanationGridPlot(regression_context, features="x1", techniques=["PDP"]).render()
+    assert plot.panel().cell(0, 0).ax().get_ylabel() == "PDP"  # type: ignore[union-attr]
+    assert plot.panel().distribution_cell(0).ax().get_ylabel() == ""  # type: ignore[union-attr]
+
+
+@pytest.mark.parametrize(
+    ("labels", "error"), [(["a)"], ValueError), ("ab", TypeError), ([1, 2, 3, 4], TypeError)]
+)
+def test_invalid_panel_labels_raise(
+    regression_context: ExplanationContext, labels: object, error: type[Exception]
+) -> None:
+    with pytest.raises(error, match="panel_labels"):
+        ExplanationGridPlot(regression_context, features="x1", panel_labels=labels)  # type: ignore[arg-type]
+
+
+def test_column_titles_on_top_cells(regression_context: ExplanationContext) -> None:
+    plot = ExplanationGridPlot(
+        regression_context,
+        features=["x1", "x2"],
+        techniques=["PDP", "l-PDP"],
+        column_titles=["First", r"\textbf{Second}"],
+    ).render()
+    panel = plot.panel()
+    assert panel.cell(0, 0).ax().get_title() == "First"  # type: ignore[union-attr]
+    assert panel.cell(0, 1).ax().get_title() == r"$\mathbf{Second}$"  # type: ignore[union-attr]
+    assert panel.cell(1, 0).ax().get_title() == ""  # type: ignore[union-attr]
+
+
+def test_column_titles_follow_the_column_dimension(regression_context: ExplanationContext) -> None:
+    plot = ExplanationGridPlot(
+        regression_context,
+        features=["x1", "x2"],
+        techniques=["PDP", "l-PDP"],
+        rows="feature",
+        cols="technique",
+        column_titles=["PDP", "l-PDP"],
+    ).render()
+    assert plot.panel().cell(0, 1).ax().get_title() == "l-PDP"  # type: ignore[union-attr]
+
+
+@pytest.mark.parametrize(("titles", "error"), [(["only one"], ValueError), ("x", TypeError)])
+def test_invalid_column_titles_raise(
+    regression_context: ExplanationContext, titles: object, error: type[Exception]
+) -> None:
+    with pytest.raises(error, match="column_titles"):
+        ExplanationGridPlot(
+            regression_context,
+            features=["x1", "x2"],
+            column_titles=titles,  # type: ignore[arg-type]
+        )
+
+
+def test_legend_cell_keeps_one_legend_with_every_class(
+    string_classification_context: ExplanationContext,
+) -> None:
+    plot = ExplanationGridPlot(
+        string_classification_context,
+        features=["x1", "island"],
+        techniques=["class-dist", "PDP-class", "l-PDP-class"],
+        legend_cell=(0, -1),
+        legend_font_size=11.0,
+    ).render()
+    figure = plot.figure
+    legends = [axes.get_legend() for axes in figure.get_axes() if axes.get_legend() is not None]
+    assert len(legends) == 1
+    kept = plot.panel().cell(0, 1).ax().get_legend()  # type: ignore[union-attr]
+    assert kept is legends[0]
+    assert [text.get_text() for text in kept.get_texts()] == ["Adelie", "Chinstrap", "Gentoo"]
+    assert all(text.get_fontsize() == 11.0 for text in kept.get_texts())
+
+
+def test_legend_cell_none_keeps_each_cell_legend(
+    string_classification_context: ExplanationContext,
+) -> None:
+    plot = ExplanationGridPlot(
+        string_classification_context,
+        features=["x1", "island"],
+        techniques=["class-dist", "PDP-class"],
+    ).render()
+    legends = [axes for axes in plot.figure.get_axes() if axes.get_legend() is not None]
+    assert len(legends) >= 2
+
+
+def test_legend_cell_without_labelled_series_draws_no_legend(
+    regression_context: ExplanationContext,
+) -> None:
+    plot = ExplanationGridPlot(
+        regression_context, features="x1", techniques=["PDP"], legend_cell=(0, 0)
+    ).render()
+    assert all(axes.get_legend() is None for axes in plot.figure.get_axes())
+
+
+@pytest.mark.parametrize(
+    ("cell", "error"), [((3, 0), ValueError), ((0, -2), ValueError), ((0,), TypeError)]
+)
+def test_invalid_legend_cell_raises(
+    regression_context: ExplanationContext, cell: object, error: type[Exception]
+) -> None:
+    with pytest.raises(error, match="legend_cell"):
+        ExplanationGridPlot(
+            regression_context,
+            features="x1",
+            techniques=["PDP"],
+            legend_cell=cell,  # type: ignore[arg-type]
+        )
+
+
+@pytest.mark.plotly
+def test_plotly_panel_labels_titles_and_legend(
+    string_classification_context: ExplanationContext,
+) -> None:
+    pytest.importorskip("plotly")
+    plot = ExplanationGridPlot(
+        string_classification_context,
+        features=["x1", "island"],
+        techniques=["class-dist", "l-PDP-class"],
+        backend="plotly",
+        panel_labels=True,
+        column_titles=["Length", "Island"],
+        legend_cell=(0, -1),
+        title_font_size=17.0,
+    )
+    layout = plot.figure.layout
+    texts = [annotation.text for annotation in layout.annotations]
+    assert texts == ["a)", "b)", "c)", "Length", "Island"]
+    assert all(annotation.font.size == 17.0 for annotation in layout.annotations)
+    top_right = plot.figure.get_subplot(1, 2)
+    assert layout.legend.x == pytest.approx(top_right.xaxis.domain[1])
+    assert layout.legend.y == pytest.approx(top_right.yaxis.domain[1])
+    names = {trace.name for trace in plot.figure.data if trace.showlegend}
+    assert names == {"Adelie", "Chinstrap", "Gentoo"}
+
+
+def test_title_font_size_must_be_positive(regression_context: ExplanationContext) -> None:
+    with pytest.raises(ValueError, match="title_font_size"):
+        ExplanationGridPlot(regression_context, features="x1", title_font_size=0.0)
+
+
+# ---------------------------------------------------------------------------
+# Export: figure, to_bytes, save
+# ---------------------------------------------------------------------------
+
+
+def test_figure_is_the_matplotlib_figure(regression_context: ExplanationContext) -> None:
+    from matplotlib.figure import Figure
+
+    plot = ExplanationGridPlot(regression_context, features="x1", techniques=["PDP"])
+    figure = plot.figure  # renders lazily
+    assert isinstance(figure, Figure)
+    assert figure is plot.panel().cell(0, 0).ax().get_figure()  # type: ignore[union-attr]
+
+
+@pytest.mark.plotly
+def test_figure_is_the_plotly_figure(regression_context: ExplanationContext) -> None:
+    go = pytest.importorskip("plotly.graph_objects")
+    plot = ExplanationGridPlot(
+        regression_context, features="x1", techniques=["PDP"], backend="plotly"
+    )
+    assert isinstance(plot.figure, go.Figure)
+    assert plot.figure is plot.figure  # one merged figure
+
+
+@pytest.mark.parametrize(
+    ("fmt", "head"), [("png", b"\x89PNG"), ("SVG", b"<?xml"), (".pdf", b"%PDF")]
+)
+def test_to_bytes_matplotlib(regression_context: ExplanationContext, fmt: str, head: bytes) -> None:
+    data = ExplanationGridPlot(regression_context, features="x1", techniques=["PDP"]).to_bytes(fmt)
+    assert data.startswith(head)
+
+
+def test_to_bytes_passes_backend_options(regression_context: ExplanationContext) -> None:
+    plot = ExplanationGridPlot(regression_context, features="x1", techniques=["PDP"])
+    assert len(plot.to_bytes("png", dpi=40)) < len(plot.to_bytes("png", dpi=120))
+
+
+@pytest.mark.plotly
+def test_to_bytes_plotly_html_and_json(regression_context: ExplanationContext) -> None:
+    pytest.importorskip("plotly")
+    plot = ExplanationGridPlot(
+        regression_context, features="x1", techniques=["PDP"], backend="plotly"
+    )
+    html = plot.to_bytes("html", include_plotlyjs="cdn")
+    assert b"<html>" in html and b"plotly" in html
+    assert plot.to_bytes("json").startswith(b"{")
+
+
+def test_to_bytes_unsupported_format_raises(regression_context: ExplanationContext) -> None:
+    plot = ExplanationGridPlot(regression_context, features="x1", techniques=["PDP"])
+    with pytest.raises(ValueError, match="format"):
+        plot.to_bytes("docx")
+
+
+def test_save_accepts_a_path(regression_context: ExplanationContext, tmp_path: object) -> None:
+    from pathlib import Path
+
+    target = Path(str(tmp_path)) / "grid.svg"
+    ExplanationGridPlot(regression_context, features="x1", techniques=["PDP"]).save(target)
+    assert target.read_bytes().startswith(b"<?xml")
+    _plt.close("all")
+
+
+def test_reliability_line_matches_numpy_normalization_factor(
+    regression_context: ExplanationContext,
+) -> None:
+    """Over density bars the K line is K / N: the paper's KDE of x_S (paper Eq. (6), |S| = 1)."""
+    plot = ExplanationGridPlot(
+        regression_context,
+        features="x2",
+        techniques=["PDP"],
+        distribution_pdf=True,
+        distribution_reliability=True,
+    ).render()
+    data = regression_context.configuration_context.base_configuration.dataset["x2"].to_numpy(float)
+    n = data.size
+    # Paper Silverman rule for |S| = 1: h = (4 / (3 N))^(1/5) sigma (ddof=1).
+    h = (4.0 / (3.0 * n)) ** (1.0 / 5.0) * data.std(ddof=1)
+    line = plot.panel().distribution_cell(0).ax().lines[-1]  # type: ignore[union-attr]
+    x = _np.asarray(line.get_xdata(), dtype=float)
+    k = _np.exp(-0.5 * ((x[:, None] - data[None, :]) / h) ** 2).sum(axis=1)
+    k /= h * _np.sqrt(2.0 * _np.pi)  # K_{x_S} = sum_i K_h(x_S - x_S^(i)) ~= N p(x_S)
+    _np.testing.assert_allclose(line.get_ydata(), k / n, rtol=1e-10)

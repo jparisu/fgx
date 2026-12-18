@@ -71,3 +71,163 @@ def test_render_accepts_pdf_kernel_param() -> None:
     )
 
     assert len(canvas.ax().lines) >= 1
+
+
+# ---------------------------------------------------------------------------
+# Categories, normalization-factor (K) units and NaN safety
+# ---------------------------------------------------------------------------
+
+from fgx.coring.summarizing import FeatureKind  # noqa: E402
+
+
+def _canvas() -> MatplotlibCanvas:
+    import matplotlib.pyplot as plt
+
+    _, ax = plt.subplots()
+    return MatplotlibCanvas(ax)
+
+
+def _bar_heights(canvas: MatplotlibCanvas) -> list[float]:
+    return [float(patch.get_height()) for patch in canvas.ax().patches]
+
+
+def _line_y(canvas: MatplotlibCanvas) -> np.ndarray:
+    return np.asarray(canvas.ax().lines[-1].get_ydata(), dtype=float)
+
+
+def test_categories_param_orders_the_bars() -> None:
+    canvas = _canvas()
+    values = ["b", "a", "b", "c", "b"]
+    FeatureDistributionBox().render(
+        values,
+        canvas,
+        "matplotlib",
+        feature_kind=FeatureKind.CATEGORICAL,
+        params={"categories": ["c", "b", "a"]},
+    )
+    heights = [height for height in _bar_heights(canvas) if height > 0.0]
+    assert heights == [1.0, 3.0, 1.0]  # c, b, a
+
+
+def test_categories_default_to_sorted_observed_values() -> None:
+    codes, edges = FeatureDistributionBox._as_numeric(
+        ["z", "x", "y", "x"], FeatureKind.CATEGORICAL, "auto"
+    )
+    np.testing.assert_array_equal(codes, [2.0, 0.0, 1.0, 0.0])
+    assert len(edges) == 2 * 3
+
+
+def test_categories_drop_values_that_are_not_categories() -> None:
+    codes, edges = FeatureDistributionBox._as_numeric(
+        ["a", "zzz", "a"], FeatureKind.CATEGORICAL, "auto", 0.8, ["a", "b"]
+    )
+    np.testing.assert_array_equal(codes, [0.0, 0.0])
+    assert edges == pytest.approx([-0.4, 0.4, 0.6, 1.4])
+
+
+def test_reliability_relative_peak_reaches_tallest_bar() -> None:
+    canvas = _canvas()
+    data = [0.0, 0.1, 0.2, 1.0, 2.0]
+    FeatureDistributionBox().render(
+        data,
+        canvas,
+        "matplotlib",
+        params={"bins": [0.0, 1.0, 2.0], "reliability": ([0.0, 1.0, 2.0], [0.5, 1.0, 0.25])},
+    )
+    assert float(_line_y(canvas).max()) == pytest.approx(3.0)  # tallest bar: 3 counts
+
+
+def test_reliability_relative_with_density_bars_uses_the_drawn_heights() -> None:
+    canvas = _canvas()
+    data = [0.0, 0.1, 0.2, 1.0, 2.0]
+    FeatureDistributionBox().render(
+        data,
+        canvas,
+        "matplotlib",
+        params={
+            "bins": [0.0, 1.0, 2.0],
+            "pdf": True,
+            "reliability": ([0.0, 1.0], [1.0, 0.5]),
+            "reliability_fill": False,
+        },
+    )
+    # The KDE line is drawn first; the K line peak equals the tallest density bar.
+    assert float(_line_y(canvas).max()) == pytest.approx(3.0 / 5.0)
+
+
+def test_reliability_count_units_are_expected_bin_counts() -> None:
+    canvas = _canvas()
+    data = [0.0, 0.5, 1.0, 1.5, 1.5, 3.5]
+    k_values = np.array([2.0, 4.0, 1.0])  # K ~= N p(x)
+    FeatureDistributionBox().render(
+        data,
+        canvas,
+        "matplotlib",
+        params={
+            "bins": [0.0, 1.0, 2.0, 4.0],  # widths 1, 1, 2
+            "reliability": ([0.5, 1.5, 3.0], k_values),
+            "reliability_units": "count",
+            "reliability_fill": False,
+        },
+    )
+    np.testing.assert_allclose(_line_y(canvas), [2.0, 4.0, 2.0])  # K times the bin width
+
+
+def test_reliability_count_units_over_density_bars_are_densities() -> None:
+    canvas = _canvas()
+    data = [0.0, 0.5, 1.0, 1.5]
+    FeatureDistributionBox().render(
+        data,
+        canvas,
+        "matplotlib",
+        params={
+            "bins": [0.0, 1.0, 2.0],
+            "pdf": True,
+            "reliability": ([0.5, 1.5], [2.0, 4.0]),
+            "reliability_units": "count",
+            "reliability_fill": False,
+        },
+    )
+    np.testing.assert_allclose(_line_y(canvas), [0.5, 1.0])  # K / N
+
+
+def test_reliability_with_nan_values_keeps_finite_axis_range() -> None:
+    canvas = _canvas()
+    FeatureDistributionBox().render(
+        [0.0, 1.0, 2.0],
+        canvas,
+        "matplotlib",
+        params={"reliability": ([0.0, 1.0, 2.0], [np.nan, 1.0, np.nan])},
+    )
+    low, high = canvas.ax().get_ylim()
+    assert np.isfinite(low) and np.isfinite(high) and high > 0.0
+
+
+def test_invalid_reliability_units_raise() -> None:
+    with pytest.raises(ValueError, match="reliability_units"):
+        FeatureDistributionBox().render(
+            [0.0, 1.0],
+            _canvas(),
+            "matplotlib",
+            params={"reliability": ([0.0], [1.0]), "reliability_units": "percent"},
+        )
+
+
+@pytest.mark.plotly
+def test_plotly_range_ignores_nan_reliability() -> None:
+    go = pytest.importorskip("plotly.graph_objects")
+    from fgx.visualizing.elementing.canvasing import PlotlyCanvas
+
+    canvas = PlotlyCanvas(go.Figure())
+    FeatureDistributionBox().render(
+        [0.0, 1.0, 1.5, 2.0],
+        canvas,
+        "plotly",
+        params={
+            "bins": [0.0, 1.0, 2.0],
+            "reliability": ([0.0, 1.0, 2.0], [np.nan, 4.0, 2.0]),
+            "reliability_units": "count",
+            "top_space_factor": 0.5,
+        },
+    )
+    assert canvas.fig().layout.yaxis.range == (0.0, 8.0)  # max K line 4 x width 1, 50% headroom

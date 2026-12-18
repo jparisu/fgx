@@ -15,6 +15,7 @@ class LocalPDPTechnique(ExpectationTechnique):
     """
 
     def __init__(self) -> None:
+        """Set the l-PDP locality ('kernel') and palette."""
         super().__init__(
             locality="kernel",
             ice_color="mediumseagreen",
@@ -23,6 +24,11 @@ class LocalPDPTechnique(ExpectationTechnique):
         )
 
     def default_params(self) -> dict[str, Any]:
+        """Return the default render style (reliability-width mean, width-mode l-ICE).
+
+        Returns:
+            The style keys and their default values.
+        """
         style = super().default_params()
         style["reliability_width"] = True
         style["ice_mode"] = "width"

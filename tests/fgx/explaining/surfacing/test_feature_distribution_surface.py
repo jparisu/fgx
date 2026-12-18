@@ -68,8 +68,10 @@ def test_surface_render_matplotlib_layer_counts() -> None:
     matplotlib.pyplot.close(figure)
 
 
+@pytest.mark.plotly
 def test_surface_render_plotly_trace_count() -> None:
-    canvas = PlotlyCanvas(__import__("plotly.graph_objects", fromlist=["Figure"]).Figure())
+    go = pytest.importorskip("plotly.graph_objects")
+    canvas = PlotlyCanvas(go.Figure())
     context = _context()
     explanation = context.generate("kernel")
     summary = ExplanationSummary(explanation, "x1")
@@ -147,7 +149,9 @@ def test_facade_matplotlib_renders(technique: str) -> None:
     matplotlib.pyplot.close(canvas.ax().get_figure())
 
 
+@pytest.mark.plotly
 def test_facade_plotly_renders() -> None:
+    pytest.importorskip("plotly")
     plot = FeatureDistributionSurfacePlot(
         _context(), "x1", technique="l-PDP", backend="plotly"
     ).render()
@@ -202,3 +206,135 @@ def test_surface_caps_ridges_on_fine_grid() -> None:
     # 12 subsampled ridge areas (+ ground scatter + wall area); not 40 values.
     assert len(axes.collections) == 12 + 2
     matplotlib.pyplot.close(figure)
+
+
+# ---------------------------------------------------------------------------
+# Unsupported feature values, context reuse and export
+# ---------------------------------------------------------------------------
+
+
+def _gap_context(calls: list[int] | None = None) -> ExplanationContext:
+    x1 = np.concatenate([np.linspace(0.0, 1.0, 30), np.linspace(4.0, 5.0, 30)])
+    dataset = pd.DataFrame({"x1": x1, "x2": np.tile(np.linspace(-1.0, 1.0, 30), 2)})
+
+    def model(frame: pd.DataFrame) -> np.ndarray:
+        if calls is not None:
+            calls.append(len(frame))
+        return np.sin(frame["x1"].to_numpy(float)) + frame["x2"].to_numpy(float)
+
+    return ExplanationContext(
+        ConfigurationContext(RegressionBaseConfiguration(model=model, dataset=dataset))
+    )
+
+
+def _render(context: ExplanationContext, locality: str, n_ridges: int) -> MatplotlibCanvas:
+    figure = matplotlib.pyplot.figure()
+    canvas = MatplotlibCanvas(figure.add_subplot(projection="3d"))
+    single = ExplanationContext(
+        ConfigurationContext(
+            context.configuration_context.base_configuration,
+            [
+                NumericalFeatureConfiguration.from_default(
+                    context.configuration_context.base_configuration.dataset, "x1", n_points=51
+                )
+            ],
+        )
+    )
+    explanation = single.generate(locality)
+    summary = ExplanationSummary(explanation, "x1")
+    raw_x = single.configuration_context.base_configuration.dataset["x1"].to_numpy(float)
+    FeatureDistributionSurface().render(
+        explanation,
+        summary,
+        raw_x,
+        np.sin(raw_x),
+        canvas,
+        "matplotlib",
+        params={"n_ridges": n_ridges, "show_wall": False},
+    )
+    return canvas
+
+
+def test_surface_skips_unsupported_ridges() -> None:
+    # Every grid value is a ridge; the empty m-PDP bins between 1 and 4 get none.
+    canvas = _render(_gap_context(), "marginal", 51)
+    explanation_ridges = len(canvas.ax().collections) - 1  # minus the ground scatter
+    assert 0 < explanation_ridges < 51
+    matplotlib.pyplot.close(canvas.ax().get_figure())
+
+
+def test_surface_keeps_every_supported_ridge() -> None:
+    canvas = _render(_gap_context(), "kernel", 51)  # Gaussian weights are never zero
+    assert len(canvas.ax().collections) - 1 == 51
+    matplotlib.pyplot.close(canvas.ax().get_figure())
+
+
+def test_surface_with_no_supported_ridge_draws_ground_layers_only() -> None:
+    from fgx.mathing.localiting.marginalizing import MarginalLocality
+
+    context = _gap_context()
+    single = ExplanationContext(
+        ConfigurationContext(
+            context.configuration_context.base_configuration,
+            [NumericalFeatureConfiguration("x1", np.array([2.0, 2.5, 3.0]))],
+        )
+    )
+    single.locality_context.registry.remove("marginal")
+    single.locality_context.register(
+        "marginal",
+        MarginalLocality([np.array([1.5, 3.5])], dimension_independence="multiplication"),
+    )
+    explanation = single.generate("marginal")
+    summary = ExplanationSummary(explanation, "x1")
+    figure = matplotlib.pyplot.figure()
+    canvas = MatplotlibCanvas(figure.add_subplot(projection="3d"))
+    FeatureDistributionSurface().render(
+        explanation, summary, np.array([0.0]), np.array([0.0]), canvas, "matplotlib"
+    )
+    assert len(canvas.ax().collections) == 2  # ground scatter + empty-K wall
+    matplotlib.pyplot.close(figure)
+
+
+def test_facade_m_pdp_with_empty_bins_renders() -> None:
+    plot = FeatureDistributionSurfacePlot(_gap_context(), "x1", technique="m-PDP").render()
+    assert plot.canvas() is not None
+    matplotlib.pyplot.close(plot.canvas().ax().get_figure())
+
+
+def test_facade_reuses_a_single_feature_source_context() -> None:
+    from fgx.mathing.localiting.kerneling import Bandwidth, GaussianKernel
+
+    context = _context()
+    custom = GaussianKernel(Bandwidth.from_value(9.0))
+    context.locality_context.registry.remove("kernel")
+    context.locality_context.register("kernel", custom)
+    plot = FeatureDistributionSurfacePlot(context, "x1")
+    assert plot._feature_context() is context
+
+
+def test_facade_derives_a_context_for_an_unconfigured_feature() -> None:
+    calls: list[int] = []
+    context = _gap_context(calls)
+    plot = FeatureDistributionSurfacePlot(context, "x2", technique="PDP")
+    derived = plot._feature_context()
+    assert derived is not context
+    assert derived.configuration_context.features_to_study() == ["x2"]
+    plot.render()
+    plot.render()
+    assert calls.count(60) == 1  # reference predictions are cached
+    matplotlib.pyplot.close("all")
+
+
+def test_facade_to_bytes() -> None:
+    plot = FeatureDistributionSurfacePlot(_context(), "x1")
+    assert plot.to_bytes("png").startswith(b"\x89PNG")
+    assert plot.to_bytes("svg").startswith(b"<?xml")
+    with pytest.raises(ValueError):
+        plot.to_bytes("docx")
+    matplotlib.pyplot.close("all")
+
+
+def test_facade_invalid_class_selector_raises() -> None:
+    plot = FeatureDistributionSurfacePlot(_context(), "x1", class_selector="nope")
+    with pytest.raises((KeyError, ValueError)):
+        plot.render()

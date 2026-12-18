@@ -1,0 +1,66 @@
+name: Web app
+
+# Builds the fgx wheel, puts it next to the static app in web/ and publishes
+# web/ to GitHub Pages (https://jparisu.github.io/fgx/).
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build the web app
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Test the web app
+        working-directory: web
+        run: node --test "tests/*.test.mjs"
+      - name: Build the fgx wheel
+        run: |
+          python -m pip install build
+          python -m build --wheel --outdir dist
+      - name: Copy the wheel into web/wheels and write the manifest
+        run: |
+          shopt -s nullglob
+          wheels=(dist/fgx-*.whl)
+          if [ "${#wheels[@]}" -ne 1 ]; then
+            echo "Expected exactly one fgx wheel in dist/, found ${#wheels[@]}." >&2
+            exit 1
+          fi
+          wheel="$(basename "${wheels[0]}")"
+          cp "${wheels[0]}" web/wheels/
+          python -c 'import json, sys; open(sys.argv[2], "w").write(json.dumps({"wheel": sys.argv[1]}) + "\n")' \
+            "$wheel" web/wheels/manifest.json
+          cat web/wheels/manifest.json
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -52,7 +52,12 @@ class PlotlyFigureBuilder(FigureBuilder):
       matplotlib's shared tick formatters;
     - legends: a trace is listed only when it sets ``showlegend=True``, and each
       legend group (the trace's ``legendgroup``, else its ``name``) is listed
-      once; the figure legend is shown only when there is an entry.
+      once; the figure legend is shown only when there is an entry;
+    - box and violin traces stay local to their cell: unless a trace sets them,
+      its ``alignmentgroup`` is the cell, its ``offsetgroup`` its legend group
+      (else its name) and, for a violin, its ``scalegroup`` is the trace itself.
+      Otherwise plotly groups every box/violin of the figure together, and one
+      very narrow violin in any cell would flatten all the others.
 
     As on matplotlib, inner tick labels are hidden (x tick labels on every row
     but the bottom one, y tick labels on every column but the first), the
@@ -141,8 +146,9 @@ def _merge(master: Any, staging: Any, row: int, col: int, legend_keys: set[str])
     traces = list(staging.data)
     if traces:
         master.add_traces(traces, rows=[row] * len(traces), cols=[col] * len(traces))
-        for trace in master.data[-len(traces) :]:
+        for index, trace in enumerate(master.data[-len(traces) :]):
             _resolve_legend(trace, legend_keys)
+            _isolate_distribution_groups(trace, f"cell-{row}-{col}", index)
     layout = staging.layout
     for key in _FIGURE_LAYOUT_KEYS:
         value = layout[key]
@@ -170,6 +176,32 @@ def _resolve_legend(trace: Any, legend_keys: set[str]) -> None:
         trace.showlegend = False
     else:
         legend_keys.add(key)
+
+
+def _isolate_distribution_groups(trace: Any, cell_key: str, index: int) -> None:
+    """Keep the grouping and the width scaling of a box/violin trace inside its cell.
+
+    plotly lays out grouped boxes and violins per ``alignmentgroup`` /
+    ``offsetgroup`` and scales violin widths per ``scalegroup``; left unset,
+    every box/violin trace of the merged figure shares one group, so the slot
+    width depends on the traces of other cells and the narrowest violin of the
+    whole figure sets the width scale of all of them. Values a trace sets are
+    kept.
+
+    Args:
+        trace: A trace already placed in the master figure.
+        cell_key: Identifier of the trace's cell, unique within the figure.
+        index: Position of the trace within its cell.
+    """
+    if trace.type not in ("box", "violin"):
+        return
+    if not trace.alignmentgroup:
+        trace.alignmentgroup = cell_key
+    if not trace.offsetgroup:
+        group = trace.legendgroup or trace.name
+        trace.offsetgroup = str(group) if group else str(index)
+    if trace.type == "violin" and not trace.scalegroup:
+        trace.scalegroup = f"{cell_key}-{index}"
 
 
 def _axis_settings(axis: Any) -> dict[str, Any]:

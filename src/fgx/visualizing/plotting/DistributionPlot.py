@@ -78,7 +78,7 @@ class DistributionPlot(DataPlotter):
         kind: str = "density",
         x: Sequence[float] | None = None,
         n_points: int = 200,
-        rng: RandomGenerator | None = None,
+        rng: RandomGenerator | int | None = None,
         n_samples: int = 1000,
         bins: int | Sequence[float] | str = "auto",
         label: str | None = None,
@@ -90,24 +90,28 @@ class DistributionPlot(DataPlotter):
             distribution: The distribution to render.
             kind: ``"density"`` (default; evaluated from the pdf) or one of the
                 sample kinds (``"histogram"`` / ``"box"`` / ``"violin"``), which
-                require ``rng`` to draw samples.
+                draw ``n_samples`` samples from ``rng``.
             x: Explicit x grid for the density curve; inferred from the 1st/99th
                 percentiles when omitted.
             n_points: Number of density-curve points when ``x`` is inferred.
-            rng: Random generator required for the sampled kinds.
+            rng: Random source of the sampled kinds: a
+                :class:`~fgx.mathing.randoming.RandomGenerator`, an integer seed,
+                or ``None`` for the library default generator (see
+                :func:`fgx.mathing.randoming.set_seed`). Ignored by ``density``.
             n_samples: Number of samples to draw for the sampled kinds.
             bins: Bin specification for a sampled histogram.
             label: Optional label for sampled box/violin kinds.
             params: Optional styling.
 
         Raises:
-            ValueError: If a sampled kind is requested without an ``rng``.
+            ValueError: If ``kind`` is not ``density`` or a supported sample kind.
+            TypeError: If ``rng`` is not a RandomGenerator, an integer or ``None``.
         """
         if kind == "density":
             grid, density = _density_curve(distribution, x, n_points)
             return cls._wrap(AreaUnderCurve(grid, density), AreaParameter, params)
-        if rng is None:
-            raise ValueError(f"kind {kind!r} requires an rng to draw samples")
+        if kind not in _SAMPLE_KIND_PARAMS:
+            raise ValueError(f"Unsupported sample kind: {kind!r}")
         samples = np.asarray(distribution.sample(n_samples, rng), dtype=float).reshape(-1)
         return cls(list(samples), kind=kind, bins=bins, label=label, params=params)
 

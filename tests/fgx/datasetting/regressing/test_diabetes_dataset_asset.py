@@ -33,4 +33,4 @@ def test_diabetes_asset_metadata_credits_efron_et_al() -> None:
 
     assert metadata.name == "diabetes"
     assert "Efron" in metadata.citation
-    assert "to confirm" in metadata.license
+    assert "scikit-learn" in metadata.license

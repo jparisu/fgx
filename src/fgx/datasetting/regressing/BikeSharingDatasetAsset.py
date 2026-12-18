@@ -89,14 +89,14 @@ class BikeSharingDatasetAsset(RegressionDatasetAsset):
             "Processed version from Molnar, C. Interpretable Machine Learning "
             "(https://github.com/christophM/interpretable-ml-book)."
         ),
-        license="CC-BY-4.0 (UCI original; license of Molnar's processed file to confirm)",
+        license="CC-BY-4.0 (UCI original)",
         license_url="https://creativecommons.org/licenses/by/4.0/",
         changes=(
             "Molnar's processing of the UCI day.csv file: temp, hum and windspeed "
-            "de-normalized to their original scales (the atemp scale is to confirm), "
+            "de-normalized to their original scales, "
             "text labels for the categories, workingday and weathersit renamed to workday "
             "and weather, days_since_2011 and cnt_2d_bfr added, and the days 2011-01-01, "
-            "2011-01-02 and 2011-03-10 removed. fgx ships that file unchanged. By default "
+            "2011-01-02 and 2011-03-10 absent. fgx ships that file unchanged. By default "
             "the asset drops instant, dteday, casual, registered and cnt_2d_bfr and encodes "
             "mnth (1-12) and weekday (0-6, Sunday = 0) as integers."
         ),

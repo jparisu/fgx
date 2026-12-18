@@ -31,7 +31,7 @@ class DiabetesDatasetAsset(RegressionDatasetAsset):
             "Efron, B., Hastie, T., Johnstone, I. and Tibshirani, R. (2004). Least angle "
             "regression. Annals of Statistics, 32(2), 407-499."
         ),
-        license="to confirm (distributed with scikit-learn)",
+        license="Distributed with scikit-learn; see the source for its terms",
         changes=(
             "Loaded from scikit-learn, whose features are mean-centered and scaled by "
             "their standard deviation times the square root of the number of samples."

@@ -7,6 +7,7 @@ from fgx.utilizing.imaging import trim_white_borders
 
 # Pillow is an optional dependency (the ``image`` extra); skip the whole module
 # when it is not installed rather than failing to collect.
+pytestmark = pytest.mark.image
 Image = pytest.importorskip("PIL.Image")
 
 

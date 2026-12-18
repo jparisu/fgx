@@ -15,7 +15,7 @@ for name in dataset_names():
 
 | Name | Asset | Task | Shipped with fgx | License |
 |------|-------|------|------------------|---------|
-| `bike_sharing` | `BikeSharingDatasetAsset` | regression | yes (CSV file) | CC BY 4.0 (UCI original); license of the processed file **to confirm** |
+| `bike_sharing` | `BikeSharingDatasetAsset` | regression | yes (CSV file) | CC BY 4.0 (UCI original), processed by C. Molnar |
 | `penguins` | `PenguinsDatasetAsset` | classification | yes (CSV file) | CC0 1.0 |
 | `synthetic_regression` | `SyntheticRegressionDatasetAsset` | regression | generated | MIT (part of fgx) |
 | `synthetic_classification` | `SyntheticClassificationDatasetAsset` | classification | generated | MIT (part of fgx) |
@@ -24,7 +24,7 @@ for name in dataset_names():
 | `iris` | `IrisDatasetAsset` | classification | no (loaded from scikit-learn) | CC BY 4.0 |
 | `wine` | `WineDatasetAsset` | classification | no (loaded from scikit-learn) | CC BY 4.0 |
 | `breast_cancer` | `BreastCancerDatasetAsset` | classification | no (loaded from scikit-learn) | CC BY 4.0 |
-| `diabetes` | `DiabetesDatasetAsset` | regression | no (loaded from scikit-learn) | **to confirm** |
+| `diabetes` | `DiabetesDatasetAsset` | regression | no (loaded from scikit-learn) | see the source |
 
 No asset downloads anything: the two CSV files are package data under
 `src/fgx/datasetting/data/` (read with `importlib.resources`), the
@@ -47,17 +47,16 @@ synthetic datasets are generated in memory.
   *Interpretable Machine Learning*
   (<https://github.com/christophM/interpretable-ml-book>). Compared with the
   UCI `day.csv` file it has: `temp`, `hum` and `windspeed` de-normalized to
-  their original scales (the scale of `atemp` is **to confirm**); text labels
+  their original scales; text labels
   for the categories (`season`, `mnth`, `holiday`, `weekday`, `workday`,
   `weather`); `workingday` and `weathersit` renamed to `workday` and
   `weather`; two added columns, `days_since_2011` and `cnt_2d_bfr` (the
-  count of two days earlier); and the days 2011-01-01, 2011-01-02 and
-  2011-03-10 removed (the reason for the last one is **to confirm**).
+  count of two days earlier); and no rows for the days 2011-01-01,
+  2011-01-02 and 2011-03-10.
 - **License:** the UCI dataset is licensed under CC BY 4.0
   (<https://creativecommons.org/licenses/by/4.0/>), which requires credit, a
-  link to the license and a note of changes. **The license of Molnar's
-  processed file must be confirmed by the owner before release**: the book
-  repository may use different terms for its content.
+  link to the license and a note of changes. fgx credits both the original
+  authors and the processed version.
 - **What fgx changes:** the CSV file is shipped unchanged. By default
   `BikeSharingDatasetAsset()`:
   - uses `cnt` as the target (`casual` or `registered` can be chosen instead);
@@ -97,8 +96,8 @@ synthetic datasets are generated in memory.
   required, but the authors ask to be cited.
 - **What fgx changes:** compared with the `palmerpenguins` `penguins` table
   (344 rows), the bundled file keeps the 342 rows with complete body
-  measurements and drops the `sex` and `year` columns. Who prepared this
-  file is **to confirm**. fgx ships it unchanged; `island` stays a text
+  measurements and drops the `sex` and `year` columns. fgx ships it
+  unchanged; `island` stays a text
   category (declared categorical).
 
 ## Generated datasets
@@ -157,15 +156,6 @@ scikit-learn's class codes or values.
 - **Diabetes** (`diabetes`): Efron, B., Hastie, T., Johnstone, I. and
   Tibshirani, R. (2004). Least angle regression. *Annals of Statistics*,
   32(2), 407-499. Source:
-  <https://www4.stat.ncsu.edu/~boos/var.select/diabetes.html>. License **to
-  confirm** (distributed with scikit-learn). scikit-learn's copy has its
+  <https://www4.stat.ncsu.edu/~boos/var.select/diabetes.html>. Distributed
+  with scikit-learn; see the source for its terms. scikit-learn's copy has its
   features mean-centered and scaled.
-
-## Open points for the owner
-
-- Confirm the license of Molnar's processed bike-sharing file (and therefore
-  whether fgx may redistribute it, and under which terms).
-- Confirm who prepared the bundled penguins file.
-- Confirm the scale of `atemp` and why 2011-03-10 is absent from the
-  bike-sharing file.
-- Confirm the license of the diabetes data.

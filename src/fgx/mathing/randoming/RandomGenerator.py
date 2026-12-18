@@ -46,7 +46,7 @@ class RandomGenerator:
         TypeError: If ``seed`` is neither ``None`` nor an integer.
         ValueError: If ``seed`` is negative.
 
-    Example:
+    Examples:
         >>> rng = RandomGenerator(7)
         >>> again = RandomGenerator(7)
         >>> bool(np.array_equal(rng.rand(3), again.rand(3)))

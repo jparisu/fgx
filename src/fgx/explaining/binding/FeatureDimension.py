@@ -9,4 +9,9 @@ class FeatureDimension(PlotDimension):
     """A dimension whose entries are study-feature names."""
 
     def kind(self) -> str:
+        """Return ``"feature"``.
+
+        Returns:
+            The coordinate kind.
+        """
         return "feature"

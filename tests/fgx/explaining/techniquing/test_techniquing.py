@@ -422,3 +422,333 @@ def test_stacked_categorical_unweighted_requires_raw_probabilities() -> None:
     with pytest.raises(ValueError):
         StackedClassificationTechnique("kernel").render(request, canvas, "matplotlib")
     plt.close(fig)  # type: ignore[arg-type]
+
+
+# ---------------------------------------------------------------------------
+# Positions, categories and markers
+# ---------------------------------------------------------------------------
+
+import pandas as pd  # noqa: E402
+
+from fgx.coring.configuring.basing import (  # noqa: E402
+    ClassificationBaseConfiguration,
+    RegressionBaseConfiguration,
+)
+from fgx.coring.configuring.featuring import CategoricalFeatureConfiguration  # noqa: E402
+from fgx.explaining.techniquing._shared import (  # noqa: E402
+    feature_positions,
+    grouped_class_probabilities,
+    render_markers,
+    resolve_categories,
+    single_point_segments,
+)
+from fgx.visualizing import Color  # noqa: E402
+
+
+def _context_of(
+    dataset: pd.DataFrame, configuration: object, model: object, classes: list[str] | None = None
+) -> ExplanationContext:
+    if classes is None:
+        base = RegressionBaseConfiguration(model=model, dataset=dataset)  # type: ignore[arg-type]
+    else:
+        base = ClassificationBaseConfiguration(model=model, dataset=dataset, class_names=classes)  # type: ignore[arg-type]
+    return ExplanationContext(ConfigurationContext(base, [configuration]))  # type: ignore[list-item]
+
+
+def _month_context() -> ExplanationContext:
+    months = np.tile(np.arange(1.0, 13.0), 5)
+    dataset = pd.DataFrame({"mnth": months, "t": np.linspace(0.0, 1.0, months.size)})
+    configuration = NumericalFeatureConfiguration("mnth", np.arange(1.0, 13.0), period=12.0)
+    return _context_of(dataset, configuration, lambda frame: frame["mnth"].to_numpy(float))
+
+
+def _island_regression_context() -> ExplanationContext:
+    dataset = pd.DataFrame({"island": ["c", "a", "b", "a", "c", "a"], "t": np.arange(6.0)})
+    configuration = CategoricalFeatureConfiguration.from_default(dataset, "island")
+    values = {"a": 1.0, "b": 2.0, "c": 4.0}
+    return _context_of(
+        dataset,
+        configuration,
+        lambda frame: np.array([values[v] for v in frame["island"]]) + frame["t"].to_numpy(float),
+    )
+
+
+def _summary_source(context: ExplanationContext, feature: str) -> SummarySource:
+    kind = (
+        FeatureKind.CATEGORICAL
+        if isinstance(
+            context.configuration_context.feature_configurations[0], CategoricalFeatureConfiguration
+        )
+        else FeatureKind.NUMERICAL
+    )
+
+    def summary_fn(locality: str, class_selector: str | int | None) -> ExplanationSummary:
+        return ExplanationSummary(context.generate(locality), feature, class_selector, kind)
+
+    return SummarySource(summary_fn, list)
+
+
+def test_feature_positions_numerical_and_categorical() -> None:
+    months = _summary_source(_month_context(), "mnth").summary("uniform")
+    np.testing.assert_array_equal(feature_positions(months), np.arange(1.0, 13.0))
+    islands = _summary_source(_island_regression_context(), "island").summary("uniform")
+    np.testing.assert_array_equal(feature_positions(islands), [0.0, 1.0, 2.0])
+
+
+def test_feature_positions_single_value_and_string_values() -> None:
+    dataset = pd.DataFrame({"g": ["only"] * 3, "t": np.arange(3.0)})
+    context = _context_of(
+        dataset,
+        CategoricalFeatureConfiguration.from_default(dataset, "g"),
+        lambda frame: frame["t"].to_numpy(float),
+    )
+    summary = _summary_source(context, "g").summary("uniform")
+    np.testing.assert_array_equal(feature_positions(summary), [0.0])
+
+
+def test_feature_positions_rejects_non_numeric_numerical_summary() -> None:
+    dataset = pd.DataFrame({"g": ["a", "b"], "t": [0.0, 1.0]})
+    context = _context_of(
+        dataset,
+        CategoricalFeatureConfiguration.from_default(dataset, "g"),
+        lambda frame: frame["t"].to_numpy(float),
+    )
+    summary = ExplanationSummary(context.generate("uniform"), "g", None, FeatureKind.NUMERICAL)
+    with pytest.raises(ValueError):
+        feature_positions(summary)
+
+
+def test_resolve_categories() -> None:
+    assert resolve_categories(["z", "a"], ["a", "z", "a"]) == ["z", "a"]
+    assert resolve_categories(None, np.array([2.0, 1.0, 2.0])) == [1.0, 2.0]
+    assert resolve_categories(None, []) == []
+    assert resolve_categories([], ["a"]) == []
+
+
+def test_grouped_class_probabilities_follows_given_categories() -> None:
+    feature = np.array(["b", "a", "b", "zz"])
+    probabilities = {"A": np.array([0.1, 0.2, 0.3, 0.4]), "B": np.array([0.9, 0.8, 0.7, 0.6])}
+    labels, data = grouped_class_probabilities(feature, probabilities, ["A", "B"], ["b", "a"])
+    assert labels == ["b", "a"]
+    assert data == [[[0.1, 0.3], [0.9, 0.7]], [[0.2], [0.8]]]  # "zz" is not a category
+    labels, _ = grouped_class_probabilities(feature, probabilities, ["A"])
+    assert labels == ["a", "b", "zz"]
+    with pytest.raises(KeyError):
+        grouped_class_probabilities(feature, probabilities, ["C"])
+
+
+def test_single_point_segments() -> None:
+    xs, ys = single_point_segments([([0.0, 1.0], [1.0, 1.0]), ([2.0], [5.0]), ([3.0], [np.nan])])
+    np.testing.assert_array_equal(xs, [2.0, 3.0])
+    assert ys[0] == 5.0 and np.isnan(ys[1])
+    xs, _ = single_point_segments([([0.0, 1.0], [0.0, 1.0])])
+    assert xs.size == 0
+    assert single_point_segments([])[0].size == 0
+
+
+def test_render_markers_draws_finite_points_only() -> None:
+    fig, canvas = _canvas()
+    style = {"marker_size": 20.0}
+    render_markers(
+        np.array([0.0, 1.0, 2.0]),
+        np.array([1.0, np.nan, 3.0]),
+        Color.from_name("navy"),
+        style,
+        canvas,
+        "matplotlib",
+    )
+    offsets = canvas.ax().collections[0].get_offsets()
+    np.testing.assert_array_equal(np.asarray(offsets), [[0.0, 1.0], [2.0, 3.0]])
+    render_markers(
+        np.array([0.0]), np.array([np.nan]), Color.from_name("navy"), style, canvas, "matplotlib"
+    )
+    assert len(canvas.ax().collections) == 1  # nothing drawn without finite points
+    with pytest.raises(ValueError):
+        render_markers(
+            np.array([0.0]), np.array([1.0]), Color.from_name("navy"), style, canvas, "svg"
+        )
+    plt.close(fig)  # type: ignore[arg-type]
+
+
+def test_width_mode_l_ice_is_one_bundle_split_into_contiguous_runs() -> None:
+    fig, canvas = _canvas()
+    source = _summary_source(_month_context(), "mnth")
+    LocalPDPTechnique().render(
+        RenderRequest(source=source), canvas, "matplotlib", {"ice_threshold": 0.3}
+    )
+    # One LineCollection for every l-ICE line plus the reliability-width mean.
+    assert len(canvas.ax().collections) == 2
+    ice = canvas.ax().collections[0]
+    jumps = [abs(segment[1][0] - segment[0][0]) for segment in ice.get_segments()]
+    assert jumps and max(jumps) == pytest.approx(1.0)  # never across clipped months
+    widths = np.asarray(ice.get_linewidths(), dtype=float)
+    assert widths.min() >= 0.2 and widths.max() <= 2.7
+    plt.close(fig)  # type: ignore[arg-type]
+
+
+def test_width_mode_l_ice_draws_nothing_when_every_weight_is_clipped() -> None:
+    fig, canvas = _canvas()
+    source = _summary_source(_month_context(), "mnth")
+    LocalPDPTechnique().render(
+        RenderRequest(source=source), canvas, "matplotlib", {"ice_threshold": 2.0}
+    )
+    assert len(canvas.ax().collections) == 1  # only the mean line
+    plt.close(fig)  # type: ignore[arg-type]
+
+
+def test_categorical_expectation_draws_mean_markers_at_positions() -> None:
+    fig, canvas = _canvas()
+    source = _summary_source(_island_regression_context(), "island")
+    PDPTechnique().render(
+        RenderRequest(source=source, feature_kind=FeatureKind.CATEGORICAL), canvas, "matplotlib"
+    )
+    markers = canvas.ax().collections[-1]
+    np.testing.assert_array_equal(np.asarray(markers.get_offsets())[:, 0], [0.0, 1.0, 2.0])
+    plt.close(fig)  # type: ignore[arg-type]
+
+
+def test_categorical_markers_can_be_disabled() -> None:
+    fig, canvas = _canvas()
+    source = _summary_source(_island_regression_context(), "island")
+    PDPTechnique().render(
+        RenderRequest(source=source), canvas, "matplotlib", {"categorical_markers": False}
+    )
+    scatters = [c for c in canvas.ax().collections if not hasattr(c, "get_segments")]
+    assert not scatters
+    assert len(canvas.ax().lines) == 1  # the PDP mean
+    plt.close(fig)  # type: ignore[arg-type]
+
+
+def test_categorical_m_pdp_and_comparison_mark_every_category() -> None:
+    source = _summary_source(_island_regression_context(), "island")
+    for technique in (MarginalPDPTechnique(), ComparisonTechnique()):
+        fig, canvas = _canvas()
+        technique.render(RenderRequest(source=source), canvas, "matplotlib", {"show_points": False})
+        offsets = [
+            np.asarray(collection.get_offsets())
+            for collection in canvas.ax().collections
+            if not hasattr(collection, "get_segments")
+        ]
+        assert any(points.shape[0] == 3 for points in offsets)
+        plt.close(fig)  # type: ignore[arg-type]
+
+
+def test_single_point_m_pdp_bins_are_marked(regression_context: ExplanationContext) -> None:
+    # The fixture's coarse 8-point grid leaves some m-PDP bins with one grid point.
+    context = _single_feature_context(regression_context)
+    fig, canvas = _canvas()
+    MarginalPDPTechnique().render(RenderRequest(source=_source(context)), canvas, "matplotlib")
+    from fgx.explaining.techniquing._shared import bin_segments
+
+    singles, _ = single_point_segments(bin_segments(_source(context).summary("marginal")))
+    markers = [
+        np.asarray(collection.get_offsets())
+        for collection in canvas.ax().collections
+        if not hasattr(collection, "get_segments")
+    ]
+    assert singles.size == 6  # 6 of the 7 bins hold a single grid point
+    assert len(markers) == 1
+    np.testing.assert_allclose(markers[0][:, 0], singles)
+    plt.close(fig)  # type: ignore[arg-type]
+
+
+def test_l_pdp_mean_has_no_single_point_markers(regression_context: ExplanationContext) -> None:
+    context = _single_feature_context(regression_context)
+    fig, canvas = _canvas()
+    LocalPDPTechnique().render(RenderRequest(source=_source(context)), canvas, "matplotlib")
+    assert all(hasattr(c, "get_segments") for c in canvas.ax().collections)
+    plt.close(fig)  # type: ignore[arg-type]
+
+
+# ---------------------------------------------------------------------------
+# Classification: legends, NaN boundaries, category order
+# ---------------------------------------------------------------------------
+
+
+def _gap_classification_context() -> ExplanationContext:
+    x1 = np.concatenate([np.linspace(0.0, 1.0, 20), np.linspace(4.0, 5.0, 20)])
+    dataset = pd.DataFrame({"x1": x1, "x2": np.tile(np.linspace(-1.0, 1.0, 20), 2)})
+
+    def model(frame: pd.DataFrame) -> np.ndarray:
+        p = 1.0 / (1.0 + np.exp(-(frame["x1"].to_numpy(float) - 2.5 + frame["x2"].to_numpy(float))))
+        return np.column_stack([p, 1.0 - p])
+
+    configuration = NumericalFeatureConfiguration.from_default(dataset, "x1", n_points=51)
+    context = _context_of(dataset, configuration, model, ["pos", "neg"])
+    from fgx.mathing.localiting.kerneling import Bandwidth, EpanechnikovKernel
+
+    context.locality_context.registry.remove("kernel")
+    context.locality_context.register("kernel", EpanechnikovKernel(Bandwidth.from_value(0.09)))
+    return context
+
+
+def _class_source(context: ExplanationContext) -> SummarySource:
+    def summary_fn(locality: str, class_selector: str | int | None) -> ExplanationSummary:
+        return ExplanationSummary(context.generate(locality), "x1", class_selector)
+
+    return SummarySource(summary_fn, lambda: ["pos", "neg"])
+
+
+def test_stacked_areas_are_labelled_with_the_classes() -> None:
+    fig, canvas = _canvas()
+    StackedClassificationTechnique("uniform").render(
+        RenderRequest(source=_class_source(_gap_classification_context())), canvas, "matplotlib"
+    )
+    _, labels = canvas.ax().get_legend_handles_labels()
+    assert labels == ["pos", "neg"]
+    assert canvas.ax().get_legend() is None  # labelled, but no legend drawn per cell
+    plt.close(fig)  # type: ignore[arg-type]
+
+
+@pytest.mark.plotly
+def test_stacked_areas_plotly_legend_entries() -> None:
+    go = pytest.importorskip("plotly.graph_objects")
+    from fgx.visualizing.elementing.canvasing import PlotlyCanvas
+
+    canvas = PlotlyCanvas(go.Figure())
+    StackedClassificationTechnique("kernel").render(
+        RenderRequest(source=_class_source(_gap_classification_context())), canvas, "plotly"
+    )
+    assert [trace.name for trace in canvas.fig().data if trace.showlegend] == ["pos", "neg"]
+
+
+def test_boundary_std_lines_have_gaps_where_unsupported() -> None:
+    fig, canvas = _canvas()
+    StackedClassificationTechnique("kernel").render(
+        RenderRequest(source=_class_source(_gap_classification_context())),
+        canvas,
+        "matplotlib",
+        {"show_boundary_std": True, "scale_by_reliability": False},
+    )
+    lines = canvas.ax().lines
+    assert len(lines) == 2
+    for line in lines:
+        x = np.asarray(line.get_xdata(), dtype=float)
+        y = np.asarray(line.get_ydata(), dtype=float)
+        assert np.isnan(y[(x > 2.0) & (x < 3.0)]).all()
+        assert np.isfinite(y[x < 0.5]).all()
+    plt.close(fig)  # type: ignore[arg-type]
+
+
+def test_class_distribution_uses_request_categories() -> None:
+    fig, canvas = _canvas()
+    request = _class_request()
+    request.categories = [2.0, 0.0, 1.0]
+    ClassDistributionTechnique().render(request, canvas, "matplotlib")
+    assert [t.get_text() for t in canvas.ax().get_xticklabels()] == ["2.0", "0.0", "1.0"]
+    plt.close(fig)  # type: ignore[arg-type]
+
+
+def test_class_density_categorical_uses_request_categories() -> None:
+    fig, canvas = _canvas()
+    request = RenderRequest(
+        classes=_CAT_CLASSES,
+        raw_x=_CAT_FEATURE,
+        raw_feature=_CAT_FEATURE,
+        raw_classes=_CAT_LABELS,
+        feature_kind=FeatureKind.CATEGORICAL,
+        categories=[2.0, 1.0, 0.0, 9.0],
+    )
+    ClassDensityTechnique().render(request, canvas, "matplotlib")
+    assert [t.get_text() for t in canvas.ax().get_xticklabels()] == ["2.0", "1.0", "0.0", "9.0"]
+    plt.close(fig)  # type: ignore[arg-type]

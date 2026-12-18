@@ -8,7 +8,9 @@ import numpy as np
 
 from fgx.coring.FGXplanation import FGXplanation
 from fgx.coring.summarizing import ExplanationSummary
+from fgx.explaining._shared import finite_max
 from fgx.explaining.techniquing._shared import merge_params, render_plotter
+from fgx.mathing.dataholding import Grid, HyperPlane
 from fgx.mathing.distributing.Distribution import Distribution
 from fgx.visualizing import Color, RidgelinePlot
 from fgx.visualizing.elementing.canvasing import Canvas
@@ -25,6 +27,10 @@ class FeatureDistributionSurface:
     palette-colored area (via ``visualizing.surfacing``); the ground plane shows
     the raw ``(feature, prediction)`` scatter and the locality mean as a dashed
     line. This is the 3D analogue of :class:`FeatureDistributionBox`.
+
+    A feature value that no instance supports (its locality weights are all
+    zero, e.g. an empty m-PDP bin) has no prediction distribution: it gets no
+    ridge, and the mean line has a gap there.
     """
 
     def default_params(self) -> dict[str, Any]:
@@ -90,21 +96,23 @@ class FeatureDistributionSurface:
         """
         style = merge_params(self.default_params(), params)
         all_positions = np.asarray(summary.feature_values(), dtype=float)
-        all_distributions = list(explanation.distributions("weighted_kde")._values)
         # Normalization factor K(x_S) in [0, 1] (locality mass, max scaled to 1).
         reliability = np.asarray(summary.reliability(), dtype=float)
         # A dense study grid would pack the areas into a solid surface; keep a
         # limited number of evenly spaced feature values so the PDFs render as
-        # distinct parallel areas (one per studied value).
+        # distinct parallel areas (one per studied value). Values without any
+        # supporting instance have no distribution and get no ridge.
         indices = _ridge_indices(len(all_positions), style["n_ridges"])
+        indices = indices[np.asarray(summary.normalization_factor())[indices] > 0.0]
         positions = all_positions[indices]
+        distributions = _ridge_distributions(explanation, indices)
         y_grid = self._prediction_grid(raw_y, int(style["y_points"]), float(style["y_pad"]))
         # Each weighted-KDE PDF integrates to 1; scaling by K makes its area equal
         # to the normalization factor, so poorly supported feature values shrink
         # while the best-supported one keeps a unit area.
         z = []
-        for index in indices:
-            pdf = np.asarray(_pdfs(all_distributions[index], y_grid), dtype=float)
+        for distribution, index in zip(distributions, indices, strict=True):
+            pdf = np.asarray(_pdfs(distribution, y_grid), dtype=float)
             if style["scale_by_reliability"]:
                 pdf = pdf * float(reliability[index])
             z.append(pdf.tolist())
@@ -115,7 +123,7 @@ class FeatureDistributionSurface:
             # The K profile over the whole feature, scaled so K=1 maps to wall_scale
             # (default this plot's tallest ridge). Passing a shared wall_scale makes
             # several plots' walls directly comparable on a shared z-axis.
-            z_peak = max((max(row) for row in z if row), default=0.0)
+            z_peak = max((finite_max(row) for row in z if row), default=0.0)
             scale = float(style["wall_scale"]) if style["wall_scale"] is not None else z_peak
             wall = (all_positions.tolist(), (reliability * scale).tolist())
             if style["show_feature_points"]:
@@ -182,6 +190,32 @@ def _ridge_indices(total: int, limit: int | None) -> np.ndarray:
     if limit is None or total <= limit:
         return np.arange(total)
     return np.unique(np.linspace(0, total - 1, int(limit)).round().astype(int))
+
+
+def _ridge_distributions(explanation: FGXplanation, indices: np.ndarray) -> list[Distribution]:
+    """Return the weighted-KDE prediction distribution of the selected grid values.
+
+    Only the ridges that are drawn are built (each needs a positive weight),
+    from an explanation restricted to those study-feature values.
+
+    Args:
+        explanation: Single study-feature explanation (grid ``[feature,
+            dataset_index]``).
+        indices: Positions of the selected study-feature values.
+
+    Returns:
+        One distribution per selected value, in ``indices`` order.
+    """
+    if indices.size == 0:
+        return []
+    grid = explanation.predictions.grid()
+    feature_key, dataset_key = grid.keys()
+    selected = Grid({feature_key: grid[feature_key][indices], dataset_key: grid[dataset_key]})
+    restricted = FGXplanation(
+        predictions=HyperPlane(selected, explanation.predictions._values[indices]),
+        localities=HyperPlane(selected, explanation.localities._values[indices]),
+    )
+    return list(restricted.distributions("weighted_kde")._values)
 
 
 def _pdfs(distribution: Distribution, y_grid: np.ndarray) -> np.ndarray:

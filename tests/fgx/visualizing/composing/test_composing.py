@@ -250,6 +250,59 @@ def test_plotly_builder_keeps_grouped_violins() -> None:
     assert panel.canvas().fig().layout.violinmode == "group"
 
 
+@pytest.mark.plotly
+def test_plotly_builder_scales_violins_per_trace_not_per_figure() -> None:
+    panel = _plotly_panel(GridShape(rows=2, cols=1))
+    for row in range(2):
+        GroupedDistributionPlot(["a", "b"], ["c0", "c1"], _GROUP_DATA).render_plotly(
+            _cell(panel, row, 0)
+        )
+    violins = [trace for trace in panel.canvas().fig().data if trace.type == "violin"]
+    scale_groups = [trace.scalegroup for trace in violins]
+    assert len(violins) == 4
+    assert all(scale_groups) and len(set(scale_groups)) == len(violins)
+
+
+@pytest.mark.plotly
+def test_plotly_builder_aligns_violins_within_their_cell() -> None:
+    panel = _plotly_panel(GridShape(rows=1, cols=2))
+    for col in range(2):
+        GroupedDistributionPlot(["a", "b"], ["c0", "c1"], _GROUP_DATA).render_plotly(
+            _cell(panel, 0, col)
+        )
+    violins = [trace for trace in panel.canvas().fig().data if trace.type == "violin"]
+    by_cell: dict[str, list[str]] = {}
+    for trace in violins:
+        by_cell.setdefault(trace.alignmentgroup, []).append(trace.offsetgroup)
+    assert len(by_cell) == 2
+    assert all(groups == ["c0", "c1"] for groups in by_cell.values())
+
+
+@pytest.mark.plotly
+def test_plotly_builder_keeps_explicit_box_and_violin_groups(go: ModuleType) -> None:
+    panel = _plotly_panel(GridShape(rows=1, cols=1))
+    _cell(panel, 0, 0).fig().add_trace(
+        go.Violin(y=[0.0, 1.0], scalegroup="mine", alignmentgroup="align", offsetgroup="off")
+    )
+    _cell(panel, 0, 0).fig().add_trace(go.Box(y=[0.0, 1.0]))
+    violin, box = panel.canvas().fig().data
+    assert (violin.scalegroup, violin.alignmentgroup, violin.offsetgroup) == (
+        "mine",
+        "align",
+        "off",
+    )
+    # An unnamed box gets its position in the cell as offset group and no scale group.
+    assert (box.alignmentgroup, box.offsetgroup) == ("cell-1-1", "1")
+
+
+@pytest.mark.plotly
+def test_plotly_builder_leaves_non_distribution_traces_ungrouped() -> None:
+    panel = _plotly_panel(GridShape(rows=1, cols=1))
+    LinePlot([0, 1], [0, 1]).render_plotly(_cell(panel, 0, 0))
+    (line,) = panel.canvas().fig().data
+    assert {"alignmentgroup", "offsetgroup", "scalegroup"}.isdisjoint(line.to_plotly_json())
+
+
 def test_plotly_builder_keeps_box_mode_and_stacked_bars() -> None:
     panel = _plotly_panel(GridShape(rows=2, cols=1))
     GroupedDistributionPlot(["a", "b"], ["c0", "c1"], _GROUP_DATA, kind="box").render_plotly(

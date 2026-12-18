@@ -9,6 +9,8 @@ from typing import Any
 import numpy as np
 
 from fgx.coring.summarizing import ExplanationSummary, FeatureKind
+from fgx.explaining._shared import category_positions, observed_categories
+from fgx.visualizing import Color, ScatterParameter, ScatterPlot
 from fgx.visualizing.elementing import DataPlotter
 from fgx.visualizing.elementing.canvasing import Canvas, MatplotlibCanvas, PlotlyCanvas
 
@@ -57,6 +59,10 @@ class RenderRequest:
         raw_probabilities: Per-class predicted-probability arrays keyed by class
             name; used by categorical class-distribution techniques.
         feature_kind: Numerical or categorical study feature.
+        extras: Free-form extra data for custom techniques.
+        categories: Ordered categories of a categorical study feature, drawn at
+            x positions ``0 .. gamma - 1``; ``None`` lets each technique use the
+            observed values (sorted when comparable).
     """
 
     summary: ExplanationSummary | None = None
@@ -69,6 +75,7 @@ class RenderRequest:
     raw_probabilities: dict[str, np.ndarray] | None = None
     feature_kind: FeatureKind = FeatureKind.NUMERICAL
     extras: dict[str, Any] = field(default_factory=dict)
+    categories: list[Any] | None = None
 
 
 def render_plotter(plotter: DataPlotter, canvas: Canvas, backend: str) -> None:
@@ -97,23 +104,65 @@ def as_list(values: Any) -> list[float]:
     return [float(value) for value in np.asarray(values, dtype=float)]
 
 
+def feature_positions(summary: ExplanationSummary) -> np.ndarray:
+    """Return the x positions at which a summary's study-feature values are drawn.
+
+    Args:
+        summary: The explanation summary of one cell.
+
+    Returns:
+        The feature values as floats for a numerical feature, and the category
+        positions ``0 .. gamma - 1`` for a categorical one.
+    """
+    values = summary.feature_values()
+    if summary.feature_kind() is FeatureKind.CATEGORICAL:
+        return np.arange(len(values), dtype=float)
+    return np.asarray(values, dtype=float)
+
+
+def resolve_categories(request_categories: list[Any] | None, values: Any) -> list[Any]:
+    """Return the ordered categories of a categorical study feature.
+
+    Args:
+        request_categories: The categories given in the render request, if any.
+        values: The observed feature values, used when no categories are given.
+
+    Returns:
+        ``request_categories``, or the observed values sorted when comparable
+        (first appearance otherwise).
+    """
+    if request_categories is not None:
+        return list(request_categories)
+    return observed_categories(values)
+
+
 def grouped_class_probabilities(
     raw_feature: np.ndarray,
     raw_probabilities: dict[str, np.ndarray],
     classes: list[Any],
+    categories: list[Any] | None = None,
 ) -> tuple[list[str], list[list[list[float]]]]:
     """Group per-class predicted probabilities by categorical-feature value.
 
-    Returns the sorted category labels and a ``data[category][class]`` matrix of
-    the probability samples, ready for a ``GroupedDistributionPlot``.
+    Args:
+        raw_feature: The categorical feature value of every instance.
+        raw_probabilities: Predicted probability of every class, keyed by class.
+        classes: Class names, in drawing order.
+        categories: Ordered categories (observed values, sorted when
+            comparable, when omitted); values that are not a category are left
+            out.
+
+    Returns:
+        The category labels and a ``data[category][class]`` matrix of the
+        probability samples, ready for a ``GroupedDistributionPlot``.
     """
-    feature = np.asarray(raw_feature)
-    categories = sorted(set(feature.tolist()))
+    order = resolve_categories(categories, raw_feature)
+    positions = category_positions(raw_feature, order)
     data = [
-        [raw_probabilities[name][feature == category].tolist() for name in classes]
-        for category in categories
+        [raw_probabilities[name][positions == index].tolist() for name in classes]
+        for index in range(len(order))
     ]
-    return [str(category) for category in categories], data
+    return [str(category) for category in order], data
 
 
 def bin_segments(
@@ -127,9 +176,8 @@ def bin_segments(
     spans exactly its bin, matching the m-ICE extent) and segments are returned
     separately so they render disconnected.
     """
-    curve = summary.pdp_curve()
-    x = np.asarray(curve.x, dtype=float)
-    y = np.asarray(curve.y, dtype=float)
+    x = feature_positions(summary)
+    y = np.asarray(summary.pdp_curve().y, dtype=float)
     weights = np.asarray(summary.ice_curves().weights, dtype=float)
     if weights.ndim != 2 or weights.shape[1] != len(x):
         return [([float(v) for v in x], [float(v) for v in y])]
@@ -145,3 +193,53 @@ def bin_segments(
             start = index
     segments.append(([float(v) for v in x[start:]], [float(v) for v in y[start:]]))
     return segments
+
+
+def single_point_segments(
+    segments: list[tuple[list[float], list[float]]],
+) -> tuple[np.ndarray, np.ndarray]:
+    """Return the coordinates of the segments made of a single point.
+
+    Args:
+        segments: ``(x, y)`` segments, e.g. from :func:`bin_segments`.
+
+    Returns:
+        ``(x, y)`` arrays of the one-point segments.
+    """
+    single = [(xs[0], ys[0]) for xs, ys in segments if len(xs) == 1]
+    if not single:
+        return np.empty(0), np.empty(0)
+    coordinates = np.asarray(single, dtype=float)
+    return coordinates[:, 0], coordinates[:, 1]
+
+
+def render_markers(
+    x: np.ndarray,
+    y: np.ndarray,
+    color: Color,
+    style: dict[str, Any],
+    canvas: Canvas,
+    backend: str,
+) -> None:
+    """Draw a marker at every finite ``(x, y)`` point (nothing when there is none).
+
+    Args:
+        x: Marker x positions.
+        y: Marker y values (NaN values are skipped).
+        color: Marker color.
+        style: Technique style holding ``marker_size``.
+        canvas: Target cell canvas.
+        backend: ``"matplotlib"`` or ``"plotly"``.
+    """
+    finite = np.isfinite(x) & np.isfinite(y)
+    if not finite.any():
+        return
+    render_plotter(
+        ScatterPlot(
+            as_list(x[finite]),
+            as_list(y[finite]),
+            ScatterParameter(color=color, size=float(style["marker_size"])),
+        ),
+        canvas,
+        backend,
+    )

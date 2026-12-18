@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import matplotlib.pyplot as plt
 import numpy as np
 import pytest
 
 from fgx.mathing.dataholding import Grid, HyperPlane
 from fgx.mathing.distributing.parametrizing import GaussianDistribution
+from fgx.mathing.randoming import RandomGenerator, set_seed
 from fgx.visualizing import (
     BandPlot,
     Color,
@@ -313,10 +315,54 @@ def test_distribution_unknown_kind_raises() -> None:
         DistributionPlot([1, 2, 3], kind="bogus")
 
 
-def test_distribution_sampled_kind_requires_rng() -> None:
+def _sampled_histogram_heights(rng: RandomGenerator | int | None) -> list[float]:
+    """Render a sampled histogram of N(0, 1) and return its bar heights."""
+    fig, ax = plt.subplots()
+    try:
+        canvas = MatplotlibCanvas(ax)
+        dist = GaussianDistribution(mean=0.0, variance=1.0)
+        DistributionPlot.from_distribution(
+            dist, kind="histogram", rng=rng, n_samples=200, bins=[-10.0, 0.0, 10.0]
+        ).render_matplotlib(canvas)
+        return [float(patch.get_height()) for patch in canvas.ax().patches]
+    finally:
+        plt.close(fig)
+
+
+def test_distribution_sampled_kind_uses_default_rng_when_none() -> None:
+    set_seed(7)
+    first = _sampled_histogram_heights(None)
+    set_seed(7)
+    second = _sampled_histogram_heights(None)
+    assert first == second
+    assert sum(first) == 200
+
+
+def test_distribution_sampled_kind_accepts_int_seed_and_generator() -> None:
+    from_int = _sampled_histogram_heights(3)
+    from_generator = _sampled_histogram_heights(RandomGenerator(3))
+    assert from_int == from_generator
+    assert sum(from_int) == 200
+
+
+def test_distribution_sampled_kind_box_with_single_sample(mpl_canvas: MatplotlibCanvas) -> None:
+    dist = GaussianDistribution(mean=0.0, variance=1.0)
+    DistributionPlot.from_distribution(dist, kind="box", rng=1, n_samples=1).render_matplotlib(
+        mpl_canvas
+    )
+    assert len(mpl_canvas.ax().get_lines()) > 0
+
+
+def test_distribution_sampled_kind_rejects_invalid_rng() -> None:
+    dist = GaussianDistribution(mean=0.0, variance=1.0)
+    with pytest.raises(TypeError):
+        DistributionPlot.from_distribution(dist, kind="histogram", rng="seed")  # type: ignore[arg-type]
+
+
+def test_distribution_from_distribution_unknown_kind_raises() -> None:
     dist = GaussianDistribution(mean=0.0, variance=1.0)
     with pytest.raises(ValueError):
-        DistributionPlot.from_distribution(dist, kind="histogram")
+        DistributionPlot.from_distribution(dist, kind="bogus", rng=1)
 
 
 # ---------------------------------------------------------------------------

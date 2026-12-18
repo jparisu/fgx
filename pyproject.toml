@@ -146,8 +146,12 @@ module = ["sklearn.*", "plotly.*", "PIL.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
-addopts = "-ra"
+addopts = "-ra --strict-markers"
 testpaths = ["tests"]
+markers = [
+  "plotly: needs the optional plotly extra (pip install \"fgx[plotly]\")",
+  "image: needs Pillow, the optional image extra (pip install \"fgx[image]\")",
+]
 
 [tool.coverage.run]
 branch = true

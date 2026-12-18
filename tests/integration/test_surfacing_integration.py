@@ -44,8 +44,10 @@ def test_surface_matplotlib_round_trip(technique: str, tmp_path: Path) -> None:
     matplotlib.pyplot.close(plot.canvas().ax().get_figure())
 
 
+@pytest.mark.plotly
 @pytest.mark.parametrize("technique", ["PDP", "l-PDP", "m-PDP"])
 def test_surface_plotly_structure(technique: str) -> None:
+    pytest.importorskip("plotly")
     plot = FeatureDistributionSurfacePlot(
         _context(), "x1", technique=technique, backend="plotly"
     ).render()
@@ -53,3 +55,28 @@ def test_surface_plotly_structure(technique: str) -> None:
     # mesh + outline per ridge, plus ground scatter, ground line, and the
     # normalization-factor wall (mesh + line).
     assert len(figure.data) == 2 * N_BINS + 4
+
+
+def _gap_context() -> ExplanationContext:
+    x1 = np.concatenate([np.linspace(-3.0, -1.0, 50), np.linspace(1.5, 3.0, 50)])
+    dataset = pd.DataFrame({"x1": x1, "x2": np.tile(np.linspace(-1.0, 1.0, 50), 2)})
+
+    def model(frame: pd.DataFrame) -> np.ndarray:
+        return np.sin(frame["x1"].to_numpy(float)) + 0.3 * frame["x2"].to_numpy(float)
+
+    return ExplanationContext(
+        ConfigurationContext(RegressionBaseConfiguration(model=model, dataset=dataset))
+    )
+
+
+@pytest.mark.parametrize(
+    "backend", ["matplotlib", pytest.param("plotly", marks=pytest.mark.plotly)]
+)
+def test_surface_m_pdp_with_empty_bins_round_trip(backend: str) -> None:
+    if backend == "plotly":
+        pytest.importorskip("plotly")
+    plot = FeatureDistributionSurfacePlot(_gap_context(), "x1", technique="m-PDP", backend=backend)
+    data = plot.to_bytes("png" if backend == "matplotlib" else "html")
+    assert len(data) > 0
+    if backend == "matplotlib":
+        matplotlib.pyplot.close(plot.canvas().ax().get_figure())
