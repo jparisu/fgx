@@ -1,5 +1,0 @@
-# PredictionContext
-
-This class implements the logic to generate the predictions from the ConfigurationContext.
-It should focus on efficiency, so the model is called as few times as possible, and the predictions are cached to avoid recomputing them multiple times.
-Predictions are calculated only first time their are called, as the virtual dataset will not change.

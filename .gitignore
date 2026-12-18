@@ -229,6 +229,7 @@ tmp/
 backup/
 
 #################
-# Internal files
+# Internal files (kept locally, not published)
 devs/
 paper/
+AGENTS.md

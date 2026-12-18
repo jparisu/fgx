@@ -1,8 +1,0 @@
-[] implement PointParameter with color, size, marker, alpha attributes in src/fgx/visualizing/elementing/pointing/
-[] implement Point holding scalar x, y and rendering via ax.plot / go.Scatter mode='markers'
-[] implement ScatterParameter extending PointParameter with sizes and colors sequence attributes
-[] implement Scatter holding x, y arrays; validate sizes/colors length against x at construction; render via ax.scatter / go.Scatter
-[] implement ErrorBarParameter with color, linewidth, capsize, alpha attributes
-[] implement ErrorBar holding x, y arrays and optional xerr/yerr; validate array lengths at construction; render via ax.errorbar / go.Scatter with error_x/error_y
-[] export Point, PointParameter, Scatter, ScatterParameter, ErrorBar, ErrorBarParameter from pointing/__init__.py
-[] write unit tests for each class covering at least 2 success paths, 1 edge case, and 1 error case

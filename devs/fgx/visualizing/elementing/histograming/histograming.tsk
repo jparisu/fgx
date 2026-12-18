@@ -1,6 +1,0 @@
-[] implement HistogramParameter with color, alpha, edge_color, density attributes in src/fgx/visualizing/elementing/histograming/
-[] implement Histogram holding data and bins; render via ax.hist / go.Histogram
-[] implement StackedHistogramParameter with colors sequence, alpha, edge_color attributes
-[] implement StackedHistogram holding datasets list and bins; validate colors length matches datasets when provided; render via ax.hist stacked=True / stacked go.Histogram traces
-[] export all classes and parameters from histograming/__init__.py
-[] write unit tests for each class covering at least 2 success paths, 1 edge case, and 1 error case

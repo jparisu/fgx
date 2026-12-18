@@ -1,4 +1,0 @@
-[] implement Empty with no data and no-op render_matplotlib and render_plotly methods in src/fgx/visualizing/elementing/grouping/
-[] implement Collection holding a list of DataPlotter elements; render methods iterate elements and forward canvas and params to each
-[] export Empty and Collection from grouping/__init__.py
-[] write unit tests for Empty (renders without error) and Collection (iterates and delegates to each element, params forwarded correctly)

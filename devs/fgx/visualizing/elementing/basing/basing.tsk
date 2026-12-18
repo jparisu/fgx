@@ -1,7 +1,0 @@
-[] implement DataPlotterParameter abstract base with attributes, aliases, from_dict, update, merge_defaults, to_matplotlib, and to_plotly in src/fgx/visualizing/elementing/basing/
-[] ensure merge_defaults returns a new instance with self as primary and other filling None attributes; neither operand is mutated
-[] implement DataPlotter abstract base holding data and optional _params with _param_class class attribute
-[] implement effective-params resolution in render_matplotlib and render_plotly following the priority rule in elementing.dsg
-[] export DataPlotter and DataPlotterParameter from basing/__init__.py
-[] write unit tests for DataPlotterParameter.from_dict, update, merge_defaults, to_matplotlib, and to_plotly using a concrete stub subclass
-[] write unit tests for DataPlotter effective-params resolution covering all four combinations (none / self only / call-site only / both)

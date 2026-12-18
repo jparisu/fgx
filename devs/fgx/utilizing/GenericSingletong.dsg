@@ -1,8 +1,0 @@
-
-# GenericSingleton
-
-## Purpose
-
-`GenericSingleton[T]` creates a singleton instance for a specified element type `T`. It provides a convenient way to have a globally accessible registry for a particular type of objects without needing to manage the singleton instance manually.
-
-It implements methods such as `get_instance()`, or `__call__` to access the singleton instance.

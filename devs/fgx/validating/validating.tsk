@@ -1,9 +1,0 @@
-# validating — task index
-
-Implementation is split into three sequential task files:
-
-1. `validating_1_configuring.tsk` — `ValidationConfiguration`, `ValidationSuite`
-2. `validating_2_reporting.tsk` — `ValidationRunner`, `Report`, `ClassificationReport`, `RegressionReport`
-3. `validating_3_resulting.tsk` — `ReportSet`, `resulting` submodule
-
-Complete them in order: each task depends on the previous one being done.

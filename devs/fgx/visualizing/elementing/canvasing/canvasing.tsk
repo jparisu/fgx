@@ -1,5 +1,0 @@
-[] implement Canvas abstract base class with abstract save and show methods in src/fgx/visualizing/elementing/canvasing/
-[] implement MatplotlibCanvas wrapping matplotlib.axes.Axes with ax() accessor; save delegates to figure.savefig, show to figure.show
-[] implement PlotlyCanvas wrapping plotly.graph_objects.Figure with fig() accessor; save delegates to fig.write_image, show to fig.show
-[] export Canvas, MatplotlibCanvas, PlotlyCanvas from canvasing/__init__.py
-[] write unit tests for MatplotlibCanvas and PlotlyCanvas covering construction, accessor, save, and show

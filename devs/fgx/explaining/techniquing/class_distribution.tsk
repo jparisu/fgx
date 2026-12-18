@@ -1,9 +1,0 @@
-[] extend RenderRequest with raw_feature (original study-feature values) and raw_probabilities (per-class predicted-probability arrays)
-[] populate raw_feature and raw_probabilities in ExplanationGridPlot for classification models (both None for regression)
-[] implement ClassDistributionTechnique with a kind of violin (default) or box, declaring no locality and requiring a classification model and a categorical feature
-[] group the per-instance class probabilities by category and delegate drawing to GroupedDistributionPlot, colored per class from the shared palette
-[] register the technique as class-violin (default) and class-box in the default technique registry
-[] export ClassDistributionTechnique from techniquing/__init__
-[] write unit tests for the technique (violin and box, group ticks, classification and categorical requirements, bad kind) and a grid-level test on a categorical classification feature
-[x] add the categorical_weighted param to StackedClassificationTechnique (default False): group every instance's ICE value per category with its locality weight and pass the weights to GroupedDistributionPlot
-[x] test the weighted grouping (lambda = 0 matches the indicator, lambda > 0 weights every instance), the weighted render, the default and a grid-level test with a CategoricalKernel locality

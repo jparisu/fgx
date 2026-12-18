@@ -1,8 +1,0 @@
-[] implement AreaParameter with color, alpha, edge_color, edge_width attributes in src/fgx/visualizing/elementing/spanning/
-[] implement Area holding x, y1, y2 arrays; validate equal lengths at construction; render via ax.fill_between / go.Scatter fill='tonexty'
-[] implement AreaUnderCurve holding x, y, baseline=0.0; render by delegating to the same Area logic with y2=[baseline]*len(x)
-[] implement AreaBetweenCurve holding x, y1, y2; render identically to Area
-[] implement StackedAreaParameter with colors sequence and alpha attributes
-[] implement StackedArea holding x and ys list; validate length consistency; render cumulative bands via fill_between / go.Scatter stackgroup
-[] export all classes and parameters from spanning/__init__.py
-[] write unit tests for each class covering at least 2 success paths, 1 edge case, and 1 error case

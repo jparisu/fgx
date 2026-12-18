@@ -1,6 +1,0 @@
-
-# localiting
-
-`localiting` module allows to retrieve locality information, to measure distances between points in any space.
-
-Main class is `Locality`.

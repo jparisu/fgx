@@ -1,9 +1,0 @@
-[] create binding/ package with __init__.py exporting PlotDimension, the concrete dimensions, and GridBinding
-[] implement the abstract PlotDimension contract (entries, size, coordinate contribution)
-[] implement TechniqueDimension over a list of technique names
-[] implement FeatureDimension over a list of study-feature names
-[] implement DatasetDimension over a list of datasets/configurations
-[] implement GridBinding pairing a row and column dimension and resolving (technique, feature, dataset) coordinates plus labels
-[] enforce the exactly-two-varying-dimensions policy with a clear error
-[] provide the default binding (rows=techniques, columns=features)
-[] write unit tests for each dimension and for GridBinding coordinate resolution, labels, defaults, and the too-many-varying-dimensions error
