@@ -23,17 +23,18 @@ It contains breaking changes with respect to 0.5.0; they are listed below.
   `fgx datasets` (with credits), `fgx trim-borders` and `python -m fgx`.
 - Web app (`web/`): runs fgx in the browser with Pyodide on a bundled dataset or an uploaded CSV file;
   deployed to GitHub Pages.
-- Paper reproduction: `python apps/paper/reproduce.py` redraws the eleven figures of the paper pixel for pixel
-  with the versions pinned in `apps/paper/requirements.txt`.
-  It pins the published settings (seed, point clouds, splits, grid searches, layout) and three published choices
-  that differ from the library defaults: Silverman's rounded constant 1.06 (`PUBLISHED_BANDWIDTH_FACTOR`),
-  13 bins for the bike-sharing `hum` histogram and a relative normalization-factor line.
-  See "Reproducing the paper" in the docs.
+- Paper notebook: `tests/manual/lpdp_paper_experiments.ipynb` draws the eleven figures of the paper, one cell
+  per dataset and per figure, after an imports cell and a constants cell. The bike-sharing and penguins models
+  pick their hyperparameters by 5-fold cross-validation on a 2/3 training split and are explained on the 1/3 test
+  split. `tests/manual/paper_requirements.txt` pins the environment that drew the PNG files in
+  `tests/manual/paper_figures/`. See "Reproducing the paper" in the docs.
 - `ExplanationGridPlot`: `cyclic_features`, `categorical_features` with the observed categories,
   `categorical_smoothing`, `grid_size`, `kernel`, `bandwidth_factor`, per-feature `localities`,
   `panel_labels`, `column_titles`, `legend_cell`, `reliability_units`, `to_bytes()`, `figure` and `close()`.
   `reliability_units` (`"auto"`, `"count"` or `"relative"`) sets the units of the normalization-factor line;
   `close()` frees the matplotlib figure when saving many plots in a loop (also on `FeatureDistributionSurfacePlot`).
+  `feature_limits`, `show_ticks=False`, `panel_label_font_size` and `shared_y="all"` (one y range for every
+  main cell) style the axes for publication figures.
 - For a classifier, the row of a technique that draws one class names it, as in `PDP: P(yes)`;
   custom techniques opt in with `Technique.draws_one_class()`.
 - DataFrames with non-text column labels, such as `pd.DataFrame(array)`, work everywhere: the columns are named

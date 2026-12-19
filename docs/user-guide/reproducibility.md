@@ -87,6 +87,6 @@ Use it in your own functions to follow the same convention.
 
 ## The paper's figures
 
-The scripts in `apps/paper/` redraw every figure of the paper with its published seed,
-point clouds, splits and models.
-[Reproducing the paper](../paper.md) shows how to run them.
+The notebook `tests/manual/lpdp_paper_experiments.ipynb` draws every figure of the paper
+from one seed: its point clouds, splits, folds and models.
+[Reproducing the paper](../paper.md) shows how to run it.

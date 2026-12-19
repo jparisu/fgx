@@ -3,7 +3,7 @@
 
 .DEFAULT_GOAL := help
 .PHONY: help venv install test coverage lint format precommit docs serve-docs docs-check \
-	docs-figures build web web-test paper-figures clean
+	docs-figures build web web-test clean
 
 VENV ?= .venv
 PYTHON ?= python3
@@ -11,7 +11,6 @@ TEST_ARGS ?= tests
 # Extra `python -m build` options, e.g. BUILD_ARGS=--no-isolation to build offline.
 BUILD_ARGS ?=
 WEB_PORT ?= 8000
-PAPER_FIGURES_DIR ?= paper_figures
 LINT_PATHS := src tests apps docs/scripts
 
 VENV_BIN := $(VENV)/bin
@@ -87,9 +86,6 @@ web: ## Build a fresh wheel into web/wheels and serve the web app at http://127.
 
 web-test: ## Run the unit tests of the web app (needs Node.js 22).
 	cd web && node --test "tests/*.test.mjs"
-
-paper-figures: ## Reproduce the figures of the paper into paper_figures/.
-	MPLBACKEND=Agg $(VENV_PYTHON) apps/paper/reproduce.py --output-dir $(PAPER_FIGURES_DIR)
 
 clean: ## Remove build, test, coverage and documentation outputs.
 	rm -rf build dist site htmlcov .coverage .coverage.* coverage.xml

@@ -91,7 +91,8 @@ class PlotlyFigureBuilder(FigureBuilder):
             rows=total_rows,
             cols=shape.cols,
             shared_xaxes=shape.shared_x,
-            shared_yaxes=shape.shared_y,
+            # "all" is linked below, so the distribution row stays independent.
+            shared_yaxes=shape.shared_y is True,
             row_heights=heights,
             vertical_spacing=spacing,
             horizontal_spacing=0.03,
@@ -102,9 +103,7 @@ class PlotlyFigureBuilder(FigureBuilder):
                 width=round(shape.figsize[0] * _PIXELS_PER_INCH),
                 height=round(shape.figsize[1] * _PIXELS_PER_INCH),
             )
-        if shape.shared_y and shape.distribution_row:
-            # The distribution row is always independent (as on matplotlib).
-            master.update_yaxes(matches=None, row=total_rows)
+        _link_y_axes(master, shape, total_rows)
 
         staging: dict[tuple[int, int], Any] = {}
         distribution_staging: dict[int, Any] = {}
@@ -213,6 +212,21 @@ def _axis_settings(axis: Any) -> dict[str, Any]:
 def _tick_settings(axis: Any) -> dict[str, Any]:
     """Return the explicit tick settings (mode, values, labels) set on an axis."""
     return {key: axis[key] for key in _TICK_KEYS if axis[key] is not None}
+
+
+def _link_y_axes(master: Any, shape: GridShape, total_rows: int) -> None:
+    """Link the y axes that ``shape.shared_y`` shares; the distribution row stays independent.
+
+    ``True`` keeps plotly's per-row sharing and frees the distribution row;
+    ``"all"`` makes every main cell follow the first one.
+    """
+    if shape.shared_y is True and shape.distribution_row:
+        master.update_yaxes(matches=None, row=total_rows)
+    if shape.shared_y == "all":
+        for row in range(1, shape.rows + 1):
+            for col in range(1, shape.cols + 1):
+                if (row, col) != (1, 1):
+                    master.update_yaxes(matches="y", row=row, col=col)
 
 
 def _share_ticks(master: Any, placed: list[tuple[Any, int, int]], shape: GridShape) -> None:

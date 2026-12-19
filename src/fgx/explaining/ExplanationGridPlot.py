@@ -52,6 +52,7 @@ from fgx.explaining._shared import (
     resolve_categorical_smoothing,
     resolve_column_titles,
     resolve_cyclic_features,
+    resolve_feature_limits,
     resolve_feature_ticks,
     resolve_index,
     resolve_legend_cell,
@@ -62,6 +63,7 @@ from fgx.explaining._shared import (
     share_distribution_y_plotly,
     single_matplotlib_legend,
     studies_only,
+    style_cell_axes,
     validate_bandwidth_factor,
     validate_choice,
     validate_class_selector,
@@ -157,7 +159,7 @@ class ExplanationGridPlot:
         rug_size: float = 20.0,
         feature_bins: dict[str, Any] | None = None,
         categorical_features: str | int | Sequence[str | int] | None = None,
-        shared_y: bool = True,
+        shared_y: bool | str = True,
         width: float | None = None,
         height: float | None = None,
         class_selector: str | int | None = None,
@@ -180,6 +182,9 @@ class ExplanationGridPlot:
         title_font_size: float | None = None,
         legend_cell: tuple[int, int] | str | None = "auto",
         reliability_units: str = "auto",
+        feature_limits: Mapping[str, tuple[float, float]] | None = None,
+        show_ticks: bool = True,
+        panel_label_font_size: float | None = None,
     ) -> None:
         r"""Configure the grid plot.
 
@@ -225,7 +230,9 @@ class ExplanationGridPlot:
                 categorical feature is drawn at x positions ``0 .. gamma - 1``
                 with the category names as ticks, one histogram bar per category,
                 no rug and no reliability line.
-            shared_y: Share the y axis across cells of the same main row.
+            shared_y: Share the y axis across cells of the same main row;
+                ``"all"`` gives every main cell one y range, so the rows read
+                on the same scale. The distribution row keeps its own.
             width: Optional overall figure width in inches.
             height: Optional overall figure height in inches.
             class_selector: Class to plot for classification (a class name or
@@ -299,6 +306,8 @@ class ExplanationGridPlot:
             column_titles: Optional title over each column, one per column.
             title_font_size: Font size (points) of the column titles and panel
                 labels; the backend title size when omitted.
+            panel_label_font_size: Font size (points) of the panel labels, when
+                they should differ from ``title_font_size``.
             legend_cell: ``(row, col)`` of a main cell that holds the only legend
                 (negative indices count from the end): the labelled series of
                 every cell (e.g. the classes) are listed once there and the
@@ -315,6 +324,11 @@ class ExplanationGridPlot:
                 (default): ``"count"`` when the ``"kernel"`` locality is a kernel,
                 ``"relative"`` otherwise (e.g. a ``localities`` override with
                 bins).
+            feature_limits: Optional x range per study feature,
+                ``{feature: (low, high)}``, applied to every cell of that
+                feature's column (the distribution cell included).
+            show_ticks: ``False`` removes the tick marks and numbers of every
+                cell, for figures read by their shapes.
 
         Raises:
             TypeError: If a text, tick, period, smoothing, locality, panel label,
@@ -334,6 +348,12 @@ class ExplanationGridPlot:
         validate_font_size("axis_font_size", axis_font_size)
         validate_font_size("legend_font_size", legend_font_size)
         validate_font_size("title_font_size", title_font_size)
+        validate_font_size("panel_label_font_size", panel_label_font_size)
+        if shared_y not in (True, False, "all"):
+            raise ValueError(f"shared_y must be True, False or 'all', got {shared_y!r}")
+        self._feature_limits = resolve_feature_limits(keys_as_names(feature_limits))
+        self._show_ticks = bool(show_ticks)
+        self._panel_label_font_size = panel_label_font_size
         self._axis_labels = resolve_axis_labels(keys_as_names(axis_labels))
         self._feature_ticks = resolve_feature_ticks(keys_as_names(feature_ticks))
         self._backend = validate_choice("backend", backend, BACKENDS)
@@ -424,6 +444,7 @@ class ExplanationGridPlot:
                 if cell is not None:
                     self._render_distribution(binding.coordinate(0, col), cell, box)
         self._apply_ticks(panel, binding)
+        self._apply_axis_style(panel, binding)
         if self._backend == "matplotlib":
             self._finish_matplotlib(panel, binding)
         else:
@@ -830,6 +851,18 @@ class ExplanationGridPlot:
             if canvas is not None and ticks:
                 set_x_ticks(canvas, ticks)
 
+    def _apply_axis_style(self, panel: PanelGrid, binding: GridBinding) -> None:
+        """Apply ``feature_limits`` and ``show_ticks`` on every cell of each column."""
+        if not self._feature_limits and self._show_ticks:
+            return
+        for col in range(binding.cols()):
+            limits = self._feature_limits.get(binding.coordinate(0, col).feature)
+            column: list[Canvas | None] = [panel.cell(row, col) for row in range(binding.rows())]
+            column.append(panel.distribution_cell(col))
+            for canvas in column:
+                if canvas is not None:
+                    style_cell_axes(canvas, limits, show_ticks=self._show_ticks)
+
     def _ticks(self, dataset_label: str, feature: str) -> dict[float, str] | None:
         """Return the x ticks of a feature: ``feature_ticks``, else category names."""
         ticks = self._feature_ticks.get(feature)
@@ -852,7 +885,8 @@ class ExplanationGridPlot:
             for axes in matplotlib_axes(_all_cells(panel, binding)):
                 resize_legend(axes, self._legend_font_size)
         if self._panel_labels is not None:
-            matplotlib_panel_labels(_first_column(panel, binding), self._panel_labels, title_size)
+            panel_size = self._panel_label_font_size or title_size
+            matplotlib_panel_labels(_first_column(panel, binding), self._panel_labels, panel_size)
         if self._column_titles is not None:
             top_row = [panel.cell(0, col) for col in range(binding.cols())]
             for axes, title in zip(matplotlib_axes(top_row), self._column_titles, strict=True):
@@ -873,7 +907,8 @@ class ExplanationGridPlot:
         if self._legend_cell is not None:
             place_plotly_legend(figure, self._legend_cell)
         if self._panel_labels is not None:
-            plotly_panel_labels(figure, self._panel_labels, title_size)
+            panel_size = self._panel_label_font_size or title_size
+            plotly_panel_labels(figure, self._panel_labels, panel_size)
         if self._column_titles is not None:
             plotly_column_titles(figure, self._column_titles, title_size)
 

@@ -212,8 +212,8 @@ __marimo__/
 apps/notebooks/results/
 validation_reports/
 *.npz
-# Figures reproduced by apps/paper (make paper-figures); anchored so the tracked
-# tests/manual/paper_figures/ stays in the repository and the sdist.
+# Figures of the paper notebook run from the repository root; anchored so the
+# tracked tests/manual/paper_figures/ stays in the repository.
 /paper_figures/
 
 ############
@@ -232,8 +232,8 @@ tmp/
 backup/
 
 #################
-# Internal files (kept locally, not published). Anchored to the root: the
-# paper reproduction scripts in apps/paper/ are published.
+# Internal files (kept locally, not published). Anchored to the root, so the
+# paper notebook and figures in tests/manual/ are published.
 /devs/
 /paper/
 AGENTS.md

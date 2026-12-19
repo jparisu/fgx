@@ -1985,3 +1985,107 @@ def test_per_feature_options_accept_the_integer_column_label(option: dict[str, A
 
     assert image(option) == image(by_name)
     assert image(option) != image({})
+
+
+# ---------------------------------------------------------------------------
+# Axis styling: feature_limits, show_ticks, panel_label_font_size, shared_y="all"
+# ---------------------------------------------------------------------------
+
+
+def _column_axes(plot: ExplanationGridPlot, col: int) -> list[Any]:
+    """Return the axes of every cell of one column, the distribution cell last."""
+    panel = plot.panel()
+    rows = range(len(plot._entries(plot._rows_kind)))
+    canvases = [panel.cell(row, col) for row in rows] + [panel.distribution_cell(col)]
+    return [canvas.ax() for canvas in canvases]  # type: ignore[union-attr]
+
+
+def test_feature_limits_set_the_x_range_of_every_cell_of_the_column(
+    regression_context: ExplanationContext,
+) -> None:
+    plot = ExplanationGridPlot(
+        regression_context,
+        ["x1", "x2"],
+        techniques=["raw", "PDP"],
+        feature_limits={"x1": (-5.0, 5.0)},
+    ).render()
+    assert all(axes.get_xlim() == (-5.0, 5.0) for axes in _column_axes(plot, 0))
+    assert all(axes.get_xlim() != (-5.0, 5.0) for axes in _column_axes(plot, 1))
+
+
+def test_show_ticks_false_removes_every_tick_and_panel_label_font_size_sets_the_letters(
+    regression_context: ExplanationContext,
+) -> None:
+    plot = ExplanationGridPlot(
+        regression_context,
+        "x1",
+        techniques=["raw", "PDP"],
+        show_ticks=False,
+        panel_labels=True,
+        title_font_size=12.0,
+        panel_label_font_size=20.0,
+    ).render()
+    axes = _column_axes(plot, 0)
+    assert all(len(a.get_xticks()) == 0 and len(a.get_yticks()) == 0 for a in axes)
+    assert [a.yaxis.label.get_fontsize() for a in axes] == [20.0, 20.0, 20.0]
+
+
+def test_shared_y_all_gives_every_main_cell_one_range_but_not_the_distribution_row(
+    regression_context: ExplanationContext,
+) -> None:
+    plot = ExplanationGridPlot(
+        regression_context, ["x1", "x2"], techniques=["PDP", "l-PDP-std"], shared_y="all"
+    ).render()
+    panel = plot.panel()
+    main = [panel.cell(row, col).ax().get_ylim() for row in (0, 1) for col in (0, 1)]  # type: ignore[union-attr]
+    distribution = panel.distribution_cell(0).ax().get_ylim()  # type: ignore[union-attr]
+    assert len(set(main)) == 1
+    assert distribution != main[0]
+
+
+def test_axis_styling_defaults_keep_ticks_and_ranges_edge_case(
+    regression_context: ExplanationContext,
+) -> None:
+    plot = ExplanationGridPlot(regression_context, "x1", techniques=["PDP"]).render()
+    axes = _column_axes(plot, 0)
+    assert all(len(a.get_xticks()) > 0 for a in axes)
+    assert axes[0].yaxis.label.get_text() == "PDP"
+
+
+@pytest.mark.plotly
+def test_axis_styling_on_plotly(regression_context: ExplanationContext) -> None:
+    pytest.importorskip("plotly")
+    plot = ExplanationGridPlot(
+        regression_context,
+        ["x1", "x2"],
+        techniques=["PDP", "l-PDP"],
+        feature_limits={"x1": (-5.0, 5.0)},
+        show_ticks=False,
+        shared_y="all",
+        backend="plotly",
+    )
+    layout = plot.figure.layout
+    assert tuple(layout.xaxis.range) == (-5.0, 5.0)
+    assert layout.xaxis.showticklabels is False
+    assert layout.yaxis.showticklabels is False
+    assert layout.yaxis4.matches == "y"
+
+
+@pytest.mark.parametrize(
+    ("options", "error", "match"),
+    [
+        ({"feature_limits": {"x1": (2.0, 1.0)}}, ValueError, "low < high"),
+        ({"feature_limits": {"x1": (0.0, float("inf"))}}, ValueError, "finite"),
+        ({"feature_limits": [("x1", (0.0, 1.0))]}, TypeError, "mapping"),
+        ({"shared_y": "rows"}, ValueError, "shared_y"),
+        ({"panel_label_font_size": 0.0}, ValueError, "panel_label_font_size"),
+    ],
+)
+def test_invalid_axis_styling_raises(
+    regression_context: ExplanationContext,
+    options: dict[str, Any],
+    error: type[Exception],
+    match: str,
+) -> None:
+    with pytest.raises(error, match=match):
+        ExplanationGridPlot(regression_context, "x1", **options)

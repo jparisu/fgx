@@ -48,7 +48,10 @@ class MatplotlibFigureBuilder(FigureBuilder):
         for col in range(shape.cols):
             for row in range(shape.rows):
                 share_x = column_anchors[col] if shape.shared_x else None
-                share_y = row_anchors[row] if shape.shared_y else None
+                if shape.shared_y == "all":
+                    share_y = axes_by_cell.get((0, 0))
+                else:
+                    share_y = row_anchors[row] if shape.shared_y else None
                 axes = figure.add_subplot(grid_spec[row, col], sharex=share_x, sharey=share_y)
                 column_anchors[col] = column_anchors[col] or axes
                 row_anchors[row] = row_anchors[row] or axes

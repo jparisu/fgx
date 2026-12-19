@@ -89,7 +89,10 @@ so in `"count"` units the line is a smoothed version of the bars.
 | `legend_cell` | Where the legend goes. The default, `"auto"`, draws one legend in the top-right cell that lists every labelled series once, such as the classes. A `(row, column)` pair picks another cell (negative indices count from the end); `None` keeps one legend per cell. |
 | `axis_font_size`, `legend_font_size`, `title_font_size` | Font sizes in points. |
 | `width`, `height` | Figure size in inches. |
-| `shared_y=False` | Give each cell its own y range. Rows share it by default. |
+| `shared_y=False` | Give each cell its own y range. Rows share it by default; `"all"` gives every main cell one range. |
+| `feature_limits={"x1": (-3.3, 3.3)}` | The x range of every cell of a feature's column. |
+| `show_ticks=False` | Remove the tick marks and numbers of every cell. |
+| `panel_label_font_size` | Size of the `panel_labels` letters, when it should differ from `title_font_size`. |
 
 For a classifier, a row that draws one class names it, as in `PDP: P(yes)`; an `axis_labels` entry for that row replaces the whole text.
 

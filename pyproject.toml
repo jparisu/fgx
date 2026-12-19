@@ -177,11 +177,6 @@ ignore = [
 "apps/**" = ["D"]
 "docs/scripts/**" = ["D"]
 
-[tool.ruff.lint.isort]
-# apps/ is a namespace package (no __init__.py) run from the repository root;
-# its imports sort with fgx, not with the third-party packages.
-known-first-party = ["apps"]
-
 [tool.ruff.lint.mccabe]
 max-complexity = 10
 

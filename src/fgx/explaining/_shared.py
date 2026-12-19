@@ -1117,6 +1117,63 @@ PLOTLY_PANEL_SHIFT = -45
 """Pixel offset of plotly panel labels from the left edge of the first column."""
 
 
+def resolve_feature_limits(
+    limits: Mapping[str, Sequence[float]] | None,
+) -> dict[str, tuple[float, float]]:
+    """Return the ``feature_limits`` option as ``{feature: (low, high)}``.
+
+    Args:
+        limits: An x range per feature, or ``None``.
+
+    Returns:
+        The ranges as float pairs (empty when ``limits`` is ``None``).
+
+    Raises:
+        TypeError: If ``limits`` is not a mapping.
+        ValueError: If a range is not two finite numbers with ``low < high``.
+    """
+    if limits is None:
+        return {}
+    if not isinstance(limits, Mapping):
+        raise TypeError("feature_limits must be a mapping of feature to (low, high)")
+    resolved: dict[str, tuple[float, float]] = {}
+    for feature, bounds in limits.items():
+        pair = tuple(float(value) for value in bounds)
+        if len(pair) != 2 or not all(np.isfinite(pair)) or not pair[0] < pair[1]:
+            raise ValueError(
+                f"feature_limits[{feature!r}] must be two finite numbers (low, high) "
+                f"with low < high, got {bounds!r}"
+            )
+        resolved[str(feature)] = (pair[0], pair[1])
+    return resolved
+
+
+def style_cell_axes(
+    canvas: Canvas, limits: tuple[float, float] | None, *, show_ticks: bool
+) -> None:
+    """Set the x range of a cell and, when ``show_ticks`` is false, remove its ticks.
+
+    Args:
+        canvas: A matplotlib or plotly cell canvas.
+        limits: The x range, or ``None`` to keep it.
+        show_ticks: Keep the tick marks and numbers of both axes.
+    """
+    if isinstance(canvas, MatplotlibCanvas):
+        axes = canvas.ax()
+        if limits is not None:
+            axes.set_xlim(*limits)
+        if not show_ticks:
+            axes.set_xticks([])
+            axes.set_yticks([])
+    elif isinstance(canvas, PlotlyCanvas):
+        figure = canvas.fig()
+        if limits is not None:
+            figure.update_xaxes(range=list(limits), autorange=False)
+        if not show_ticks:
+            figure.update_xaxes(showticklabels=False, ticks="")
+            figure.update_yaxes(showticklabels=False, ticks="")
+
+
 def set_x_ticks(canvas: Canvas, ticks: Mapping[float, str]) -> None:
     """Set explicit x ticks (position -> text) on a cell of either backend.
 

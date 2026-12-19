@@ -56,8 +56,8 @@ or the one `class_selector` picks. The row label names it.
 **Command line:** `fgx plot --dataset penguins` trains, explains and saves the figure in one command
 (`--csv FILE --target COLUMN` for your own data); `fgx datasets` lists the bundled datasets.
 
-**Reproduce the paper:** from a clone of the repository, `python apps/paper/reproduce.py`
-redraws the eleven figures of the paper.
+**Reproduce the paper:** the notebook `tests/manual/lpdp_paper_experiments.ipynb`
+draws the eleven figures of the paper.
 
 ## Highlights
 

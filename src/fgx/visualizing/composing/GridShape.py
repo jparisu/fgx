@@ -19,8 +19,9 @@ class GridShape:
             plus the distribution row when present). Defaults give the main rows
             equal weight and the distribution row a smaller weight.
         shared_x: Whether cells in the same column share the x axis.
-        shared_y: Whether cells in the same main row share the y axis (the
-            distribution row is always independent).
+        shared_y: Whether cells in the same main row share the y axis;
+            ``"all"`` shares one y axis across every main cell. The
+            distribution row is always independent.
         vertical_spacing: Optional vertical spacing between rows; a sensible
             backend default is used when omitted.
         figsize: Optional overall figure size in inches (matplotlib); a default
@@ -36,7 +37,7 @@ class GridShape:
     distribution_row: bool = False
     row_heights: Sequence[float] | None = None
     shared_x: bool = True
-    shared_y: bool = False
+    shared_y: bool | str = False
     vertical_spacing: float | None = None
     figsize: tuple[float, float] | None = None
     col_labels: Sequence[str] | None = None

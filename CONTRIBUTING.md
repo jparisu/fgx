@@ -35,7 +35,6 @@ The `make` targets run the tools of `.venv`; `make help` lists them.
 | `make build` | Build the sdist and the wheel into `dist/`. |
 | `make web` | Build a fresh wheel and serve the web app at `http://127.0.0.1:8000`. |
 | `make web-test` | Run the unit tests of the web app (needs Node.js 22). |
-| `make paper-figures` | Redraw the figures of the paper into `paper_figures/`. |
 | `make clean` | Remove build, test, coverage and documentation outputs. |
 
 ## Pull requests
@@ -53,9 +52,9 @@ The `make` targets run the tools of `.venv`; `make help` lists them.
 | Path | Content |
 |------|---------|
 | `src/fgx/` | Library code. |
-| `tests/` | Unit tests mirror `src/`; `tests/integration/` holds cross-module tests; `tests/manual/` holds notebooks for visual checks. |
+| `tests/` | Unit tests mirror `src/`; `tests/integration/` holds cross-module tests; `tests/manual/` holds notebooks for visual checks and the paper notebook. |
 | `docs/` | User documentation (MkDocs, hosted on Read the Docs). |
-| `apps/` | Runnable scripts, such as the paper figure reproduction in `apps/paper/`. |
+| `apps/` | Runnable scripts, such as the validation suite in `apps/run_validation.py`. |
 | `web/` | Static web app (GitHub Pages) that runs fgx in the browser with Pyodide. |
 | `resources/` | Small user helpers and examples. |
 

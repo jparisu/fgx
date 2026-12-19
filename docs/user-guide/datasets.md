@@ -82,6 +82,8 @@ base = pipeline.base_configuration()   # g(x1, x2) on the 500 generated rows
 
 `sigma`, `half_width` (the \(\pi/2\) of `correlation`) and `n` change the scenario.
 The functions behind them are in `fgx.datasetting.synthetic_scenarios`.
+The paper's figures draw the four scenarios one after another from one generator seeded with 2
+(\(\sigma = \pi/2\) for `non_uniform_x1`); the [paper notebook](../paper.md) shows how.
 
 ### Your own data
 
@@ -160,6 +162,21 @@ print(default_hyperparameters("random_forest", "regression"))  # {'n_estimators'
 builder = fgx.SklearnModelBuilder.from_preset(
     "random_forest", "regression", rng=0, n_estimators=50, max_depth=10
 )
+```
+
+`search` picks hyperparameters by a shuffled `cv`-fold cross-validated grid search on the training rows
+(stratified for classifiers), and refits the best model on all of them.
+`best_params()` and `cv_score()` report the choice and its mean score (R² or accuracy, or `scoring`):
+
+```python
+import fgx
+
+builder = fgx.SklearnModelBuilder.from_preset(
+    "random_forest", "regression", search={"max_depth": [4, 8, None]}, cv=5, rng=0
+)
+pipeline = fgx.DatasetPipeline(fgx.BikeSharingDatasetAsset(), builder, test_size=1 / 3, rng=0).fit()
+print(builder.best_params(), round(builder.cv_score(), 2), round(pipeline.test_score(), 2))
+# {'max_depth': None} 0.87 0.87
 ```
 
 Any other estimator works through `SklearnModelBuilder(estimator)`,
