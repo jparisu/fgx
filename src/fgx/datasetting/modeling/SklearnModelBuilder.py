@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 import numpy as np
 from numpy import ndarray
 from pandas import DataFrame, Series
 from sklearn.compose import ColumnTransformer, TransformedTargetRegressor
+from sklearn.model_selection import GridSearchCV, KFold, StratifiedKFold
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
@@ -50,6 +51,22 @@ class SklearnModelBuilder(ModelBuilder):
             encodes them unless ``estimator`` is already a
             :class:`~sklearn.pipeline.Pipeline`, which is assumed to do its
             own preprocessing.
+        search: Hyperparameter grid, e.g. ``{"max_depth": [4, 8, None]}``,
+            with the names of ``estimator``'s parameters. When given,
+            :meth:`fit` runs a shuffled ``cv``-fold cross-validated grid search
+            (stratified for classification) on the training data, with the
+            preprocessing inside each fold, and keeps the best model refitted
+            on all of it. :meth:`best_params` and :meth:`cv_score` report the
+            result.
+        cv: Number of folds of the search.
+        scoring: Score of the search, any scikit-learn scoring name. ``None``
+            uses the model's own score: R^2 for regression, accuracy for
+            classification.
+        n_jobs: Processes of the search (``-1``: all cores; ``None``: one).
+        rng: Random source of the fold shuffling: a
+            :class:`~fgx.mathing.randoming.RandomGenerator`, an integer seed,
+            or ``None`` for the library default generator. Only drawn from
+            when ``search`` is given.
     """
 
     def __init__(
@@ -61,8 +78,28 @@ class SklearnModelBuilder(ModelBuilder):
         scale_numeric: bool = False,
         scale_target: bool = False,
         encode_categorical: bool | None = None,
+        search: Mapping[str, Sequence[Any]] | None = None,
+        cv: int = 5,
+        scoring: str | None = None,
+        n_jobs: int | None = None,
+        rng: RandomGenerator | int | None = None,
     ) -> None:
-        """Initialize the builder (see the class docstring)."""
+        """Initialize the builder (see the class docstring).
+
+        Raises:
+            ValueError: If ``search`` names a parameter ``estimator`` does not
+                have or gives no value for one, or ``cv`` is below 2.
+            TypeError: If ``search`` is given for an estimator without
+                ``get_params``, or ``rng`` is not a RandomGenerator, an
+                integer or ``None``.
+        """
+        self._search = _validated_search(estimator, search, cv)
+        self._cv = cv
+        self._scoring = scoring
+        self._n_jobs = n_jobs
+        self._fold_seed = resolve_rng(rng).derive_seed() if self._search else None
+        self._best_params: dict[str, Any] | None = None
+        self._cv_score: float | None = None
         self._estimator = estimator
         self._prediction_method = prediction_method
         self._categorical_features = tuple(categorical_features or ())
@@ -83,6 +120,10 @@ class SklearnModelBuilder(ModelBuilder):
         prediction_method: str | None = None,
         categorical_features: Sequence[str] | None = None,
         scale_numeric: bool | None = None,
+        search: Mapping[str, Sequence[Any]] | None = None,
+        cv: int = 5,
+        scoring: str | None = None,
+        n_jobs: int | None = None,
         **hyperparameters: Any,
     ) -> SklearnModelBuilder:
         """Build a builder around a named model preset.
@@ -92,7 +133,8 @@ class SklearnModelBuilder(ModelBuilder):
         for classification); see :mod:`fgx.datasetting.modeling.model_presets`
         for their defaults. The estimator ``random_state`` is drawn from
         ``rng`` with :meth:`~fgx.mathing.randoming.RandomGenerator.derive_seed`,
-        unless ``random_state`` is given as a hyperparameter.
+        unless ``random_state`` is given as a hyperparameter; with ``search``,
+        the fold shuffling takes the next seed of ``rng``.
 
         Args:
             preset: Preset name.
@@ -104,6 +146,12 @@ class SklearnModelBuilder(ModelBuilder):
             categorical_features: See the class docstring.
             scale_numeric: Standardize numeric inputs. ``None`` uses the
                 preset default (on for ``knn``, ``mlp`` and ``linear``).
+            search: Hyperparameter grid searched by cross-validation (see the
+                class docstring); it overrides the preset defaults and
+                ``hyperparameters`` of the same name.
+            cv: Number of folds of the search.
+            scoring: Score of the search (see the class docstring).
+            n_jobs: Processes of the search.
             **hyperparameters: Estimator parameters that override the preset
                 defaults.
 
@@ -112,14 +160,15 @@ class SklearnModelBuilder(ModelBuilder):
 
         Raises:
             ValueError: If the preset, the problem type or a hyperparameter is
-                unknown.
+                unknown, or ``cv`` is below 2.
             TypeError: If ``rng`` is not a RandomGenerator, an integer or
                 ``None``.
         """
+        generator = resolve_rng(rng)
         if "random_state" in hyperparameters:
             random_state = hyperparameters.pop("random_state")
         else:
-            random_state = resolve_rng(rng).derive_seed()
+            random_state = generator.derive_seed()
         estimator = build_estimator(
             preset, problem_type, random_state=random_state, **hyperparameters
         )
@@ -131,6 +180,11 @@ class SklearnModelBuilder(ModelBuilder):
             if scale_numeric is None
             else scale_numeric,
             scale_target=scales_target_by_default(preset, problem_type),
+            search=search,
+            cv=cv,
+            scoring=scoring,
+            n_jobs=n_jobs,
+            rng=generator,
         )
         builder._expected_problem_type = problem_type
         return builder
@@ -164,7 +218,10 @@ class SklearnModelBuilder(ModelBuilder):
             raise ValueError("scale_target is only available for regression")
 
         model = self._assemble(X)
-        model.fit(X, y)
+        if self._search:
+            model = self._fit_search(model, X, y, problem_type)
+        else:
+            model.fit(X, y)
         self._model = model
         self._resolved_method = self._resolve_method(model, problem_type)
         return self
@@ -198,6 +255,24 @@ class SklearnModelBuilder(ModelBuilder):
         if hasattr(source, "classes_"):
             return [str(value) for value in np.asarray(source.classes_).tolist()]
         return None
+
+    def best_params(self) -> dict[str, Any] | None:
+        """Return the hyperparameters the search chose.
+
+        Returns:
+            One value per name of ``search``, or ``None`` when the builder has
+            no search or is not fitted yet.
+        """
+        return None if self._best_params is None else dict(self._best_params)
+
+    def cv_score(self) -> float | None:
+        """Return the mean cross-validated score of the chosen hyperparameters.
+
+        Returns:
+            The score over the ``cv`` folds (R^2 or accuracy by default), or
+            ``None`` when the builder has no search or is not fitted yet.
+        """
+        return self._cv_score
 
     def model(self) -> object:
         """Return the fitted model that receives the raw feature columns.
@@ -236,6 +311,41 @@ class SklearnModelBuilder(ModelBuilder):
         if self._scale_target:
             model = TransformedTargetRegressor(regressor=model, transformer=StandardScaler())
         return model
+
+    def _fit_search(self, model: Any, X: DataFrame, y: Series, problem_type: str) -> Any:
+        """Run the cross-validated grid search and return the best model, refitted on ``X``.
+
+        Args:
+            model: The assembled, unfitted model.
+            X: Training features.
+            y: Training target.
+            problem_type: ``"classification"`` or ``"regression"``.
+
+        Returns:
+            The best model of the search, fitted on all of ``X``.
+        """
+        prefix = self._estimator_prefix(model)
+        folds_type = StratifiedKFold if problem_type == "classification" else KFold
+        folds = folds_type(n_splits=self._cv, shuffle=True, random_state=self._fold_seed)
+        grid = {prefix + name: list(values) for name, values in self._search.items()}
+        search = GridSearchCV(
+            model, grid, cv=folds, scoring=self._scoring, n_jobs=self._n_jobs, refit=True
+        )
+        search.fit(X, y)
+        self._best_params = {name: search.best_params_[prefix + name] for name in self._search}
+        self._cv_score = float(search.best_score_)
+        return search.best_estimator_
+
+    def _estimator_prefix(self, model: Any) -> str:
+        """Return the parameter prefix of the builder's estimator inside the assembled model."""
+        prefix = ""
+        while model is not self._estimator:
+            if isinstance(model, TransformedTargetRegressor):
+                prefix, model = prefix + "regressor__", model.regressor
+            else:
+                name, model = model.steps[-1]
+                prefix += f"{name}__"
+        return prefix
 
     def _preprocessor(self, X: DataFrame, categorical: list[str]) -> ColumnTransformer:
         """Return the column transformer that encodes and scales the raw columns.
@@ -289,3 +399,34 @@ class SklearnModelBuilder(ModelBuilder):
         if not hasattr(model, "predict"):
             raise ValueError("estimator must expose predict")
         return "predict"
+
+
+def _validated_search(
+    estimator: object, search: Mapping[str, Sequence[Any]] | None, cv: int
+) -> dict[str, list[Any]]:
+    """Return ``search`` as a plain dictionary of lists, after checking it.
+
+    Raises:
+        ValueError: If a name is not a parameter of ``estimator``, a name has
+            no value, or ``cv`` is below 2.
+        TypeError: If ``estimator`` has no ``get_params``.
+    """
+    if isinstance(cv, bool) or not isinstance(cv, int) or cv < 2:
+        raise ValueError(f"cv must be an integer of at least 2, got {cv!r}")
+    if not search:
+        return {}
+    get_params = getattr(estimator, "get_params", None)
+    if get_params is None:
+        raise TypeError("search needs a scikit-learn estimator (one with get_params)")
+    valid = set(get_params())
+    unknown = sorted(str(name) for name in search if name not in valid)
+    if unknown:
+        raise ValueError(
+            f"unknown hyperparameter(s) {unknown} for {type(estimator).__name__}; "
+            f"valid names: {sorted(valid)}"
+        )
+    grid = {str(name): list(values) for name, values in search.items()}
+    empty = sorted(name for name, values in grid.items() if not values)
+    if empty:
+        raise ValueError(f"search gives no value for {empty}")
+    return grid

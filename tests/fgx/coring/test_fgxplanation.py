@@ -1,8 +1,14 @@
 from __future__ import annotations
 
 import numpy as np
+import pandas as pd
 import pytest
 
+from fgx.coring import ExplanationContext
+from fgx.coring.configuring import ConfigurationContext
+from fgx.coring.configuring.basing import RegressionBaseConfiguration
+from fgx.coring.configuring.featuring import NumericalFeatureConfiguration
+from fgx.coring.configuring.PredictionHyperPlane import PredictionHyperPlane
 from fgx.coring.FGXplanation import FGXplanation
 from fgx.mathing.dataholding import Grid, HyperPlane
 from fgx.mathing.distributing import Distribution
@@ -252,3 +258,142 @@ def test_distributions_with_constant_predictions_use_unit_width_edge_case() -> N
 def test_distributions_reject_unknown_types() -> None:
     with pytest.raises(ValueError, match="Unsupported"):
         _classification_explanation().distributions("violin")
+
+
+def test_distributions_are_none_where_no_row_has_weight() -> None:
+    grid = Grid({"feature": np.array([0.0, 1.0, 2.0]), "dataset_index": np.arange(3)})
+    weights = np.array([[1.0, 1.0, 0.0], [0.0, 0.0, 0.0], [0.0, 0.5, 2.0]])
+    explanation = FGXplanation(HyperPlane(grid, np.ones((3, 3))), HyperPlane(grid, weights))
+
+    distributions = explanation.distributions("histogram")
+
+    assert distributions[1] is None
+    assert isinstance(distributions[0], Distribution)
+    assert isinstance(distributions[2], Distribution)
+
+
+def test_distributions_of_m_pdp_are_none_in_empty_bins() -> None:
+    explanation = _bimodal_context().generate("marginal")
+
+    distributions = explanation.distributions("kde")._values
+    unsupported = explanation.normalization_factor()._values == 0.0
+
+    assert unsupported.any() and not unsupported.all()
+    assert all(cell is None for cell in distributions[unsupported])
+    assert all(isinstance(cell["target"], Distribution) for cell in distributions[~unsupported])
+
+
+def test_distributions_of_l_pdp_cover_every_supported_point() -> None:
+    explanation = _bimodal_context().generate("kernel").for_class("target")
+
+    distributions = explanation.distributions("kde")._values
+
+    assert all(isinstance(cell, Distribution) for cell in distributions)
+
+
+def test_distributions_of_classification_are_none_without_weight_edge_case() -> None:
+    explanation = _classification_explanation()
+    explanation = FGXplanation(
+        explanation.predictions,
+        HyperPlane(explanation.localities.grid(), np.array([[0.0, 0.0, 0.0], [1.0, 1.0, 1.0]])),
+    )
+
+    distributions = explanation.distributions("kde")
+
+    assert distributions[0] is None
+    assert set(distributions[1]) == {"negative", "positive"}
+
+
+def test_distributions_reject_unknown_types_without_any_weight() -> None:
+    grid = Grid({"feature": np.array([0.0]), "dataset_index": np.arange(2)})
+    explanation = FGXplanation(
+        HyperPlane(grid, np.ones((1, 2))), HyperPlane(grid, np.zeros((1, 2)))
+    )
+
+    with pytest.raises(ValueError, match="Unsupported"):
+        explanation.distributions("violin")
+
+
+def test_distributions_reject_negative_weights() -> None:
+    grid = Grid({"feature": np.array([0.0]), "dataset_index": np.arange(2)})
+    weights = np.array([[1.0, -1.0]])
+    explanation = FGXplanation(HyperPlane(grid, np.ones((1, 2))), HyperPlane(grid, weights))
+
+    with pytest.raises(ValueError, match="non-negative"):
+        explanation.distributions("kde")
+
+
+# ---------------------------------------------------------------------------
+# predictions stored as one array per class (PredictionHyperPlane)
+# ---------------------------------------------------------------------------
+
+
+def _bimodal_context() -> ExplanationContext:
+    rng = np.random.default_rng(0)
+    x = np.concatenate([rng.normal(-3.0, 0.3, 100), rng.normal(3.0, 0.3, 100)])
+    data = pd.DataFrame({"x": x, "z": rng.normal(size=200)})
+    base = RegressionBaseConfiguration(lambda X: X["x"].to_numpy() + X["z"].to_numpy(), data)
+    feature = NumericalFeatureConfiguration.from_default(data, "x", n_points=40)
+    return ExplanationContext(ConfigurationContext(base, [feature]))
+
+
+def _plane_explanation(class_values: dict[str, np.ndarray]) -> FGXplanation:
+    grid = Grid({"feature": np.array([0.0, 1.0]), "dataset_index": np.arange(3)})
+    predictions = PredictionHyperPlane(grid, class_values)
+    return FGXplanation(predictions, HyperPlane(grid, np.ones(grid.shape())))
+
+
+def _probabilities() -> dict[str, np.ndarray]:
+    positive = np.arange(6, dtype=float) / 10.0
+    return {"negative": 1.0 - positive, "positive": positive}
+
+
+def test_for_class_of_class_arrays_matches_the_cell_dictionaries() -> None:
+    explanation = _plane_explanation(_probabilities())
+    from_cells = FGXplanation(
+        HyperPlane(explanation.predictions.grid(), explanation.predictions._values.copy()),
+        explanation.localities,
+    )
+
+    for c in ("negative", "positive", 0, 1, -1):
+        selected = explanation.for_class(c).predictions._values
+        assert selected.dtype == float
+        assert selected.tobytes() == from_cells.for_class(c).predictions._values.tobytes()
+
+
+def test_for_class_of_class_arrays_does_not_build_the_cells() -> None:
+    explanation = _plane_explanation(_probabilities())
+
+    values = explanation.for_class(1).predictions._values
+
+    np.testing.assert_allclose(values, [[0.0, 0.1, 0.2], [0.3, 0.4, 0.5]])
+    assert explanation.predictions._cells is None
+    assert values.flags.writeable
+
+
+def test_for_class_of_integer_or_text_predictions_edge_case() -> None:
+    integers = _plane_explanation({"target": np.arange(6)}).for_class("target")
+    texts = _plane_explanation({"label": np.array(list("abcdef"))}).for_class("label")
+
+    np.testing.assert_array_equal(integers.predictions._values, np.arange(6.0).reshape(2, 3))
+    assert texts.predictions._values.dtype == object
+    assert texts.predictions._values.tolist() == [["a", "b", "c"], ["d", "e", "f"]]
+
+
+def test_for_class_of_class_arrays_rejects_unknown_classes() -> None:
+    explanation = _plane_explanation(_probabilities())
+
+    with pytest.raises(KeyError):
+        explanation.for_class("missing")
+    with pytest.raises(IndexError):
+        explanation.for_class(2)
+
+
+def test_for_point_of_class_arrays_keeps_one_array_per_class() -> None:
+    explanation = _plane_explanation(_probabilities())
+
+    point = explanation.for_point(2)
+
+    assert isinstance(point.predictions, PredictionHyperPlane)
+    assert point.predictions[1] == {"negative": 0.5, "positive": 0.5}
+    assert explanation.predictions._cells is None

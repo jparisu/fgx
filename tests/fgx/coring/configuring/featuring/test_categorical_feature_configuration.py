@@ -174,3 +174,52 @@ def test_from_default_rejects_out_of_range_smoothing() -> None:
 
     with pytest.raises(ValueError, match="smoothing"):
         CategoricalFeatureConfiguration.from_default(dataset, "color", smoothing=0.6)
+
+
+# ---------------------------------------------------------------------------
+# non-string column labels, such as DataFrame(array)
+# ---------------------------------------------------------------------------
+
+
+def _integer_labelled_frame() -> pd.DataFrame:
+    return pd.DataFrame({0: [1.0, 2.0, 3.0], 1: ["b", "a", "b"]})
+
+
+def test_from_default_finds_an_integer_column_by_its_string_name() -> None:
+    configuration = CategoricalFeatureConfiguration.from_default(_integer_labelled_frame(), "1")
+
+    assert configuration.study_feature == "1"
+    assert configuration.feature_values.tolist() == ["a", "b"]
+
+
+def test_from_default_accepts_the_integer_label_and_names_it_by_its_string() -> None:
+    configuration = CategoricalFeatureConfiguration.from_default(
+        _integer_labelled_frame(),
+        1,  # type: ignore[arg-type]
+        smoothing=0.0,
+    )
+
+    assert configuration.study_feature == "1"
+    assert configuration.n_categories == 2
+
+
+def test_from_default_prefers_an_exact_string_label_edge_case() -> None:
+    dataset = pd.DataFrame({0: ["x", "y"], "0": ["p", "q"]})
+
+    configuration = CategoricalFeatureConfiguration.from_default(dataset, "0")
+
+    assert configuration.feature_values.tolist() == ["p", "q"]
+
+
+@pytest.mark.parametrize(
+    ("dataset", "feature", "match"),
+    [
+        (_integer_labelled_frame(), "2", "missing"),
+        (pd.DataFrame([["a", "b"]], columns=["c", "c"]), "c", "more than one"),
+    ],
+)
+def test_from_default_rejects_missing_or_duplicated_columns(
+    dataset: pd.DataFrame, feature: str, match: str
+) -> None:
+    with pytest.raises(ValueError, match=match):
+        CategoricalFeatureConfiguration.from_default(dataset, feature)

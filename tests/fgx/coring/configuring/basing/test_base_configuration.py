@@ -109,3 +109,30 @@ def test_predict_propagates_model_errors_for_incompatible_input() -> None:
 
     with pytest.raises(ValueError, match="bad shape"):
         configuration.predict(np.array([[1.0]]))
+
+
+def test_constructor_accepts_unique_integer_column_labels() -> None:
+    dataset = pd.DataFrame(np.array([[1.0, 2.0], [3.0, 4.0]]))
+    configuration = ConcreteBaseConfiguration(model=lambda X: X[0].to_numpy(), dataset=dataset)
+
+    assert configuration.features() == ["0", "1"]
+
+
+def test_constructor_accepts_an_array_dataset_without_column_names() -> None:
+    configuration = ConcreteBaseConfiguration(model=lambda X: X[:, 0], dataset=np.zeros((2, 2)))
+
+    assert configuration.features() == ["feature_0", "feature_1"]
+
+
+def test_constructor_rejects_duplicated_column_names() -> None:
+    dataset = pd.DataFrame([[1.0, 2.0, 3.0]], columns=["x", "x", "y"])
+
+    with pytest.raises(ValueError, match=r"duplicated column names: \['x'\]"):
+        ConcreteBaseConfiguration(model=lambda X: X["y"].to_numpy(), dataset=dataset)
+
+
+def test_constructor_rejects_labels_that_clash_as_strings_edge_case() -> None:
+    dataset = pd.DataFrame([[1.0, 2.0, 3.0, 4.0]], columns=[1, "1", "b", "b"])
+
+    with pytest.raises(ValueError, match=r"duplicated column names: \['1', 'b'\]"):
+        ConcreteBaseConfiguration(model=lambda X: X["b"].to_numpy(), dataset=dataset)

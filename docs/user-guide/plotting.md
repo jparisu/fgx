@@ -91,6 +91,8 @@ so in `"count"` units the line is a smoothed version of the bars.
 | `width`, `height` | Figure size in inches. |
 | `shared_y=False` | Give each cell its own y range. Rows share it by default. |
 
+For a classifier, a row that draws one class names it, as in `PDP: P(yes)`; an `axis_labels` entry for that row replaces the whole text.
+
 ## Backends
 
 The default backend is matplotlib.
@@ -153,7 +155,24 @@ figure.suptitle("g(x1, x2) = sin(x1) + x2 on correlated data")
 figure.savefig("titled.png", dpi=150)
 ```
 
-`show()` opens the figure in a window, or displays it inline in a notebook.
+`show()` displays the figure (a window from a script, inline in a notebook).
+
+Every matplotlib figure stays in memory until it is closed.
+When you save many figures in a loop, call `close()` after `save`:
+
+```python
+import fgx
+from fgx.datasetting.synthetic_scenarios import toy_regression_model
+
+data = fgx.SyntheticRegressionDatasetAsset("correlation", rng=0).feature_dataframe()
+base = fgx.RegressionBaseConfiguration(toy_regression_model, data)
+context = fgx.ExplanationContext(fgx.ConfigurationContext(base))
+
+for feature in ["x1", "x2"]:
+    plot = fgx.ExplanationGridPlot(context, feature)
+    plot.save(f"{feature}.png")
+    plot.close()
+```
 
 ## Your own figures
 

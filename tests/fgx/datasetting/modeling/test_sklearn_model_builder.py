@@ -6,6 +6,7 @@ import pytest
 from sklearn.compose import TransformedTargetRegressor
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LinearRegression, LogisticRegression
+from sklearn.neighbors import KNeighborsRegressor
 from sklearn.pipeline import Pipeline, make_pipeline
 from sklearn.preprocessing import OneHotEncoder
 
@@ -245,3 +246,118 @@ class _OneHotColor(OneHotEncoder):  # type: ignore[misc]
     def transform(self, X: pd.DataFrame) -> np.ndarray:
         encoded = super().transform(X[["color"]])
         return np.column_stack((X[["size"]].to_numpy(dtype=float), encoded))
+
+
+# --- cross-validated hyperparameter search ---
+
+
+def _regression_frame(n: int = 120, seed: int = 0) -> tuple[pd.DataFrame, pd.Series]:
+    generator = np.random.default_rng(seed)
+    frame = pd.DataFrame(
+        {
+            "x": generator.uniform(-2.0, 2.0, n),
+            "noise": generator.normal(size=n),
+            "group": np.where(generator.uniform(size=n) > 0.5, "up", "down"),
+        }
+    )
+    target = pd.Series(np.sin(2.0 * frame["x"]) + np.where(frame["group"] == "up", 1.0, 0.0))
+    return frame, target
+
+
+def test_search_picks_hyperparameters_from_the_grid_and_reports_the_cv_score() -> None:
+    frame, target = _regression_frame()
+    grid = {"max_depth": [1, 6], "n_estimators": [5, 20]}
+    builder = SklearnModelBuilder.from_preset(
+        "random_forest", "regression", search=grid, cv=3, rng=0
+    )
+
+    builder.fit(frame, target, problem_type="regression")
+
+    best = builder.best_params()
+    assert best is not None and set(best) == {"max_depth", "n_estimators"}
+    assert best["max_depth"] in grid["max_depth"]
+    assert best["n_estimators"] in grid["n_estimators"]
+    assert best["max_depth"] == 6  # a depth-1 forest cannot follow sin(2x)
+    score = builder.cv_score()
+    assert score is not None and 0.0 < score <= 1.0
+    fitted = builder.model()
+    assert isinstance(fitted, Pipeline)
+    assert fitted.named_steps["estimator"].max_depth == best["max_depth"]
+    assert builder.prediction_callable()(frame).shape == (len(frame),)
+
+
+def test_search_reaches_the_estimator_inside_a_scaled_target_regressor() -> None:
+    frame, target = _regression_frame()
+    builder = SklearnModelBuilder(
+        KNeighborsRegressor(),
+        scale_numeric=True,
+        scale_target=True,
+        search={"n_neighbors": [2, 40]},
+        cv=3,
+        rng=1,
+    )
+
+    builder.fit(frame, target, problem_type="regression")
+
+    fitted = builder.model()
+    assert isinstance(fitted, TransformedTargetRegressor)
+    best = builder.best_params()
+    assert best == {"n_neighbors": fitted.regressor_.named_steps["estimator"].n_neighbors}
+
+
+def test_search_is_stratified_and_reproducible_for_classification() -> None:
+    frame, target = _mixed_frame()
+    frame = pd.concat([frame] * 3, ignore_index=True)
+    target = pd.concat([target] * 3, ignore_index=True)
+
+    def fitted(seed: int) -> SklearnModelBuilder:
+        builder = SklearnModelBuilder.from_preset(
+            "knn", "classification", search={"n_neighbors": [1, 3, 5]}, cv=3, rng=seed
+        )
+        builder.fit(frame, target, problem_type="classification")
+        return builder
+
+    first, second = fitted(7), fitted(7)
+
+    assert first.best_params() == second.best_params()
+    assert first.cv_score() == second.cv_score()
+    assert first.class_names() == ["a", "b"]
+
+
+def test_builder_without_search_reports_no_search_and_keeps_its_seed() -> None:
+    frame, target = _regression_frame()
+    builder = SklearnModelBuilder.from_preset("random_forest", "regression", rng=3)
+
+    builder.fit(frame, target, problem_type="regression")
+
+    assert builder.best_params() is None
+    assert builder.cv_score() is None
+    estimator = builder.model().named_steps["estimator"]
+    assert estimator.random_state == RandomGenerator(3).derive_seed()
+
+
+def test_search_rejects_unknown_hyperparameters() -> None:
+    with pytest.raises(ValueError, match="unknown hyperparameter.*max_dept"):
+        SklearnModelBuilder.from_preset("random_forest", "regression", search={"max_dept": [2]})
+
+
+@pytest.mark.parametrize(
+    ("options", "message"),
+    [
+        ({"search": {"max_depth": []}}, "no value"),
+        ({"search": {"max_depth": [2]}, "cv": 1}, "cv must be"),
+    ],
+)
+def test_search_rejects_empty_grids_and_too_few_folds(options: dict, message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        SklearnModelBuilder.from_preset("random_forest", "regression", **options)
+
+
+def test_search_needs_a_scikit_learn_estimator() -> None:
+    class Plain:
+        def fit(self, X: object, y: object) -> None: ...
+
+        def predict(self, X: object) -> None: ...
+
+    with pytest.raises(TypeError, match="get_params"):
+        SklearnModelBuilder(Plain(), search={"depth": [1]})

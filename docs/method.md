@@ -473,8 +473,10 @@ PDP and l-PDP share all the code except the weights.
 - **Mixed studied features.** With numerical and categorical features together, the kernel is the Gaussian
   over the numerical ones times one Aitchison-Aitken factor per categorical one;
   \(|S|\) in Silverman's rule counts only the numerical ones.
-- **No support.** Where \(\mathcal{K}_{\mathbf{x}_S} = 0\), l-PDP, m-PDP and the bands are undefined;
-  fgx returns NaN and the plots leave a gap.
+- **No support.** Where \(\mathcal{K}_{\mathbf{x}_S} = 0\), l-PDP, m-PDP and the bands are undefined:
+  fgx returns NaN, `FGXplanation.distributions` returns `None`, and the plots leave a gap.
+  The Gaussian kernel is never 0, but it underflows to 0 when every row is more than about 38 bandwidths away,
+  for example where an outlier stretches the grid; an l-PDP there would rest on almost no data.
 - **Other kernels.** The Epanechnikov, triangular and uniform kernels and a factor on the Silverman width
   are options (`kernel`, `bandwidth_factor`; see [Kernels](user-guide/kernels.md#other-kernels)).
   The defaults are the paper's Gaussian and Silverman's width.

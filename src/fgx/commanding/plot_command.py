@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+import shlex
 import sys
 from dataclasses import fields
 from pathlib import Path
@@ -227,6 +228,7 @@ def run_plot(args: argparse.Namespace) -> int:
     try:
         output = _output_path(args)
         table, table_path = _table(args)
+        _check_empty_columns(table, args)
         configuration = configuration_from_arguments(args, _format(output))
         result = run_application(
             configuration, table, table_path=table_path, figure_path=str(output)
@@ -304,6 +306,26 @@ def _table(args: argparse.Namespace) -> tuple[Any, str]:
     if csv is None:
         return None, "data.csv"
     return read_table(csv.read_bytes(), csv.name), str(csv)
+
+
+def _check_empty_columns(table: Any, args: argparse.Namespace) -> None:
+    """Raise when a column of the ``--csv`` table has no value and is not dropped.
+
+    Raises:
+        ValueError: With the ``--drop`` option that removes the empty columns.
+    """
+    if table is None:
+        return
+    dropped = list(getattr(args, "drop_columns", ()))
+    target = getattr(args, "target", None)
+    kept = [name for name in table.columns if name not in dropped and name != target]
+    empty = [str(name) for name in kept if table[name].isna().all()]
+    if not empty:
+        return
+    option = "--drop " + " ".join(shlex.quote(name) for name in [*dropped, *empty])
+    if len(empty) == 1:
+        raise ValueError(f"column {empty[0]!r} has no value; drop it with {option}")
+    raise ValueError(f"columns {empty} have no value; drop them with {option}")
 
 
 def _print_summary(result: ApplicationResult, output: Path) -> None:

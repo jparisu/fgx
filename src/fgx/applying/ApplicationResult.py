@@ -29,7 +29,7 @@ class ApplicationResult:
         n_test: Held-out test rows.
         credit: Credit of a bundled dataset; empty for a table.
         warnings: Notes about the run for the user (samples taken, missing
-            values handled, model warnings, l-PDP gaps).
+            values handled, model warnings, the class drawn, l-PDP gaps).
         elapsed_seconds: Duration of the run.
         python_code: A standalone Python script that repeats the run with the
             public fgx API.

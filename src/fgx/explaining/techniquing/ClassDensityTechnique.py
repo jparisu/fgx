@@ -9,6 +9,7 @@ import numpy as np
 from fgx.coring.summarizing import FeatureKind
 from fgx.explaining._shared import bar_edges, category_positions
 from fgx.explaining.techniquing._shared import (
+    TWO_CLASSES_NEEDED,
     RenderRequest,
     as_list,
     merge_params,
@@ -89,8 +90,10 @@ class ClassDensityTechnique(Technique):
             ValueError: If the request has no raw data or predicted classes, or
                 the backend is not supported.
         """
-        if request.raw_x is None or request.raw_classes is None:
-            raise ValueError("ClassDensityTechnique requires raw_x and raw_classes")
+        if request.raw_x is None:
+            raise ValueError("ClassDensityTechnique requires raw_x")
+        if request.raw_classes is None:
+            raise ValueError(f"ClassDensityTechnique {TWO_CLASSES_NEEDED}")
         style = merge_params(self.default_params(), params)
         if request.feature_kind is FeatureKind.CATEGORICAL:
             self._render_categorical(request, canvas, backend, style)

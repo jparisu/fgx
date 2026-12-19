@@ -16,15 +16,32 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Check that the tag matches the package version
+      - name: Check that the tag matches every copy of the version
         run: |
-          version=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
-          test "v$version" = "$GITHUB_REF_NAME"
+          tag_version="${GITHUB_REF_NAME#v}"
+          status=0
+          check() {
+            if [ "$2" != "$tag_version" ]; then
+              echo "::error file=$1::$1 has version '$2', but the tag $GITHUB_REF_NAME needs '$tag_version'."
+              status=1
+            fi
+          }
+          check pyproject.toml "$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")"
+          check src/fgx/_version.py "$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' src/fgx/_version.py)"
+          check CITATION.cff "$(sed -n 's/^version: *"\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' CITATION.cff)"
+          exit "$status"
       - name: Build sdist and wheel
         run: |
           python -m pip install build twine
           python -m build
           twine check --strict dist/*
+      - name: Install the wheel in a clean environment and use it
+        run: |
+          python -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/python" -m pip install dist/*.whl
+          cd "$RUNNER_TEMP"
+          "$RUNNER_TEMP/venv/bin/python" "$GITHUB_WORKSPACE/tests/smoke/installed_package.py"
+          "$RUNNER_TEMP/venv/bin/fgx" --version
       - name: Create the release with the built files
         env:
           GH_TOKEN: ${{ github.token }}

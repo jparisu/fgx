@@ -8,7 +8,7 @@ the model and the techniques, and press **Run**. You get:
 
 - the figure, to view, open full size or download as PNG or SVG;
 - the model's test score (R² or accuracy) and how many rows it used;
-- notes about the run, such as samples taken or missing values filled;
+- notes about the run, such as samples taken, missing values filled or the class drawn;
 - the credit of the dataset;
 - a Python script that repeats the run with fgx and draws the same figure.
 
@@ -22,7 +22,8 @@ Pyodide with its packages, from the jsDelivr CDN.
 ## Using it
 
 1. **Data.** Choose a bundled dataset, or upload a CSV file with a header row
-   (comma, semicolon, tab or `|` between fields, UTF-8, up to 50 MB).
+   (comma, semicolon, tab or `|` between fields, UTF-8, up to 50 MB). A file in
+   another encoding is rejected: save it as CSV UTF-8.
 2. **Target and task.** The target is the column to predict. With task *auto*,
    a text target or one with at most 10 distinct whole numbers is a
    classification, anything else a regression.
@@ -37,7 +38,10 @@ Pyodide with its packages, from the jsDelivr CDN.
    rows, what to do with missing values, and the largest number of rows to train on.
 5. **Explanations.** The techniques, the rows to explain and how many of them,
    the grid size, the l-PDP kernel and its bandwidth factor, the categorical
-   smoothing and, for a classifier, the class to draw.
+   smoothing and, for a classifier, the class to draw. Only the techniques "of
+   one class" draw a single class, by default the first one; the stacked
+   techniques always draw every class, so the class choice is off without a
+   technique of one class.
 6. **Figure.** PNG or SVG, the resolution and the size, and the seed of every
    random step.
 

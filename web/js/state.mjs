@@ -351,7 +351,8 @@ export function validateConfiguration(configuration, options = null) {
  *
  * Text inputs are parsed here; the result is then checked with
  * {@link validateConfiguration}. The techniques become null when they are the
- * task defaults, and only model parameters that differ from the preset are kept.
+ * task defaults, only model parameters that differ from the preset are kept,
+ * and the class is kept only when a technique of one class draws it.
  *
  * @param {object} form Form state: `source` ("bundled"|"upload"), `dataset`,
  *   `upload` ({filename, csvText}), `target`, `task`, `columns` (see
@@ -458,7 +459,9 @@ export function buildConfiguration(form, context = {}) {
 
   configuration.explain_split = form.explainSplit;
   configuration.kernel = form.kernel;
-  configuration.class_name = problemType === "classification" && form.className ? form.className : null;
+  const oneClass = options === null || drawsOneClass(options, techniques);
+  configuration.class_name =
+    problemType === "classification" && form.className && oneClass ? form.className : null;
   configuration.distribution = Boolean(form.distribution);
   configuration.format = form.format;
 
@@ -717,20 +720,79 @@ export function defaultTechniques(options, problemType) {
 /**
  * Return the class names offered in the class select.
  *
+ * Both sources name the classes as the run does (for example "setosa", not
+ * the code "0"), in the model's order, so the first one is the class drawn
+ * when none is chosen.
+ *
  * @param {object|null} profile Profile of the data.
  * @param {string|null} target Target column.
  * @param {string[]} [classNames] Classes reported by the last run on this target.
- * @returns {string[]} The reported classes, else the profile examples when they
- *   cover every distinct value, else an empty list.
+ * @returns {string[]} The reported classes, else the `class_labels` of the
+ *   target in the profile, else an empty list.
  */
 export function classChoices(profile, target, classNames = []) {
   if (!Array.isArray(classNames)) throw new TypeError("classNames must be a list");
   if (classNames.length > 0) return uniqueStrings(classNames);
   const column = profile?.columns?.find((item) => item.name === target);
-  if (!column) return [];
-  const examples = uniqueStrings(column.examples ?? []);
-  if (column.n_unique !== examples.length) return [];
-  return examples.sort((left, right) => left.localeCompare(right, "en", { numeric: true }));
+  return Array.isArray(column?.class_labels) ? uniqueStrings(column.class_labels) : [];
+}
+
+/**
+ * Return whether a technique that draws a single class is among the given ones.
+ *
+ * @param {object} options Result of `options_json`.
+ * @param {string[]} techniques Technique names.
+ * @returns {boolean} True when one of them is marked `one_class`.
+ */
+export function drawsOneClass(options, techniques) {
+  if (!Array.isArray(techniques)) throw new TypeError("techniques must be a list");
+  const oneClass = techniquesForTask(options, "classification")
+    .filter((item) => item.one_class)
+    .map((item) => item.name);
+  return techniques.some((name) => oneClass.includes(name));
+}
+
+/**
+ * Describe the class select: its empty option, its hint and whether it applies.
+ *
+ * Only the techniques of one class draw the chosen class; stacked techniques
+ * always draw every class.
+ *
+ * @param {string[]} choices Classes offered, from {@link classChoices}.
+ * @param {string[]} techniques Names of the ticked techniques.
+ * @param {object} options Result of `options_json`.
+ * @returns {{emptyLabel: string, hint: string, disabled: boolean}} Text of the
+ *   empty option ("First class", with its name when known), the hint, and
+ *   whether the select is disabled (no technique of one class is ticked).
+ */
+export function classSelect(choices, techniques, options) {
+  if (!Array.isArray(choices)) throw new TypeError("choices must be a list");
+  const emptyLabel = choices.length > 0 ? `First class (${choices[0]})` : "First class";
+  const disabled = !drawsOneClass(options, techniques);
+  const use = disabled
+    ? "Only the techniques of one class draw a single class: tick one to choose it."
+    : "Only the techniques of one class draw it.";
+  const list = choices.length > 0 ? "" : " Run once to list the classes.";
+  return { emptyLabel, disabled, hint: `${use} Stacked techniques always draw every class.${list}` };
+}
+
+/**
+ * Decode an uploaded file as UTF-8 text, as `read_table` does.
+ *
+ * @param {ArrayBuffer|ArrayBufferView} bytes The file content.
+ * @param {string} filename The file name, for the message.
+ * @returns {string} The text, without a byte order mark.
+ * @throws {FgxError} A "ValueError" when the content is not UTF-8.
+ */
+export function decodeUpload(bytes, filename) {
+  if (!(bytes instanceof ArrayBuffer) && !ArrayBuffer.isView(bytes)) {
+    throw new TypeError("bytes must be an ArrayBuffer or a typed array");
+  }
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    throw new FgxError("ValueError", `${filename} is not UTF-8 text; save it as CSV with UTF-8`);
+  }
 }
 
 /**

@@ -70,8 +70,8 @@ function setup({ answers, manifest = { wheel: WHEEL }, loadPyodide } = {}) {
 
 describe("worker constants", () => {
   it("pins one Pyodide version in the CDN URL", () => {
-    assert.equal(PYODIDE_VERSION, "0.27.2");
-    assert.equal(PYODIDE_INDEX_URL, "https://cdn.jsdelivr.net/pyodide/v0.27.2/full/");
+    assert.match(PYODIDE_VERSION, /^\d+\.\d+\.\d+$/);
+    assert.equal(PYODIDE_INDEX_URL, `https://cdn.jsdelivr.net/pyodide/v${PYODIDE_VERSION}/full/`);
   });
 
   it("loads the scientific stack and selects the Agg backend", () => {
@@ -103,7 +103,7 @@ describe("createWorkerHandler", () => {
         [1, "result", undefined],
       ],
     );
-    assert.deepEqual(posted[3], { id: 1, kind: "result", ok: true, result: { pyodideVersion: "0.27.2" } });
+    assert.deepEqual(posted[3], { id: 1, kind: "result", ok: true, result: { pyodideVersion: PYODIDE_VERSION } });
   });
 
   it("starts Python once for many requests and parses answers", async () => {

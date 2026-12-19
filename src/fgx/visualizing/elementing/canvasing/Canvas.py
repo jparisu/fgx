@@ -50,5 +50,11 @@ class Canvas(ABC):
 
     @staticmethod
     def _suffix_format(path: str | os.PathLike[str]) -> str:
-        """Return the lower-cased file suffix of ``path`` without its dot (``""`` if none)."""
+        """Return the lower-cased file suffix of ``path`` without its dot.
+
+        Returns ``""`` when ``path`` has no suffix or is not a path (a file
+        object, for example).
+        """
+        if not isinstance(path, str | os.PathLike):
+            return ""
         return Path(path).suffix.lower().lstrip(".")

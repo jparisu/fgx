@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Hashable
 from numbers import Integral, Real
 from typing import ClassVar
 
@@ -11,6 +12,7 @@ from numpy import ndarray
 from pandas import DataFrame
 from pandas.api.types import is_numeric_dtype
 
+from fgx.coring.configuring._shared import column_label
 from fgx.coring.configuring.featuring.FeatureConfiguration import FeatureConfiguration
 from fgx.mathing.localiting.marginalizing import BinLimits, MarginalLocality
 
@@ -126,7 +128,9 @@ class NumericalFeatureConfiguration(FeatureConfiguration):
 
         Args:
             dataset: Reference dataset containing the numerical feature.
-            feature: Name of the feature column to study.
+            feature: Name of the feature column to study. A column with a
+                non-string label, such as the ``0`` of ``DataFrame(array)``,
+                is named by its string, ``"0"`` (the label itself also works).
             n_points: Number of evenly spaced grid values (at least ``2``).
             n_bins: Number of equal-width bins whose midpoints become the
                 grid values.
@@ -145,24 +149,26 @@ class NumericalFeatureConfiguration(FeatureConfiguration):
             TypeError: If ``n_points`` is not an integer, ``period`` or
                 ``bandwidth_factor`` is not a real number, or ``kernel`` is not
                 a string.
-            ValueError: If the feature is missing from the dataset, is not
-                numeric, contains NaN values, if more than one of ``n_points``,
-                ``n_bins`` and ``locality`` is given, if ``n_points < 2``, if
-                ``period`` or ``bandwidth_factor`` is not positive and finite,
-                or ``kernel`` is unknown.
+            ValueError: If the feature is missing from the dataset, names
+                more than one column, is not numeric, contains NaN values, if
+                more than one of ``n_points``, ``n_bins`` and ``locality`` is
+                given, if ``n_points < 2``, if ``period`` or
+                ``bandwidth_factor`` is not positive and finite, or ``kernel``
+                is unknown.
         """
-        _validate_feature_column(dataset=dataset, feature=feature)
+        name = str(feature)
+        label = _validate_feature_column(dataset=dataset, feature=name)
         given = [option is not None for option in (n_points, n_bins, locality)]
         if sum(given) > 1:
             raise ValueError("Provide at most one of n_points, n_bins and locality")
 
-        observed_min = float(dataset[feature].min())
-        observed_max = float(dataset[feature].max())
+        observed_min = float(dataset[label].min())
+        observed_max = float(dataset[label].max())
         if locality is not None:
-            limits = _limits_from_locality(dataset=dataset, feature=feature, locality=locality)
+            limits = _limits_from_locality(dataset=dataset, label=label, locality=locality)
             values = np.clip(_midpoints_from_limits(limits), observed_min, observed_max)
         elif n_bins is not None:
-            feature_data = dataset[[feature]].to_numpy(dtype=float)
+            feature_data = dataset[[label]].to_numpy(dtype=float)
             limits = BinLimits.from_bins(feature_data, n_bins=n_bins).limits[0]
             values = np.clip(_midpoints_from_limits(limits), observed_min, observed_max)
         else:
@@ -173,7 +179,7 @@ class NumericalFeatureConfiguration(FeatureConfiguration):
                 values = np.linspace(observed_min, observed_max, count, dtype=float)
 
         return cls(
-            study_feature=feature,
+            study_feature=name,
             feature_values=values,
             period=period,
             kernel=kernel,
@@ -239,26 +245,32 @@ def _validate_n_points(n_points: object) -> int:
     return count
 
 
-def _validate_feature_column(dataset: DataFrame, feature: str) -> None:
-    """Validate numerical feature availability, dtype and missing values."""
-    if feature not in dataset.columns:
-        raise ValueError(f"Feature '{feature}' is missing from the dataset")
-    if dataset[feature].isna().any():
+def _validate_feature_column(dataset: DataFrame, feature: str) -> Hashable:
+    """Return the column label of a numerical feature after checking its values."""
+    try:
+        label = column_label(dataset, feature)
+    except KeyError:
+        raise ValueError(f"Feature '{feature}' is missing from the dataset") from None
+    column = dataset[label]
+    if isinstance(column, DataFrame):
+        raise ValueError(f"Feature '{feature}' names more than one dataset column")
+    if column.isna().any():
         raise ValueError(f"Feature '{feature}' contains NaN values")
-    if not is_numeric_dtype(dataset[feature]):
+    if not is_numeric_dtype(column):
         raise ValueError(
             f"Feature '{feature}' is not numeric; use CategoricalFeatureConfiguration instead"
         )
+    return label
 
 
 def _limits_from_locality(
     dataset: DataFrame,
-    feature: str,
+    label: Hashable,
     locality: MarginalLocality,
 ) -> np.ndarray:
-    """Return the bin limits to reuse for the selected feature."""
+    """Return the bin limits to reuse for the feature in column ``label``."""
     limits_per_dim = locality.bin_limits
-    feature_index_result = dataset.columns.get_loc(feature)
+    feature_index_result = dataset.columns.get_loc(label)
     if not isinstance(feature_index_result, int):
         raise ValueError("feature must map to a unique dataset column")
     feature_index = feature_index_result

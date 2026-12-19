@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from fgx.coring.configuring.basing import ClassificationBaseConfiguration
 
@@ -96,11 +97,69 @@ def test_classes_ignores_duplicated_estimator_labels() -> None:
 
 
 def test_predict_rejects_outputs_that_do_not_match_explicit_class_names() -> None:
-    import pytest
-
     configuration = ClassificationBaseConfiguration(
         lambda X: np.full((len(X), 3), 1.0 / 3.0), np.zeros((2, 1)), class_names=["a", "b"]
     )
 
     with pytest.raises(ValueError, match="3 columns"):
         configuration.predict(np.zeros((2, 1)))
+
+
+def test_predict_accepts_integer_and_boolean_scores() -> None:
+    configuration = ClassificationBaseConfiguration(
+        lambda X: np.column_stack((np.zeros(len(X), dtype=int), np.ones(len(X), dtype=bool))),
+        np.zeros((2, 1)),
+    )
+
+    predictions = configuration.predict(np.zeros((2, 1)))
+
+    assert configuration.classes() == ["class_0", "class_1"]
+    np.testing.assert_array_equal(predictions["class_1"], np.array([True, True]))
+
+
+def test_predict_accepts_object_arrays_of_numbers() -> None:
+    configuration = ClassificationBaseConfiguration(
+        lambda X: np.full((len(X), 2), 0.5, dtype=object), np.zeros((3, 1))
+    )
+
+    predictions = configuration.predict(np.zeros((3, 1)))
+
+    np.testing.assert_array_equal(predictions["class_0"], np.full(3, 0.5))
+
+
+def test_predict_on_an_empty_input_accepts_string_dtype_edge_case() -> None:
+    configuration = ClassificationBaseConfiguration(
+        lambda X: np.array(["yes"] * len(X)), np.zeros((2, 1)), class_names=["yes"]
+    )
+
+    predictions = configuration.predict(np.zeros((0, 1)))
+
+    assert predictions["yes"].size == 0
+
+
+def test_predict_rejects_predicted_labels() -> None:
+    features, classifier = _fitted_classifier(np.array(["no", "yes"] * 5))
+    configuration = ClassificationBaseConfiguration(classifier.predict, features)
+
+    with pytest.raises(TypeError, match=r"non-numeric values such as '(no|yes)'.*predict_proba"):
+        configuration.predict(features)
+
+
+def test_predict_rejects_labels_before_checking_explicit_class_names() -> None:
+    configuration = ClassificationBaseConfiguration(
+        lambda X: np.array(["no", "yes"])[np.arange(len(X)) % 2],
+        np.zeros((4, 1)),
+        class_names=["no", "yes"],
+    )
+
+    with pytest.raises(TypeError, match="predict_proba"):
+        configuration.predict(np.zeros((4, 1)))
+
+
+def test_classes_inference_rejects_predicted_labels() -> None:
+    configuration = ClassificationBaseConfiguration(
+        lambda X: np.array(["a"] * len(X), dtype=object), np.zeros((2, 1))
+    )
+
+    with pytest.raises(TypeError, match="non-numeric values such as 'a'"):
+        configuration.classes()

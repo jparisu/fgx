@@ -6,6 +6,7 @@ from typing import Any
 
 from fgx.coring.summarizing import FeatureKind
 from fgx.explaining.techniquing._shared import (
+    TWO_CLASSES_NEEDED,
     RenderRequest,
     grouped_class_probabilities,
     merge_params,
@@ -84,7 +85,7 @@ class ClassDistributionTechnique(Technique):
                 feature is not categorical, or the backend is not supported.
         """
         if request.raw_feature is None or request.raw_probabilities is None:
-            raise ValueError("ClassDistributionTechnique requires a classification model")
+            raise ValueError(f"ClassDistributionTechnique {TWO_CLASSES_NEEDED}")
         if request.feature_kind is not FeatureKind.CATEGORICAL:
             raise ValueError("ClassDistributionTechnique requires a categorical study feature")
         style = merge_params(self.default_params(), params)

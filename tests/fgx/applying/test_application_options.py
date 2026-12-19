@@ -35,6 +35,17 @@ def test_options_techniques_and_defaults() -> None:
     assert options["defaults"] == ApplicationConfiguration().to_mapping()
 
 
+def test_options_mark_the_one_class_techniques() -> None:
+    techniques = application_options()["techniques"]
+
+    one_class = [item["name"] for item in techniques["classification"] if item["one_class"]]
+    assert one_class == ["PDP", "m-PDP", "l-PDP", "l-PDP-std", "all", "raw"]
+    assert not any(item["one_class"] for item in techniques["regression"])
+    assert all(
+        set(item) == {"name", "label", "default", "one_class"} for item in techniques["regression"]
+    )
+
+
 def test_options_are_json_with_lists_for_tuple_parameters_edge_case() -> None:
     options = json.loads(json.dumps(application_options(), allow_nan=False))
 

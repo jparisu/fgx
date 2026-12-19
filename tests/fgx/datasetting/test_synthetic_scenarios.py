@@ -49,15 +49,82 @@ def test_uniform_scenario_matches_plain_reference_draws() -> None:
     np.testing.assert_array_equal(frame["x2"].to_numpy(), expected_x2)
 
 
+def _redrawn_normal(seed_draws: np.random.Generator, sigma: float, n: int) -> np.ndarray:
+    """Independent reference: batches of ``n`` normal draws, keeping the in-domain ones."""
+    kept: list[float] = []
+    while len(kept) < n:
+        batch = seed_draws.normal(0.0, sigma, size=n)
+        kept.extend(batch[(batch >= -pi) & (batch <= pi)].tolist())
+    return np.asarray(kept[:n])
+
+
 def test_non_uniform_scenarios_redraw_truncated_normal_with_paper_sigma() -> None:
-    reference = RandomGenerator(4)
+    reference = np.random.Generator(np.random.PCG64(4))
     expected_x1 = reference.uniform(-pi, pi, 300)
-    expected_x2 = reference.truncated_normal(0.0, 2.0 * pi / 5.0, -pi, pi, 300)
+    expected_x2 = _redrawn_normal(reference, 2.0 * pi / 5.0, 300)
 
     frame = synthetic.sample_scenario("non_uniform_x2", 300, rng=4)
 
     np.testing.assert_array_equal(frame["x1"].to_numpy(), expected_x1)
     np.testing.assert_array_equal(frame["x2"].to_numpy(), expected_x2)
+
+
+def test_non_uniform_x1_draws_the_truncated_normal_first() -> None:
+    reference = np.random.Generator(np.random.PCG64(7))
+    expected_x1 = _redrawn_normal(reference, pi / 2.0, 250)
+    expected_x2 = reference.uniform(-pi, pi, 250)
+
+    frame = synthetic.sample_scenario("non_uniform_x1", 250, sigma=pi / 2.0, rng=7)
+
+    np.testing.assert_array_equal(frame["x1"].to_numpy(), expected_x1)
+    np.testing.assert_array_equal(frame["x2"].to_numpy(), expected_x2)
+
+
+def test_paper_sequence_gives_the_published_point_clouds() -> None:
+    # The four datasets of the paper's figures: one generator, seed 2, in this order.
+    generator = RandomGenerator(2)
+    frames = {
+        "uniform": synthetic.sample_scenario("uniform", 500, rng=generator),
+        "non_uniform_x2": synthetic.sample_scenario(
+            "non_uniform_x2", 500, sigma=2.0 * pi / 5.0, rng=generator
+        ),
+        "non_uniform_x1": synthetic.sample_scenario(
+            "non_uniform_x1", 500, sigma=pi / 2.0, rng=generator
+        ),
+        "correlation": synthetic.sample_scenario("correlation", 500, rng=generator),
+    }
+    published = {
+        "uniform": (
+            [-1.497835135494595, -1.266117486966939],
+            -17.74890221374028,
+            31.388093186082514,
+        ),
+        "non_uniform_x2": (
+            [1.9933660509347595, -0.42303233604629487],
+            60.87110158544783,
+            -33.642717918726305,
+        ),
+        "non_uniform_x1": (
+            [0.532762654015643, -0.47020348138461215],
+            10.347408254099633,
+            -23.83235906896404,
+        ),
+        "correlation": (
+            [-1.483206008820203, -2.5693553863625462],
+            64.71294618178261,
+            47.23778356934541,
+        ),
+    }
+    for name, (first_x1, sum_x1, sum_x2) in published.items():
+        frame = frames[name]
+        assert frame["x1"].to_numpy()[:2].tolist() == first_x1
+        assert float(frame["x1"].sum()) == pytest.approx(sum_x1, abs=1e-9)
+        assert float(frame["x2"].sum()) == pytest.approx(sum_x2, abs=1e-9)
+
+
+def test_non_uniform_scenario_rejects_a_sigma_with_no_mass_in_the_domain() -> None:
+    with pytest.raises(ValueError, match="too large"):
+        synthetic.sample_scenario("non_uniform_x2", 10, sigma=1e6, rng=0)
 
 
 def test_truncated_normal_spread_matches_scipy_truncnorm() -> None:

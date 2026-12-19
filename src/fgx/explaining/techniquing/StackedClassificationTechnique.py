@@ -9,6 +9,7 @@ import numpy as np
 from fgx.coring.summarizing import ExplanationSummary, FeatureKind
 from fgx.explaining._shared import finite_max
 from fgx.explaining.techniquing._shared import (
+    TWO_CLASSES_NEEDED,
     RenderRequest,
     SummarySource,
     as_list,
@@ -131,7 +132,7 @@ class StackedClassificationTechnique(Technique):
             raise ValueError("StackedClassificationTechnique requires a summary source")
         classes = request.source.classes()
         if not classes:
-            raise ValueError("StackedClassificationTechnique requires a classification model")
+            raise ValueError(f"StackedClassificationTechnique {TWO_CLASSES_NEEDED}")
 
         summaries = [request.source.summary(self._locality, class_name) for class_name in classes]
         feature_values = np.asarray(summaries[0].feature_values())
@@ -253,7 +254,7 @@ class StackedClassificationTechnique(Technique):
             group_labels, data, weights = self._weighted_grouped(request.source, classes)
         else:
             if request.raw_feature is None or request.raw_probabilities is None:
-                raise ValueError("StackedClassificationTechnique requires a classification model")
+                raise ValueError(f"StackedClassificationTechnique {TWO_CLASSES_NEEDED}")
             classes = request.classes or list(request.raw_probabilities.keys())
             group_labels, data = grouped_class_probabilities(
                 request.raw_feature, request.raw_probabilities, classes, request.categories

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import warnings
 from collections.abc import Hashable, Sequence
 
 import numpy as np
@@ -10,6 +11,7 @@ from pandas import CategoricalDtype, DataFrame, Series
 from fgx.coring.configuring._shared import column_label
 from fgx.coring.configuring.basing import BaseConfiguration
 from fgx.coring.configuring.featuring import FeatureConfiguration
+from fgx.coring.configuring.PredictionHyperPlane import PredictionHyperPlane
 from fgx.mathing.dataholding import Grid, HyperPlane
 
 _DATASET_AXIS_KEY = "dataset_index"
@@ -143,7 +145,7 @@ class ConfigurationContext:
         """Return grid-aligned predictions for the virtual dataset.
 
         The model is called once on the whole virtual dataset (a copy, so the
-        model may modify its input). Each grid cell stores a dictionary
+        model may modify its input). Each grid cell holds a dictionary
         mapping every class name of :meth:`BaseConfiguration.classes` to the
         prediction ``f(x_S, x_C^(i))`` of that cell.
 
@@ -153,6 +155,10 @@ class ConfigurationContext:
         Raises:
             ValueError: If the model output does not have one prediction per
                 virtual row.
+
+        Warns:
+            UserWarning: If the model returns NaN or infinite predictions. The
+                curves are then NaN wherever such a prediction has weight.
         """
         grid = self.get_grid()
         virtual_dataframe = self._virtual()
@@ -162,24 +168,9 @@ class ConfigurationContext:
             prediction_input = virtual_dataframe.to_numpy()
 
         predictions_by_class = self.base_configuration.predict(prediction_input)
-        grid_shape = grid.shape()
-        flat_size = int(np.prod(grid_shape))
-
-        class_names = list(predictions_by_class.keys())
-        class_columns: list[list[object]] = []
-        for class_name, values in predictions_by_class.items():
-            class_values = np.asarray(values)
-            if class_values.size != flat_size:
-                raise ValueError(
-                    f"Predictions for class '{class_name}' have size {class_values.size}, "
-                    f"expected {flat_size}"
-                )
-            class_columns.append(_to_python_list(class_values.reshape(-1)))
-
-        cells = np.empty(flat_size, dtype=object)
-        rows = zip(*class_columns, strict=True)
-        cells[:] = [dict(zip(class_names, row, strict=True)) for row in rows]
-        return HyperPlane(grid, cells.reshape(grid_shape))
+        predictions = PredictionHyperPlane(grid, predictions_by_class)
+        _warn_about_non_finite(predictions_by_class)
+        return predictions
 
     def _reference(self) -> DataFrame:
         """Return the cached reference DataFrame (not a copy)."""
@@ -235,18 +226,19 @@ def _column_like(values: np.ndarray, original: Series) -> np.ndarray | Series:
     return values
 
 
-def _to_python_list(values: np.ndarray) -> list[object]:
-    """Return ``values`` as a list of Python scalars (``item()`` where available)."""
-    if values.dtype != object:
-        return list(values.tolist())
-    return [_to_python_scalar(value) for value in values]
-
-
-def _to_python_scalar(value: object) -> object:
-    """Return a Python scalar when the value exposes ``item()``."""
-    if hasattr(value, "item"):
-        try:
-            return value.item()
-        except ValueError:
-            return value
-    return value
+def _warn_about_non_finite(predictions_by_class: dict[str, np.ndarray]) -> None:
+    """Warn once when the model returned NaN or infinite predictions."""
+    total = 0
+    non_finite = 0
+    for values in predictions_by_class.values():
+        array = np.asarray(values)
+        total += array.size
+        if array.dtype.kind in "fc":
+            non_finite += array.size - int(np.count_nonzero(np.isfinite(array)))
+    if non_finite:
+        warnings.warn(
+            f"The model returned {non_finite} non-finite predictions (NaN or infinite) "
+            f"out of {total}; the curves are NaN wherever such a prediction has weight.",
+            UserWarning,
+            stacklevel=3,
+        )

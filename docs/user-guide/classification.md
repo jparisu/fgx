@@ -108,6 +108,7 @@ plot.save("penguins_scaled_stack.png")
 `class_selector` picks the class that the line techniques (`PDP`, `m-PDP`, `l-PDP`, `l-PDP-std`, `all`, `raw`) draw.
 The y axis is then the probability of that class.
 By default it is the first class.
+Their row label names it, as in `PDP: P(Gentoo)`.
 
 ```python
 import fgx

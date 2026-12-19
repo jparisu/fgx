@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from fgx.applying import profile_dataset, profile_table
+from fgx.applying import ApplicationConfiguration, profile_dataset, profile_table, run_application
 from fgx.datasetting import dataset_metadata
 
 
@@ -39,6 +39,7 @@ def test_profile_table_describes_every_column_of_an_upload() -> None:
         "examples": ["1.5", "2.0", "3.25", "7.0", "8.0"],
         "suggested_type": "numerical",
         "period": None,
+        "class_labels": ["1.5", "2.0", "3.25", "7.0", "8.0"],
     }
     assert columns["color"]["kind"] == "categorical"
     assert columns["color"]["examples"] == ["red", "blue"]
@@ -58,6 +59,61 @@ def test_profile_dataset_uses_the_metadata() -> None:
     assert columns["season"]["suggested_type"] == "categorical"
     assert columns["yr"]["suggested_type"] == "numerical"  # not declared categorical
     assert "cnt" in columns
+
+
+def test_profile_class_labels_are_the_classes_a_run_names() -> None:
+    table = pd.DataFrame(
+        {
+            "x": np.arange(8.0),
+            "grade": [2.0, 1.0, np.nan, 2.0, 1.0, 3.0, 3.0, 1.0],
+            "color": ["red", "blue", "red", None, "green", "blue", "red", "red"],
+        }
+    )
+
+    columns = _columns(profile_table(table))
+
+    assert columns["grade"]["class_labels"] == ["1", "2", "3"]  # whole-number floats
+    assert columns["grade"]["examples"] == ["2.0", "1.0", "3.0"]
+    assert columns["color"]["class_labels"] == ["blue", "green", "red"]
+    result = run_application(
+        ApplicationConfiguration(
+            dataset=None,
+            target="grade",
+            features=["x"],
+            test_size=0.0,
+            explain_split="all",
+            grid_size=4,
+            dpi=30,
+            model_parameters={"n_estimators": 5},
+        ),
+        table.drop(columns=["color"]),
+    )
+    assert list(result.class_names) == columns["grade"]["class_labels"]
+
+
+@pytest.mark.parametrize("name", ["iris", "breast_cancer", "penguins"])
+def test_profile_dataset_class_labels_are_the_dataset_class_names(name: str) -> None:
+    profile = profile_dataset(name)
+    target = _columns(profile)[profile["target"]]  # type: ignore[index]
+
+    result = run_application(
+        ApplicationConfiguration(
+            dataset=name, grid_size=4, explain_rows=20, dpi=30, model_parameters={"n_estimators": 5}
+        )
+    )
+
+    assert target["class_labels"] == list(result.class_names)
+    assert target["class_labels"] != target["examples"] or name == "penguins"
+
+
+def test_profile_class_labels_of_a_column_that_cannot_be_a_class_edge_case() -> None:
+    table = pd.DataFrame({"many": np.arange(60.0), "empty": [np.nan] * 60})
+
+    columns = _columns(profile_table(table))
+
+    assert columns["many"]["class_labels"] is None  # more than 50 distinct values
+    assert columns["empty"]["class_labels"] is None
+    assert _columns(profile_dataset("bike_sharing"))["cnt"]["class_labels"] is None
 
 
 def test_profile_dataset_of_a_generated_dataset_is_repeatable() -> None:

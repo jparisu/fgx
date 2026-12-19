@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import warnings
 from pathlib import Path
 
 import pytest
@@ -71,6 +72,65 @@ def test_plot_reads_a_csv_and_prints_the_script(
     ast.parse(script)
     assert 'path = Path("shapes.csv")' in script
     assert 'Path("fgx-shapes.png")' in script
+
+
+def test_plot_prints_a_valid_script_for_paths_with_backslashes(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # A backslash is a file-name character on POSIX and a separator on Windows:
+    # either way the paths reach the script docstring with \U and \x in them.
+    csv = tmp_path / "data\\Users.csv"
+    output = tmp_path / "out\\xfig.png"
+    csv.parent.mkdir(parents=True, exist_ok=True)
+    csv.write_text(CSV, encoding="utf-8")
+
+    argv = ["plot", "--csv", str(csv), "--target", "label", "--output", str(output)]
+    assert main([*argv, *FAST, "--print-code", "--quiet"]) == 0
+
+    script = capsys.readouterr().out
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", SyntaxWarning)
+        docstring = ast.get_docstring(ast.parse(script))
+    assert docstring is not None
+    assert str(csv) in docstring and str(output) in docstring
+
+
+def test_plot_suggests_dropping_empty_columns(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    lines = CSV.splitlines()
+    text = "\n".join(
+        [f"{lines[0]};empty;id"] + [f"{line};;{index}" for index, line in enumerate(lines[1:])]
+    )
+    (tmp_path / "shapes.csv").write_text(text, encoding="utf-8")
+    argv = ["plot", "--csv", "shapes.csv", "--target", "label", *FAST, "--quiet"]
+
+    assert main([*argv, "--drop", "id"]) == 1
+    error = capsys.readouterr().err
+    assert error == ("fgx plot: error: column 'empty' has no value; drop it with --drop id empty\n")
+    assert main([*argv, "--drop", "id", "empty"]) == 0
+
+
+def test_plot_names_every_empty_column_edge_case(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    lines = CSV.splitlines()
+    text = "\n".join([f"{lines[0]};a b;c"] + [f"{line};;" for line in lines[1:]])
+    (tmp_path / "shapes.csv").write_text(text, encoding="utf-8")
+
+    assert main(["plot", "--csv", "shapes.csv", "--target", "label", "--quiet"]) == 1
+    error = capsys.readouterr().err
+    assert "columns ['a b', 'c'] have no value; drop them with --drop 'a b' c" in error
+
+
+def test_plot_prints_the_class_drawn(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    output = tmp_path / "penguins.png"
+    argv = ["plot", "--dataset", "penguins", "--features", "bill_length_mm", *FAST]
+
+    assert main([*argv, "--techniques", "PDP", "--output", str(output)]) == 0
+    assert "Note: Class drawn: 'Adelie' (the first class" in capsys.readouterr().out
 
 
 def test_plot_svg_pdf_and_kernel_options(tmp_path: Path) -> None:

@@ -99,6 +99,14 @@ def test_matplotlib_canvas_save_accepts_path_and_infers_svg(
     assert b"<svg" in path.read_bytes()
 
 
+def test_matplotlib_canvas_save_writes_png_to_a_file_object(drawn_mpl: MatplotlibCanvas) -> None:
+    import io
+
+    buffer = io.BytesIO()
+    drawn_mpl.save(buffer)  # type: ignore[arg-type]
+    assert buffer.getvalue()[:4] == b"\x89PNG"
+
+
 def test_matplotlib_canvas_save_invalid_path_raises(
     drawn_mpl: MatplotlibCanvas, tmp_path: Path
 ) -> None:
@@ -146,15 +154,101 @@ def test_matplotlib_canvas_to_bytes_unknown_format_raises(drawn_mpl: MatplotlibC
         drawn_mpl.to_bytes("html")
 
 
-def test_matplotlib_canvas_show_delegates_to_figure(monkeypatch: pytest.MonkeyPatch) -> None:
+def _draw_figure() -> MatplotlibCanvas:
+    """Return a canvas over a new pyplot figure with a line, an image, a hatch and a title."""
     fig, ax = plt.subplots()
-    called: list[bool] = []
+    ax.plot([0, 1], [0, 1])
+    ax.imshow([[0.0, 1.0], [1.0, 0.0]])
+    ax.bar([0], [1], hatch="//")
+    ax.set_title("same figure")
+    return MatplotlibCanvas(ax)
+
+
+@pytest.mark.parametrize("name", ["png", "svg", "pdf"])
+def test_matplotlib_canvas_to_bytes_is_reproducible(name: str) -> None:
+    first, second = _draw_figure(), _draw_figure()
     try:
-        monkeypatch.setattr(fig, "show", lambda *a, **k: called.append(True))
-        MatplotlibCanvas(ax).show()
-        assert called == [True]
+        assert first.to_bytes(name) == second.to_bytes(name)
+    finally:
+        plt.close(first.figure())
+        plt.close(second.figure())
+
+
+@pytest.mark.parametrize("name", ["png", "svg", "pdf"])
+def test_matplotlib_canvas_save_is_reproducible(name: str, tmp_path: Path) -> None:
+    first, second = _draw_figure(), _draw_figure()
+    try:
+        first.save(tmp_path / f"first.{name}")
+        second.save(tmp_path / f"second.{name}")
+        assert (tmp_path / f"first.{name}").read_bytes() == (
+            tmp_path / f"second.{name}"
+        ).read_bytes()
+    finally:
+        plt.close(first.figure())
+        plt.close(second.figure())
+
+
+def test_matplotlib_canvas_exports_carry_no_creation_date(drawn_mpl: MatplotlibCanvas) -> None:
+    assert b"<dc:date>" not in drawn_mpl.to_bytes("svg")
+    assert b"/CreationDate" not in drawn_mpl.to_bytes("pdf")
+
+
+def test_matplotlib_canvas_to_bytes_merges_user_metadata(drawn_mpl: MatplotlibCanvas) -> None:
+    page = drawn_mpl.to_bytes("svg", metadata={"Title": "fgx figure"})
+    assert b"fgx figure" in page and b"<dc:date>" not in page
+
+
+def test_matplotlib_canvas_export_restores_the_svg_hash_salt_edge_case(
+    drawn_mpl: MatplotlibCanvas,
+) -> None:
+    before = matplotlib.rcParams["svg.hashsalt"]
+    drawn_mpl.to_bytes("svg")
+    assert matplotlib.rcParams["svg.hashsalt"] == before
+
+
+def test_matplotlib_canvas_show_uses_pyplot_for_pyplot_figures(
+    drawn_mpl: MatplotlibCanvas, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[str] = []
+    monkeypatch.setattr(plt, "show", lambda *a, **k: calls.append("pyplot"))
+    monkeypatch.setattr(drawn_mpl.figure(), "show", lambda *a, **k: calls.append("figure"))
+    drawn_mpl.show()
+    assert calls == ["pyplot"]
+
+
+def test_matplotlib_canvas_show_from_subfigure_uses_pyplot(monkeypatch: pytest.MonkeyPatch) -> None:
+    fig = plt.figure()
+    calls: list[str] = []
+    try:
+        monkeypatch.setattr(plt, "show", lambda *a, **k: calls.append("pyplot"))
+        MatplotlibCanvas(fig.subfigures(1, 2)[0].add_subplot()).show()
+        assert calls == ["pyplot"]
     finally:
         plt.close(fig)
+
+
+def test_matplotlib_canvas_show_closed_figure_falls_back_to_figure_edge_case(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fig, ax = plt.subplots()
+    plt.close(fig)
+    calls: list[str] = []
+    monkeypatch.setattr(plt, "show", lambda *a, **k: calls.append("pyplot"))
+    monkeypatch.setattr(fig, "show", lambda *a, **k: calls.append("figure"))
+    MatplotlibCanvas(ax).show()
+    assert calls == ["figure"]
+
+
+def test_matplotlib_canvas_show_figure_outside_pyplot_raises(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from matplotlib.figure import Figure
+
+    calls: list[str] = []
+    monkeypatch.setattr(plt, "show", lambda *a, **k: calls.append("pyplot"))
+    with pytest.raises(AttributeError, match="pyplot"):
+        MatplotlibCanvas(Figure().add_subplot()).show()
+    assert calls == []
 
 
 # ---------------------------------------------------------------------------
@@ -181,6 +275,34 @@ def test_plotly_canvas_to_bytes_html_forwards_options(drawn_plotly: PlotlyCanvas
     full = drawn_plotly.to_bytes("html")
     lean = drawn_plotly.to_bytes("html", include_plotlyjs=False, full_html=False)
     assert len(lean) < len(full)
+
+
+def _plotly_line(go: ModuleType, y: list[float]) -> PlotlyCanvas:
+    fig = go.Figure()
+    fig.add_trace(go.Scatter(x=[1, 2], y=y))
+    return PlotlyCanvas(fig)
+
+
+@pytest.mark.parametrize("name", ["html", "json"])
+def test_plotly_canvas_to_bytes_is_reproducible(go: ModuleType, name: str) -> None:
+    assert _plotly_line(go, [2, 1]).to_bytes(name) == _plotly_line(go, [2, 1]).to_bytes(name)
+
+
+def test_plotly_canvas_save_html_is_reproducible(go: ModuleType, tmp_path: Path) -> None:
+    _plotly_line(go, [2, 1]).save(tmp_path / "first.html")
+    _plotly_line(go, [2, 1]).save(tmp_path / "second.html")
+    assert (tmp_path / "first.html").read_bytes() == (tmp_path / "second.html").read_bytes()
+
+
+def test_plotly_canvas_html_div_ids_differ_between_figures_edge_case(go: ModuleType) -> None:
+    first = _plotly_line(go, [2, 1])._html_div_id()
+    second = _plotly_line(go, [1, 2])._html_div_id()
+    assert first.startswith("fgx-") and first != second
+
+
+def test_plotly_canvas_to_bytes_html_keeps_a_given_div_id(drawn_plotly: PlotlyCanvas) -> None:
+    page = drawn_plotly.to_bytes("html", div_id="my-figure").decode("utf-8")
+    assert 'id="my-figure"' in page
 
 
 def test_plotly_canvas_to_bytes_unknown_format_raises(drawn_plotly: PlotlyCanvas) -> None:

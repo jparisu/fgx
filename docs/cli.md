@@ -67,7 +67,7 @@ Every option is optional. Left out, it takes the default below.
 | `--categorical COLUMN ...` | from the data | The numeric columns to treat as categories. |
 | `--cyclic COLUMN=PERIOD ...` | from the data | Columns that wrap around, such as `mnth=12`. |
 | `--drop COLUMN ...` | none | Columns to remove first, such as identifiers. |
-| `--missing` | `impute` | `impute` fills missing values with the training median or most frequent value; `drop` removes those rows. |
+| `--missing` | `impute` | `impute` fills missing values with the training median or most frequent value; `drop` removes those rows. Infinite values count as missing. |
 | `--max-rows N` | `2000` | Train on a random sample of N rows; `all` keeps every row. |
 
 Text columns are always categorical. Without `--categorical` and `--cyclic`,
@@ -79,6 +79,8 @@ When you give `--categorical` or `--cyclic`, the list is complete:
 
 The CSV reader accepts commas, semicolons, tabs or `|` between fields, UTF-8
 text with or without a byte order mark, and decimal commas in semicolon files.
+A column with no value stops the run; the message gives the `--drop` option
+that removes it.
 
 ### Model
 
@@ -87,7 +89,7 @@ text with or without a byte order mark, and decimal commas in semicolon files.
 | `--model` | `random_forest` | `random_forest`, `gradient_boosting`, `knn`, `mlp` or `linear`. |
 | `--param NAME=VALUE ...` | preset values | Hyperparameters, read as JSON: `n_estimators=200`, `max_depth=null`. Text without quotes works too: `max_features=sqrt`. |
 | `--scale-numeric` | `auto` | `yes` or `no` to standardize the numeric columns; `auto` follows the preset. |
-| `--test-size FRACTION` | `0.3` | Share of rows held out to score the model. |
+| `--test-size FRACTION` | `0.3` | Share of rows held out to score the model. A classifier's split keeps the class shares when it can; when it cannot, for example with a class of a single row, a note says so. |
 | `--seed N` | `0` | Seed of every random step: the samples, the split and the model. |
 
 ### Explanations
@@ -102,7 +104,7 @@ text with or without a byte order mark, and decimal commas in semicolon files.
 | `--kernel` | `gaussian` | l-PDP kernel: `gaussian`, `epanechnikov`, `triangular` or `uniform`. |
 | `--bandwidth-factor X` | `1` | Multiplies the Silverman width of the kernel. |
 | `--smoothing LAMBDA` | `0.1` | Smoothing of the categorical kernel, at most (categories - 1) / categories. |
-| `--class-name CLASS` | first class | Class drawn by `PDP`, `m-PDP`, `l-PDP`, `l-PDP-std`, `all` and `raw` on a classifier. |
+| `--class-name CLASS` | first class | Class drawn by `PDP`, `m-PDP`, `l-PDP`, `l-PDP-std`, `all` and `raw` on a classifier. The stacked techniques always draw every class. A note names the class drawn. |
 | `--no-distribution` | | Leave out the distribution row. |
 
 Without `--features`, bike sharing and penguins explain the features of the paper.
@@ -151,11 +153,7 @@ fgx trim-borders photo.jpg -o cropped.jpg --tolerance 10
 
 Crops the white margin around an image, for example before putting a figure in
 a paper. `--tolerance N` also trims near-white pixels, `--background N` trims
-another gray level. It needs Pillow, which comes with the image extra:
-
-```bash
-python -m pip install "fgx[image] @ git+https://github.com/jparisu/fgx.git"
-```
+another gray level. It needs Pillow, which matplotlib already installs.
 
 `fgx-trim-borders` is the same command under its older name.
 

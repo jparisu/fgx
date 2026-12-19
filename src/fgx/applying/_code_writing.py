@@ -76,18 +76,25 @@ def literal(value: Any) -> str:
 def _header(plan: RunPlan) -> list[str]:
     """Return the module docstring of the script."""
     table = plan.table
-    source = table.dataset if table.dataset is not None else table.table_path
+    source = _docstring_text(table.dataset if table.dataset is not None else table.table_path)
+    target = _docstring_text(repr(table.target))
     lines = [
-        f'"""Explain the {table.problem_type} model of {table.target!r} in {source} with fgx.',
+        f'"""Explain the {table.problem_type} model of {target} in {source} with fgx.',
         "",
         "Written by the fgx web app or command line; it repeats the same run and draws",
-        f"the same figure, {plan.figure_path}. Run it where fgx is installed:",
+        f"the same figure, {_docstring_text(plan.figure_path)}. Run it where fgx is installed:",
         "",
         "    python this_script.py",
     ]
     if table.dataset is None:
-        lines += ["", f"It reads {table.table_path}: put the file there or change its path."]
+        path = _docstring_text(table.table_path)
+        lines += ["", f"It reads {path}: put the file there or change its path."]
     return [*lines, '"""', ""]
+
+
+def _docstring_text(value: str) -> str:
+    """Return ``value`` with its backslashes and quotes escaped for the script docstring."""
+    return value.replace("\\", "\\\\").replace('"', '\\"')
 
 
 def _imports(plan: RunPlan) -> list[str]:

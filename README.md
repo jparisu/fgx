@@ -50,6 +50,9 @@ context = fgx.ExplanationContext(fgx.ConfigurationContext(base))
 fgx.ExplanationGridPlot(context, ["feature_a", "feature_b"]).save("my_model.png")
 ```
 
+For a classifier, line techniques such as PDP draw one class: the first by default,
+or the one `class_selector` picks. The row label names it.
+
 **Command line:** `fgx plot --dataset penguins` trains, explains and saves the figure in one command
 (`--csv FILE --target COLUMN` for your own data); `fgx datasets` lists the bundled datasets.
 

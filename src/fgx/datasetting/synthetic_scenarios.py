@@ -21,12 +21,14 @@ version uses the probability model ``g_c = s(g)`` with ``s`` the sigmoid
 
 Every draw goes through fgx's
 :class:`~fgx.mathing.randoming.RandomGenerator`, so a dataset is reproducible
-from its ``rng`` argument.
+from its ``rng`` argument. The paper's figures draw the four datasets one after
+the other from one generator with seed ``2``, ``n = 500``, ``sigma = 2 pi / 5``
+for ``"non_uniform_x2"`` and ``sigma = pi / 2`` for ``"non_uniform_x1"``.
 """
 
 from __future__ import annotations
 
-from math import isfinite, pi
+from math import erf, isfinite, pi, sqrt
 
 import numpy as np
 from numpy import ndarray
@@ -52,6 +54,9 @@ DEFAULT_HALF_WIDTH: float = pi / 2.0
 FEATURES: tuple[str, str] = ("x1", "x2")
 """Feature column names of every synthetic dataset."""
 
+MIN_TRUNCATED_MASS: float = 1e-3
+"""Smallest share of ``N(0, sigma^2)`` inside :data:`DOMAIN` that ``sample_scenario`` accepts."""
+
 CLASS_NAMES: tuple[str, str] = ("negative", "positive")
 """Class names of the classification model, for the labels ``0`` and ``1``."""
 
@@ -73,7 +78,8 @@ def sample_scenario(
         scenario: One of :data:`SCENARIOS`.
         n: Number of instances.
         sigma: Standard deviation of the truncated normal (only used by the
-            ``"non_uniform_*"`` scenarios).
+            ``"non_uniform_*"`` scenarios). Values are drawn in batches of
+            ``n`` and the out-of-range ones are redrawn, never clipped.
         half_width: Half-width of the band around ``x1`` (only used by
             ``"correlation"``).
         rng: Random source: a :class:`~fgx.mathing.randoming.RandomGenerator`,
@@ -85,7 +91,9 @@ def sample_scenario(
 
     Raises:
         ValueError: If ``scenario`` is unknown, ``n`` is not a positive integer,
-            or ``sigma`` or ``half_width`` is not a positive finite number.
+            ``sigma`` or ``half_width`` is not a positive finite number, or
+            ``sigma`` is so large that less than :data:`MIN_TRUNCATED_MASS`
+            of the normal falls in :data:`DOMAIN`.
         TypeError: If ``rng`` is not a RandomGenerator, an integer or ``None``.
     """
     if scenario not in SCENARIOS:
@@ -96,18 +104,23 @@ def sample_scenario(
         raise ValueError(f"sigma must be positive and finite, got {sigma}")
     if not (isfinite(half_width) and half_width > 0.0):
         raise ValueError(f"half_width must be positive and finite, got {half_width}")
+    if scenario.startswith("non_uniform") and erf(pi / (sigma * sqrt(2.0))) < MIN_TRUNCATED_MASS:
+        raise ValueError(
+            f"sigma={sigma} is too large: almost no draw falls in [-pi, pi]; "
+            "use the 'uniform' scenario instead"
+        )
 
     generator = resolve_rng(rng)
     low, high = DOMAIN
     count = int(n)
 
     if scenario == "non_uniform_x1":
-        x1 = generator.truncated_normal(0.0, sigma, low, high, count)
+        x1 = _truncated_normal(generator, sigma, count)
     else:
         x1 = generator.uniform(low, high, count)
 
     if scenario == "non_uniform_x2":
-        x2 = generator.truncated_normal(0.0, sigma, low, high, count)
+        x2 = _truncated_normal(generator, sigma, count)
     elif scenario == "correlation":
         band_low = np.maximum(low, x1 - half_width)
         band_high = np.minimum(high, x1 + half_width)
@@ -116,6 +129,26 @@ def sample_scenario(
         x2 = generator.uniform(low, high, count)
 
     return DataFrame({"x1": np.asarray(x1, dtype=float), "x2": np.asarray(x2, dtype=float)})
+
+
+def _truncated_normal(generator: RandomGenerator, sigma: float, count: int) -> ndarray:
+    """Draw ``count`` values of ``N(0, sigma^2)`` truncated to :data:`DOMAIN`.
+
+    The values are drawn in batches of ``count``; the ones outside the domain
+    are dropped and redrawn in the next batch, never clipped. This is the
+    order of draws of the paper's figures.
+    ``RandomGenerator.truncated_normal`` samples the same distribution with
+    other batch sizes, so it gives other points for the same seed.
+    """
+    low, high = DOMAIN
+    values = np.empty(count, dtype=float)
+    filled = 0
+    while filled < count:
+        batch = generator.gaussian(0.0, sigma, count)
+        inside = batch[(batch >= low) & (batch <= high)][: count - filled]
+        values[filled : filled + inside.size] = inside
+        filled += inside.size
+    return values
 
 
 def toy_function(x1: ndarray, x2: ndarray) -> ndarray:

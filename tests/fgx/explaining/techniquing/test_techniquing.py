@@ -782,3 +782,68 @@ def test_class_density_categorical_uses_request_categories() -> None:
     ClassDensityTechnique().render(request, canvas, "matplotlib")
     assert [t.get_text() for t in canvas.ax().get_xticklabels()] == ["2.0", "1.0", "0.0", "9.0"]
     plt.close(fig)  # type: ignore[arg-type]
+
+
+# ---------------------------------------------------------------------------
+# Techniques that draw one class, and models with fewer than two classes
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("name", ["PDP", "l-PDP", "l-PDP-std", "m-PDP", "all", "lpdp", "raw"])
+def test_line_and_raw_techniques_draw_one_class(name: str) -> None:
+    assert build_default_registry().get(name).draws_one_class() is True
+
+
+@pytest.mark.parametrize(
+    "name", ["PDP-class", "l-PDP-class", "class-dist", "class-violin", "class-box"]
+)
+def test_class_techniques_do_not_draw_one_class(name: str) -> None:
+    assert build_default_registry().get(name).draws_one_class() is False
+
+
+def test_custom_technique_draws_one_class_only_when_it_says_so_edge_case() -> None:
+    class Custom(Technique):
+        def locality_name(self) -> str | None:
+            return None
+
+        def default_params(self) -> dict[str, object]:
+            return {}
+
+        def render(self, request, canvas, backend, params=None) -> None:  # type: ignore[no-untyped-def]
+            return None
+
+    class CustomPDP(PDPTechnique):
+        pass
+
+    assert Custom().draws_one_class() is False
+    assert CustomPDP().draws_one_class() is True
+
+
+def _regression_source() -> SummarySource:
+    def summary_fn(locality: str, class_selector: str | int | None) -> ExplanationSummary:
+        raise AssertionError("a regression source has no class summary")
+
+    return SummarySource(summary_fn, list)
+
+
+@pytest.mark.parametrize(
+    ("technique", "request_"),
+    [
+        (StackedClassificationTechnique("uniform"), RenderRequest(source=_regression_source())),
+        (
+            StackedClassificationTechnique("kernel"),
+            RenderRequest(feature_kind=FeatureKind.CATEGORICAL),
+        ),
+        (ClassDistributionTechnique(), RenderRequest(feature_kind=FeatureKind.CATEGORICAL)),
+        (ClassDensityTechnique(), RenderRequest(raw_x=np.zeros(3))),
+    ],
+)
+def test_class_techniques_need_at_least_two_classes(
+    technique: Technique, request_: RenderRequest
+) -> None:
+    fig, canvas = _canvas()
+    try:
+        with pytest.raises(ValueError, match=r"at least two classes \(one probability column"):
+            technique.render(request_, canvas, "matplotlib")
+    finally:
+        plt.close(fig)  # type: ignore[arg-type]

@@ -73,6 +73,14 @@ class ExpectationTechnique(Technique):
         """
         return self._locality
 
+    def draws_one_class(self) -> bool:
+        """Return ``True``: a classifier is drawn through one class probability.
+
+        Returns:
+            ``True``.
+        """
+        return True
+
     def default_params(self) -> dict[str, Any]:
         """Return the default render style.
 

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 
 from fgx.coring import ExplanationContext
@@ -423,7 +425,7 @@ def test_technique_params_override(regression_context: ExplanationContext) -> No
     plot = ExplanationGridPlot(
         regression_context,
         features="x1",
-        techniques=[("PDP", {"curve_color": "crimson"})],
+        techniques=[("PDP", {"line_color": "crimson"})],
     ).render()
     assert plot.panel().cell(0, 0) is not None
 
@@ -1646,3 +1648,340 @@ def test_invalid_kernel_options_raise(
 ) -> None:
     with pytest.raises(error, match="kernel|bandwidth_factor"):
         ExplanationGridPlot(regression_context, features="x1", **options)  # type: ignore[arg-type]
+
+
+# ---------------------------------------------------------------------------
+# Non-string column labels, such as DataFrame(array)
+# ---------------------------------------------------------------------------
+
+from matplotlib.colors import to_hex as _to_hex  # noqa: E402
+
+from fgx.coring.configuring.basing import (  # noqa: E402
+    ClassificationBaseConfiguration as _ClassificationBase,
+)
+
+
+def _integer_labelled_context(columns: dict[object, object] | None = None) -> ExplanationContext:
+    """A regression context over ``pd.DataFrame(array)``: columns ``0`` and ``1``."""
+    rng = _np.random.default_rng(0)
+    dataset = _pd.DataFrame(columns if columns is not None else rng.normal(size=(60, 2)))
+
+    def model(frame: _pd.DataFrame) -> _np.ndarray:
+        return 2.0 * frame[0].to_numpy(float) + (frame[1] == frame[1].iloc[0]).to_numpy(float)
+
+    return ExplanationContext(_ConfigurationContext(_RegressionBase(model=model, dataset=dataset)))
+
+
+@pytest.mark.parametrize("features", [["0"], "0", ["0", "1"]])
+def test_integer_column_labels_are_named_by_their_string(
+    features: str | list[str], tmp_path: object
+) -> None:
+    plot = ExplanationGridPlot(
+        _integer_labelled_context(),
+        features,
+        techniques=["raw", "PDP", "l-PDP", "m-PDP", "all"],
+        distribution_pdf=True,
+        distribution_reliability=True,
+    )
+    path = tmp_path / "integer_labels.png"  # type: ignore[operator]
+    plot.save(path)
+    assert path.read_bytes()[:4] == b"\x89PNG"
+    assert plot.panel().distribution_cell(0).ax().get_xlabel() == "0"  # type: ignore[union-attr]
+
+
+@pytest.mark.parametrize(("features", "names"), [([0], ["0"]), (0, ["0"]), ([1, "0"], ["1", "0"])])
+def test_integer_column_labels_are_accepted_as_features(features: object, names: list[str]) -> None:
+    plot = ExplanationGridPlot(
+        _integer_labelled_context(),
+        features,  # type: ignore[arg-type]
+        techniques=["PDP"],
+    ).render()
+    assert plot._features == names
+    assert plot.panel().cell(0, 0) is not None
+
+
+def test_integer_column_labels_with_a_configured_and_a_categorical_column_edge_case() -> None:
+    columns = {0: _np.linspace(-1.0, 1.0, 30), 1: _np.array(["a", "b", "c"] * 10, dtype=object)}
+    dataset = _pd.DataFrame(columns)
+    base = _integer_labelled_context(columns).configuration_context.base_configuration
+    configured = _NumericalConfiguration.from_default(dataset, "0", n_points=7)
+    context = ExplanationContext(_ConfigurationContext(base, [configured]))
+
+    plot = ExplanationGridPlot(
+        context, [0, 1], techniques=["raw", "PDP"], categorical_features=[1]
+    ).render()
+
+    assert plot._raw_data("dataset", "0").x.tolist() == dataset[0].tolist()
+    assert plot._feature_kind("dataset", "1") is _FeatureKind.CATEGORICAL
+    assert plot._categories("dataset", "1") == ["a", "b", "c"]
+
+
+def test_missing_integer_column_label_raises_with_the_feature_names() -> None:
+    with pytest.raises(ValueError, match=r"not in dataset 'dataset'; features: \['0', '1'\]"):
+        ExplanationGridPlot(_integer_labelled_context(), [2])
+
+
+# ---------------------------------------------------------------------------
+# Row labels name the class drawn by one-class techniques
+# ---------------------------------------------------------------------------
+
+
+def _row_labels(plot: ExplanationGridPlot) -> list[str]:
+    """Return the y label of the first cell of every main row."""
+    panel = plot.panel()
+    rows = range(len(plot._entries(plot._rows_kind)))
+    return [panel.cell(row, 0).ax().get_ylabel() for row in rows]  # type: ignore[union-attr]
+
+
+def test_one_class_rows_name_the_first_class_by_default(
+    classification_context: ExplanationContext,
+) -> None:
+    plot = ExplanationGridPlot(classification_context, "x1")
+    assert _row_labels(plot) == ["PDP: P(class_0)", "l-PDP: P(class_0)", "m-PDP: P(class_0)"]
+
+
+@pytest.mark.parametrize("selector", ["class_1", 1, -1])
+def test_one_class_rows_name_the_selected_class(
+    classification_context: ExplanationContext, selector: str | int
+) -> None:
+    plot = ExplanationGridPlot(
+        classification_context,
+        "x1",
+        techniques=["l-PDP-std", "all"],
+        class_selector=selector,
+    )
+    assert _row_labels(plot) == ["l-PDP-std: P(class_1)", "all: P(class_1)"]
+
+
+def test_raw_rows_name_their_class_while_class_rows_and_axis_labels_keep_their_text(
+    classification_context: ExplanationContext,
+) -> None:
+    plot = ExplanationGridPlot(
+        classification_context,
+        "x1",
+        techniques=["raw", "PDP", "l-PDP", "PDP-class", "class-dist"],
+        axis_labels={"l-PDP": "local"},
+    )
+    assert _row_labels(plot) == [
+        "raw: P(class_0)",
+        "PDP: P(class_0)",
+        "local",
+        "PDP-class",
+        "class-dist",
+    ]
+
+
+def test_dollar_signs_in_class_names_are_drawn_as_text(tmp_path: object) -> None:
+    dataset = _pd.DataFrame({"x1": _np.linspace(0.0, 1.0, 20)})
+
+    def model(frame: _pd.DataFrame) -> _np.ndarray:
+        x1 = frame["x1"].to_numpy(float)
+        return _np.column_stack([x1, 1.0 - x1])
+
+    classes = [r"$\alpha_{$", "$5-$10"]
+    context = ExplanationContext(
+        _ConfigurationContext(_ClassificationBase(model, dataset, class_names=classes))
+    )
+    plot = ExplanationGridPlot(context, "x1", techniques=["PDP"])
+
+    plot.save(tmp_path / "dollars.png")  # type: ignore[operator]
+
+    assert _row_labels(plot) == [r"PDP: P(\$\alpha_{\$)"]
+
+
+def test_regression_rows_and_panel_letters_name_no_class_edge_case(
+    regression_context: ExplanationContext, classification_context: ExplanationContext
+) -> None:
+    regression = ExplanationGridPlot(regression_context, "x1", techniques=["PDP"])
+    letters = ExplanationGridPlot(
+        classification_context, "x1", techniques=["PDP"], panel_labels=True
+    )
+    assert _row_labels(regression) == ["PDP"]
+    assert _row_labels(letters) == ["a)"]
+
+
+def test_dataset_rows_name_the_class_of_each_dataset(
+    classification_context: ExplanationContext,
+) -> None:
+    plot = ExplanationGridPlot(
+        {"train": classification_context, "test": classification_context},
+        "x1",
+        techniques=["PDP"],
+        rows="dataset",
+        cols="technique",
+    )
+    assert _row_labels(plot) == ["train: P(class_0)", "test: P(class_0)"]
+
+
+def test_rows_drawing_different_classes_name_no_class_edge_case() -> None:
+    dataset = _pd.DataFrame({"x1": _np.linspace(0.0, 1.0, 20)})
+
+    def model(frame: _pd.DataFrame) -> _np.ndarray:
+        x1 = frame["x1"].to_numpy(float)
+        return _np.column_stack([x1, 1.0 - x1])
+
+    contexts = {
+        name: ExplanationContext(
+            _ConfigurationContext(_ClassificationBase(model, dataset, class_names=classes))
+        )
+        for name, classes in (("a", ["no", "yes"]), ("b", ["yes", "no"]))
+    }
+    plot = ExplanationGridPlot(contexts, "x1", techniques=["PDP"], cols="dataset")
+    assert _row_labels(plot) == ["PDP"]
+
+
+def test_pregenerated_classification_rows_name_the_class(
+    classification_context: ExplanationContext,
+) -> None:
+    plot = ExplanationGridPlot(
+        {"PDP": classification_context.generate("uniform")},
+        "x1",
+        techniques=["PDP"],
+        class_selector="class_1",
+    )
+    assert _row_labels(plot) == ["PDP: P(class_1)"]
+
+
+@pytest.mark.plotly
+def test_one_class_rows_name_the_class_on_plotly(
+    classification_context: ExplanationContext,
+) -> None:
+    pytest.importorskip("plotly")
+    plot = ExplanationGridPlot(
+        classification_context, "x1", techniques=["PDP"], backend="plotly"
+    ).render()
+    assert plot.figure.layout.yaxis.title.text == "PDP: P(class_0)"
+
+
+# ---------------------------------------------------------------------------
+# close()
+# ---------------------------------------------------------------------------
+
+
+def test_close_releases_the_figure_after_save(
+    regression_context: ExplanationContext, tmp_path: object
+) -> None:
+    before = len(_plt.get_fignums())
+    for index in range(3):
+        plot = ExplanationGridPlot(regression_context, "x1", techniques=["PDP"])
+        plot.save(tmp_path / f"loop_{index}.png")  # type: ignore[operator]
+        assert len(_plt.get_fignums()) == before + 1
+        plot.close()
+    assert len(_plt.get_fignums()) == before
+
+
+def test_close_then_use_draws_the_figure_again(regression_context: ExplanationContext) -> None:
+    plot = ExplanationGridPlot(regression_context, "x1", techniques=["PDP"])
+    first = plot.figure
+    plot.close()
+    assert plot.figure is not first
+    assert _plt.fignum_exists(plot.figure.number)  # type: ignore[union-attr]
+    plot.close()
+
+
+def test_close_before_rendering_or_twice_does_nothing_edge_case(
+    regression_context: ExplanationContext,
+) -> None:
+    before = len(_plt.get_fignums())
+    plot = ExplanationGridPlot(regression_context, "x1", techniques=["PDP"])
+    plot.close()
+    plot.render()
+    plot.close()
+    plot.close()
+    assert len(_plt.get_fignums()) == before
+
+
+@pytest.mark.plotly
+def test_close_keeps_a_plotly_figure(regression_context: ExplanationContext) -> None:
+    pytest.importorskip("plotly")
+    plot = ExplanationGridPlot(regression_context, "x1", techniques=["PDP"], backend="plotly")
+    figure = plot.figure
+    plot.close()
+    assert plot.figure is figure
+
+
+# ---------------------------------------------------------------------------
+# Argument mistakes
+# ---------------------------------------------------------------------------
+
+
+def test_technique_params_are_checked_against_default_params(
+    regression_context: ExplanationContext,
+) -> None:
+    with pytest.raises(ValueError, match=r"\['show_ices'\] for technique 'PDP'; valid params: "):
+        ExplanationGridPlot(regression_context, "x1", techniques=[("PDP", {"show_ices": False})])
+    with pytest.raises(TypeError, match="must be a dict"):
+        ExplanationGridPlot(regression_context, "x1", techniques=[("PDP", "show_ice")])  # type: ignore[list-item]
+
+
+def test_valid_technique_params_reach_the_technique(
+    regression_context: ExplanationContext,
+) -> None:
+    plot = ExplanationGridPlot(
+        regression_context,
+        "x1",
+        techniques=[("PDP", {"show_ice": False, "line_color": "crimson"})],
+    ).render()
+    axes = plot.panel().cell(0, 0).ax()  # type: ignore[union-attr]
+    assert len(axes.collections) == 0
+    assert _to_hex(axes.lines[-1].get_color()) == _to_hex("crimson")
+
+
+def test_a_single_technique_name_is_one_technique(regression_context: ExplanationContext) -> None:
+    plot = ExplanationGridPlot(regression_context, "x1", techniques="l-PDP")
+    assert plot._technique_names == ["l-PDP"]
+    assert plot.render().panel().cell(0, 0) is not None
+
+
+def test_a_single_categorical_feature_name_is_one_feature_edge_case(
+    string_classification_context: ExplanationContext,
+) -> None:
+    plot = ExplanationGridPlot(
+        string_classification_context, "x1", techniques=["PDP"], categorical_features="x1"
+    )
+    assert plot._categorical_features == {"x1"}
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "match"),
+    [
+        ({"features": []}, "give at least one feature"),
+        ({"features": "x1", "techniques": []}, "give at least one technique"),
+    ],
+)
+def test_no_feature_or_no_technique_raises_on_construction(
+    regression_context: ExplanationContext, kwargs: dict[str, object], match: str
+) -> None:
+    with pytest.raises(ValueError, match=match):
+        ExplanationGridPlot(regression_context, **kwargs)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("technique", ["PDP-class", "l-PDP-class", "class-dist"])
+def test_class_techniques_on_a_one_column_model_say_they_need_two_classes(
+    technique: str,
+) -> None:
+    dataset = _pd.DataFrame({"x1": _np.linspace(0.0, 1.0, 20)})
+    base = _ClassificationBase(lambda frame: frame["x1"].to_numpy(float), dataset)
+    plot = ExplanationGridPlot(
+        ExplanationContext(_ConfigurationContext(base)), "x1", techniques=[technique]
+    )
+    with pytest.raises(ValueError, match="at least two classes"):
+        plot.render()
+
+
+@pytest.mark.parametrize(
+    "option",
+    [{"cyclic_features": {0: 4.0}}, {"feature_bins": {0: 5}}, {"axis_labels": {0: "zero"}}],
+)
+def test_per_feature_options_accept_the_integer_column_label(option: dict[str, Any]) -> None:
+    def image(options: dict[str, Any]) -> bytes:
+        plot = ExplanationGridPlot(
+            _integer_labelled_context(), [0], techniques=["l-PDP"], **options
+        )
+        return plot.panel().canvas().to_bytes("png")
+
+    name, mapping = next(iter(option.items()))
+    by_name = {name: {str(key): value for key, value in mapping.items()}}
+
+    assert image(option) == image(by_name)
+    assert image(option) != image({})

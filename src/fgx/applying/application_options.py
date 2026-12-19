@@ -6,6 +6,7 @@ from typing import Any
 
 from fgx._version import __version__
 from fgx.applying._shared import (
+    ONE_CLASS_TECHNIQUES,
     PROBLEM_TYPES,
     TECHNIQUES,
     dataset_label,
@@ -30,8 +31,9 @@ def application_options() -> dict[str, Any]:
       ``parameters``, the default hyperparameters for ``"regression"`` and for
       ``"classification"``;
     - ``techniques``: for ``"regression"`` and ``"classification"``, one
-      mapping per technique with ``name``, ``label`` and ``default`` (used when
-      no technique is chosen);
+      mapping per technique with ``name``, ``label``, ``default`` (used when
+      no technique is chosen) and ``one_class`` (it draws the single class
+      chosen by ``class_name``; always false for regression);
     - ``kernels``: the base kernels of the l-PDP;
     - ``defaults``: the default configuration mapping (see
       :meth:`ApplicationConfiguration.to_mapping`).
@@ -45,7 +47,12 @@ def application_options() -> dict[str, Any]:
         "models": [_model_option(preset) for preset in MODEL_PRESETS],
         "techniques": {
             problem_type: [
-                {"name": name, "label": label, "default": default}
+                {
+                    "name": name,
+                    "label": label,
+                    "default": default,
+                    "one_class": problem_type == "classification" and name in ONE_CLASS_TECHNIQUES,
+                }
                 for name, label, default in TECHNIQUES[problem_type]
             ]
             for problem_type in PROBLEM_TYPES

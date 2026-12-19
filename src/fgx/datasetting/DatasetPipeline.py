@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+import warnings
 from collections.abc import Callable
 from typing import Any
 
@@ -35,10 +37,14 @@ class DatasetPipeline:
     2. Missing feature values are handled: ``missing="drop"`` drops the rows
        that have any; ``missing="impute"`` fills numeric columns with the
        training median and categorical columns with the training most
-       frequent value.
+       frequent value. Infinite values (``inf``, ``-inf``) in float columns
+       count as missing.
     3. When ``test_size > 0``, the rows are split into a training and a
        test part with a seed drawn from ``rng`` (stratified by class for
-       classification unless ``stratify=False``).
+       classification unless ``stratify=False``). When a stratified split is
+       impossible (a class with a single row, or fewer test or training rows
+       than classes), the split is not stratified and a ``UserWarning``
+       says why.
     4. The model builder is fitted on the training part. Categorical encoding
        and scaling happen inside the model (see
        :class:`~fgx.datasetting.modeling.SklearnModelBuilder`), so the
@@ -59,8 +65,8 @@ class DatasetPipeline:
             :class:`~fgx.mathing.randoming.RandomGenerator`, an integer seed,
             or ``None`` for the library default generator. The split seed is
             drawn once, at construction, so :meth:`fit` is repeatable.
-        stratify: Stratify the split by class. ``None`` stratifies
-            classification datasets and not regression ones.
+        stratify: Stratify the split by class when possible. ``None``
+            stratifies classification datasets and not regression ones.
         missing: ``"drop"`` or ``"impute"`` (see above).
 
     Raises:
@@ -112,7 +118,8 @@ class DatasetPipeline:
                 rejects the data.
         """
         features, target = self._clean(
-            self._dataset_asset.feature_dataframe(), self._dataset_asset.target_series()
+            _infinities_as_missing(self._dataset_asset.feature_dataframe()),
+            self._dataset_asset.target_series(),
         )
         train_x, test_x, train_y, test_y = self._split(features, target)
         if self._missing == "impute":
@@ -316,7 +323,7 @@ class DatasetPipeline:
             test_size=self._test_size,
             random_state=self._split_seed,
             shuffle=True,
-            stratify=target if self._stratify else None,
+            stratify=target if self._stratify and self._can_stratify(target) else None,
         )
         return (
             train_x.reset_index(drop=True),
@@ -324,6 +331,32 @@ class DatasetPipeline:
             train_y.reset_index(drop=True),
             test_y.reset_index(drop=True),
         )
+
+    def _can_stratify(self, target: Series) -> bool:
+        """Return whether a stratified split is possible; warn with the reason when not.
+
+        Args:
+            target: Cleaned target.
+
+        Returns:
+            ``False`` when a class has a single row or the test or training
+            part has fewer rows than there are classes.
+        """
+        counts = target.value_counts()
+        n_test = math.ceil(self._test_size * len(target))
+        n_train = len(target) - n_test
+        single = [str(label) for label, count in counts.items() if count < 2]
+        if single:
+            reason = f"{_classes_text(single)} a single row"
+        elif min(n_test, n_train) < len(counts):
+            reason = (
+                f"the {n_test} test and {n_train} training rows cannot each hold all "
+                f"{len(counts)} classes"
+            )
+        else:
+            return True
+        warnings.warn(f"The train/test split is not stratified: {reason}.", stacklevel=4)
+        return False
 
     def _part(self, name: str) -> tuple[DataFrame, Series]:
         """Return the stored training or test part.
@@ -414,6 +447,35 @@ class DatasetPipeline:
         return _accuracy(predictions, target, self._model_builder.class_names())
 
 
+def _infinities_as_missing(features: DataFrame) -> DataFrame:
+    """Return the features with infinite float values replaced by NaN.
+
+    Args:
+        features: Raw feature frame.
+
+    Returns:
+        The same frame when no float column holds an infinite value, else a copy.
+    """
+    columns = [
+        name
+        for name in features.columns
+        if features[name].dtype.kind == "f" and features[name].isin([np.inf, -np.inf]).any()
+    ]
+    if not columns:
+        return features
+    features = features.copy()
+    for name in columns:
+        features[name] = features[name].mask(features[name].isin([np.inf, -np.inf]))
+    return features
+
+
+def _classes_text(labels: list[str]) -> str:
+    """Return ``"the class 'a' has"`` or ``"the classes ['a', 'b'] have"``."""
+    if len(labels) == 1:
+        return f"the class {labels[0]!r} has"
+    return f"the classes {labels} have"
+
+
 def _imputation_values(features: DataFrame) -> dict[str, Any]:
     """Return the fill value of every column: median if numeric, else most frequent.
 
@@ -430,7 +492,10 @@ def _imputation_values(features: DataFrame) -> dict[str, Any]:
     for column in features.columns:
         observed = features[column].dropna()
         if observed.empty:
-            raise ValueError(f"column '{column}' has no observed value to impute from")
+            raise ValueError(
+                f"column '{column}' has no observed value to impute from in the training rows; "
+                "drop the column"
+            )
         if is_categorical_column(features[column]):
             values[str(column)] = observed.mode().iloc[0]
         else:

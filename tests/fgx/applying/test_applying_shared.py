@@ -114,6 +114,37 @@ def test_guess_problem_type(values: list[object], expected: str) -> None:
     assert _shared.guess_problem_type(pd.Series(values)) == expected
 
 
+@pytest.mark.parametrize(
+    ("values", "expected"),
+    [
+        (["b", "a", None, "b"], ["a", "b"]),
+        ([2, 0, 1, 1], ["0", "1", "2"]),
+        ([2.0, 1.0, np.nan], ["1", "2"]),
+        ([0.5, 1.5, 0.5], ["0.5", "1.5"]),
+        ([True, False], ["False", "True"]),
+    ],
+)
+def test_class_labels_are_sorted_text(values: list[object], expected: list[str]) -> None:
+    assert _shared.class_labels(pd.Series(values)) == expected
+
+
+def test_class_labels_of_a_column_that_cannot_be_a_target_edge_case() -> None:
+    assert _shared.class_labels(pd.Series([np.nan, np.nan])) is None
+    assert _shared.class_labels(pd.Series(range(_shared.MAX_CLASSES + 1))) is None
+    assert _shared.class_labels(pd.Series(range(_shared.MAX_CLASSES))) is not None
+
+
+def test_class_labels_rejects_a_list_error() -> None:
+    with pytest.raises(AttributeError):
+        _shared.class_labels([1, 2])  # type: ignore[arg-type]
+
+
+def test_one_class_techniques_are_classification_techniques() -> None:
+    offered = set(_shared.technique_names("classification"))
+    assert offered >= _shared.ONE_CLASS_TECHNIQUES
+    assert not {"class-dist", "PDP-class", "l-PDP-class"} & _shared.ONE_CLASS_TECHNIQUES
+
+
 def test_infer_column_types_of_an_upload_and_of_a_dataset() -> None:
     frame = pd.DataFrame(
         {

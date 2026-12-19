@@ -28,7 +28,10 @@ python -c "import fgx; print(fgx.__version__)"
 | Extra | Adds | Needed for |
 |-------|------|------------|
 | `plotly` | plotly, kaleido | `backend="plotly"` and static image export of plotly figures |
-| `image` | Pillow | `fgx.utilizing.trim_white_borders` and `fgx trim-borders` |
+| `image` | Pillow 10 or later | `fgx.utilizing.trim_white_borders` and `fgx trim-borders` |
+
+matplotlib already installs Pillow,
+so the `image` extra only makes sure that it is version 10 or later.
 
 Extras use the `name[extra] @ url` form:
 

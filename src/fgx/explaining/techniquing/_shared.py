@@ -14,6 +14,12 @@ from fgx.visualizing import Color, ScatterParameter, ScatterPlot
 from fgx.visualizing.elementing import DataPlotter
 from fgx.visualizing.elementing.canvasing import Canvas, MatplotlibCanvas, PlotlyCanvas
 
+TWO_CLASSES_NEEDED = (
+    "needs a classifier with at least two classes "
+    "(one probability column per class, e.g. predict_proba)"
+)
+"""End of the error message of a technique drawn on a model with fewer than two classes."""
+
 
 class SummarySource:
     """Lazily builds and caches explanation summaries for one grid cell.

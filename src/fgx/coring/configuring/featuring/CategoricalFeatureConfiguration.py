@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Hashable
 from numbers import Real
 
 import numpy as np
@@ -11,6 +12,7 @@ from numpy import ndarray
 from numpy.typing import ArrayLike
 from pandas import DataFrame
 
+from fgx.coring.configuring._shared import column_label
 from fgx.coring.configuring.featuring.FeatureConfiguration import FeatureConfiguration
 
 _DEFAULT_SMOOTHING = 0.1
@@ -119,7 +121,9 @@ class CategoricalFeatureConfiguration(FeatureConfiguration):
 
         Args:
             dataset: Reference dataset containing the categorical feature.
-            feature: Name of the feature column to study.
+            feature: Name of the feature column to study. A column with a
+                non-string label, such as the ``0`` of ``DataFrame(array)``,
+                is named by its string, ``"0"`` (the label itself also works).
             smoothing: Aitchison-Aitken ``lambda`` (see :attr:`smoothing`).
 
         Returns:
@@ -127,17 +131,18 @@ class CategoricalFeatureConfiguration(FeatureConfiguration):
 
         Raises:
             TypeError: If ``smoothing`` is not a real number.
-            ValueError: If the feature is missing from the dataset, the
-                selected column contains NaN values, or ``smoothing`` is out
-                of range.
+            ValueError: If the feature is missing from the dataset or names
+                more than one column, the selected column contains NaN
+                values, or ``smoothing`` is out of range.
         """
-        _validate_feature_column(dataset=dataset, feature=feature)
-        observed = np.asarray(dataset[feature].unique())
+        name = str(feature)
+        label = _validate_feature_column(dataset=dataset, feature=name)
+        observed = np.asarray(dataset[label].unique())
         try:
             categories = np.sort(observed, kind="stable")
         except TypeError:
             categories = observed
-        return cls(study_feature=feature, feature_values=categories, smoothing=smoothing)
+        return cls(study_feature=name, feature_values=categories, smoothing=smoothing)
 
 
 def _validate_smoothing(smoothing: object, n_categories: int) -> float:
@@ -153,9 +158,15 @@ def _validate_smoothing(smoothing: object, n_categories: int) -> float:
     return value
 
 
-def _validate_feature_column(dataset: DataFrame, feature: str) -> None:
-    """Validate categorical feature availability and missing values."""
-    if feature not in dataset.columns:
-        raise ValueError(f"Feature '{feature}' is missing from the dataset")
-    if dataset[feature].isna().any():
+def _validate_feature_column(dataset: DataFrame, feature: str) -> Hashable:
+    """Return the column label of a categorical feature after checking its values."""
+    try:
+        label = column_label(dataset, feature)
+    except KeyError:
+        raise ValueError(f"Feature '{feature}' is missing from the dataset") from None
+    column = dataset[label]
+    if isinstance(column, DataFrame):
+        raise ValueError(f"Feature '{feature}' names more than one dataset column")
+    if column.isna().any():
         raise ValueError(f"Feature '{feature}' contains NaN values")
+    return label

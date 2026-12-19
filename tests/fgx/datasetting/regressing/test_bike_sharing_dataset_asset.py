@@ -64,6 +64,19 @@ def test_bike_sharing_metadata_declares_categorical_and_cyclic_features() -> Non
     assert "Molnar" in metadata.citation
 
 
+def test_bike_sharing_metadata_changes_match_the_atemp_and_yr_columns() -> None:
+    asset = BikeSharingDatasetAsset(raw=True)
+    changes = asset.metadata().changes
+    raw = asset.full_dataframe()
+
+    assert "atemp rescaled as 34*a + 16" in changes
+    assert "yr recoded from 0/1 to 2011/2012" in changes
+    # Undoing 34*a + 16 gives back UCI-style values with at most 7 decimals.
+    uci_atemp = (raw["atemp"] - 16) / 34 * 1e7
+    np.testing.assert_allclose(uci_atemp, uci_atemp.round(), atol=1e-4)
+    assert sorted(raw["yr"].unique().tolist()) == [2011, 2012]
+
+
 def test_bike_sharing_accepts_other_rental_counts_as_target() -> None:
     asset = BikeSharingDatasetAsset(target_column="casual")
 

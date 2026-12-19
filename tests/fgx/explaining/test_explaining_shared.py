@@ -15,6 +15,7 @@ from fgx.coring.configuring.featuring import (
 )
 from fgx.coring.summarizing import FeatureKind
 from fgx.explaining import _shared
+from fgx.explaining.techniquing import build_default_registry
 from fgx.mathing.localiting import UniformLocality
 from fgx.mathing.localiting.kerneling import Bandwidth, GaussianKernel
 from fgx.mathing.localiting.marginalizing import MarginalLocality
@@ -271,7 +272,58 @@ def test_normalize_techniques() -> None:
     names, params = _shared.normalize_techniques(["PDP", ("l-PDP", {"linewidth": 1.0})])
     assert names == ["PDP", "l-PDP"]
     assert params == {"PDP": None, "l-PDP": {"linewidth": 1.0}}
-    assert _shared.normalize_techniques([]) == ([], {})
+
+
+def test_normalize_techniques_wraps_a_single_name() -> None:
+    assert _shared.normalize_techniques("l-PDP") == (["l-PDP"], {"l-PDP": None})
+    assert _shared.normalize_techniques(("PDP",)) == (["PDP"], {"PDP": None})
+
+
+def test_normalize_techniques_rejects_no_technique() -> None:
+    with pytest.raises(ValueError, match="give at least one technique"):
+        _shared.normalize_techniques([])
+
+
+@pytest.mark.parametrize(
+    ("features", "names"),
+    [
+        ("x1", ["x1"]),
+        (["x1", "x2"], ["x1", "x2"]),
+        (0, ["0"]),
+        ([0, np.int64(1), "x"], ["0", "1", "x"]),
+    ],
+)
+def test_normalize_features(features: object, names: list[str]) -> None:
+    assert _shared.normalize_features(features) == names
+
+
+def test_normalize_features_allows_no_feature_edge_case() -> None:
+    assert _shared.normalize_features(None, allow_empty=True) == []
+    assert _shared.normalize_features([], allow_empty=True) == []
+
+
+@pytest.mark.parametrize("features", [[], (), None])
+def test_normalize_features_rejects_no_feature(features: object) -> None:
+    with pytest.raises(ValueError, match="give at least one feature"):
+        _shared.normalize_features(features)
+
+
+def test_feature_column_finds_string_and_integer_labels() -> None:
+    frame = pd.DataFrame({"x": [1.0, 2.0], 0: [3.0, 4.0]})
+    assert _shared.feature_column(frame, "x").tolist() == [1.0, 2.0]
+    assert _shared.feature_column(frame, "0").tolist() == [3.0, 4.0]
+
+
+def test_feature_column_prefers_an_exact_label_edge_case() -> None:
+    frame = pd.DataFrame({0: [1.0], "0": [2.0]})
+    assert _shared.feature_column(frame, "0").tolist() == [2.0]
+
+
+def test_feature_column_rejects_missing_and_duplicated_columns() -> None:
+    with pytest.raises(KeyError):
+        _shared.feature_column(pd.DataFrame({"x": [1.0]}), "y")
+    with pytest.raises(ValueError, match="more than one"):
+        _shared.feature_column(pd.DataFrame([[1.0, 2.0]], columns=["x", "x"]), "x")
 
 
 def test_normalize_source() -> None:
@@ -365,13 +417,36 @@ def test_finite_max() -> None:
 
 
 def test_validate_techniques() -> None:
-    from fgx.explaining.techniquing import build_default_registry
-
     registry = build_default_registry()
     _shared.validate_techniques(["PDP", "lpdp"], registry)  # names and aliases
     _shared.validate_techniques([], registry)
     with pytest.raises(ValueError, match="registered techniques: PDP"):
         _shared.validate_techniques(["PDP", "nope"], registry)
+
+
+def test_validate_technique_params_accepts_default_param_names() -> None:
+    registry = build_default_registry()
+    params = {
+        "PDP": {"show_ice": False, "line_color": "black"},
+        "lpdp": {"ice_mode": "width"},  # an alias
+        "l-PDP-class": {"scale_by_reliability": True},
+        "raw": None,
+    }
+    _shared.validate_technique_params(params, registry)
+    _shared.validate_technique_params({"PDP": {}}, registry)
+
+
+def test_validate_technique_params_names_the_unknown_and_valid_params() -> None:
+    registry = build_default_registry()
+    with pytest.raises(ValueError, match=r"unknown param\(s\) \['show_ices'\] for technique 'PDP'"):
+        _shared.validate_technique_params({"PDP": {"show_ices": False}}, registry)
+    with pytest.raises(ValueError, match="valid params: alpha, color, palette, size"):
+        _shared.validate_technique_params({"raw": {"colour": "red"}}, registry)
+
+
+def test_validate_technique_params_rejects_params_that_are_not_a_mapping() -> None:
+    with pytest.raises(TypeError, match="must be a dict"):
+        _shared.validate_technique_params({"PDP": ["show_ice"]}, build_default_registry())  # type: ignore[dict-item]
 
 
 def test_validate_features() -> None:
@@ -516,6 +591,25 @@ def test_plotly_figure_decorations() -> None:
     assert len(figure.layout.annotations) == 4
     with pytest.raises(ValueError):  # plotly rejects a cell outside the grid
         _shared.place_plotly_legend(figure, (5, 5))
+
+
+def test_close_figure_closes_the_pyplot_figure() -> None:
+    figure, axes = plt.subplots()
+    assert _shared.close_figure(MatplotlibCanvas(axes)) is True
+    assert not plt.fignum_exists(figure.number)
+
+
+def test_close_figure_of_a_closed_figure_edge_case() -> None:
+    figure, axes = plt.subplots()
+    plt.close(figure)
+    assert _shared.close_figure(MatplotlibCanvas(axes)) is True
+    assert not plt.fignum_exists(figure.number)
+
+
+@pytest.mark.plotly
+def test_close_figure_leaves_plotly_alone() -> None:
+    go = pytest.importorskip("plotly.graph_objects")
+    assert _shared.close_figure(PlotlyCanvas(go.Figure())) is False
 
 
 # ---------------------------------------------------------------------------

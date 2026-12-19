@@ -5,12 +5,13 @@ from __future__ import annotations
 import re
 import time
 import warnings
+from collections import Counter
 from collections.abc import Iterable, Sequence
 from pathlib import PurePath
 from typing import Any
 
 import numpy as np
-from pandas import DataFrame, concat
+from pandas import DataFrame
 
 from fgx.applying._code_writing import application_code
 from fgx.applying._shared import (
@@ -18,8 +19,10 @@ from fgx.applying._shared import (
     CATEGORICAL_ONLY_TECHNIQUES,
     DEFAULT_TABLE_NAME,
     KERNEL_TECHNIQUES,
+    MAX_CLASSES,
     MAX_EXPLAINED_CATEGORIES,
     MEDIA_TYPES,
+    ONE_CLASS_TECHNIQUES,
     PAPER_FEATURES,
     RunPlan,
     TablePlan,
@@ -60,9 +63,6 @@ from fgx.datasetting.modeling import default_hyperparameters
 from fgx.explaining import ExplanationGridPlot
 from fgx.mathing.randoming import RandomGenerator
 
-MAX_CLASSES = 50
-"""Largest number of classes of a classification target."""
-
 _RESERVED_PARAMETERS = frozenset({"rng", "prediction_method", "categorical_features"})
 _IGNORED_WARNINGS = (DeprecationWarning, PendingDeprecationWarning, FutureWarning)
 _MAX_WARNING_LENGTH = 300
@@ -80,8 +80,10 @@ def run_application(
     The steps, all seeded by ``configuration.seed`` through one
     :class:`~fgx.mathing.randoming.RandomGenerator`:
 
-    1. Load the bundled dataset, or take ``table``; drop ``drop_columns`` and
-       the rows without a target; resolve the task and the column types.
+    1. Load the bundled dataset, or take ``table`` (column labels become
+       text, so ``pd.DataFrame(array)`` gives columns ``"0"``, ``"1"``, ...);
+       drop ``drop_columns`` and the rows without a target; resolve the task
+       and the column types.
     2. Keep a random sample of ``max_rows`` rows.
     3. Fit the model preset with :class:`~fgx.datasetting.DatasetPipeline`
        (train/test split, missing values) and score it on the test rows.
@@ -124,6 +126,7 @@ def run_application(
     plan = _plan_explanation(
         configuration, table_plan, base, rng, notes, model_parameters, explain_rows, figure_path
     )
+    notes += _class_notes(plan, base)
     image = _draw(plan, base, notes)
     notes += _lpdp_gap_notes(plan, base)
     return _result(plan, pipeline, base, image, notes, time.perf_counter() - start)
@@ -149,6 +152,7 @@ def _prepare_table(
     frame, drops_missing_target = _drop_missing_target(frame, target, notes)
     problem_type = _problem_type(configuration.task, frame, target, metadata)
     features = frame.drop(columns=[target])
+    _check_empty_columns(features)
     categorical, cyclic = _column_types(configuration, features, metadata)
     _check_features(configuration.features, list(features.columns), target)
     frame, sample_rows = _sample_rows(frame, configuration.max_rows, rng, notes)
@@ -186,11 +190,26 @@ def _source(
             )
         if configuration.target is None:
             raise ValueError("Choose the target column of the table")
-        return table.copy(), None
+        return _with_text_labels(table), None
     if configuration.dataset is None:
         raise ValueError("Choose a bundled dataset or give a table")
     asset = load_bundled(configuration.dataset, rng)
     return asset.full_dataframe(), asset
+
+
+def _with_text_labels(table: DataFrame) -> DataFrame:
+    """Return a copy of the table whose column labels are text (``0`` becomes ``"0"``).
+
+    Raises:
+        ValueError: If two labels have the same text, such as ``0`` and ``"0"``.
+    """
+    names = [str(label) for label in table.columns]
+    repeated = sorted(name for name, count in Counter(names).items() if count > 1)
+    if repeated:
+        raise ValueError(f"The table has several columns named {_names(repeated)}")
+    frame = table.copy()
+    frame.columns = names
+    return frame
 
 
 def _target(
@@ -285,6 +304,15 @@ def _column_types(
     return [name for name in names if name in categorical], {
         name: cyclic[name] for name in names if name in cyclic
     }
+
+
+def _check_empty_columns(features: DataFrame) -> None:
+    """Raise when a feature column has no value at all."""
+    empty = [str(name) for name in features.columns if features[name].isna().all()]
+    if len(empty) == 1:
+        raise ValueError(f"Column {empty[0]!r} has no value; remove that column")
+    if empty:
+        raise ValueError(f"Columns {_names(empty)} have no value; remove those columns")
 
 
 def _check_known(columns: Iterable[str], names: list[str], setting: str) -> None:
@@ -401,19 +429,37 @@ def _model_parameters(configuration: ApplicationConfiguration, problem_type: str
 
 
 def _missing_notes(features: DataFrame, missing: str) -> list[str]:
-    """Return a note about the missing feature values, if there are any."""
-    counts = features.isna().sum()
+    """Return notes about the missing and infinite feature values, if there are any."""
+    infinite = _infinite_values(features)
+    absent = features.isna() | infinite
+    counts = absent.sum()
     columns = [str(name) for name, count in counts.items() if count > 0]
     if not columns:
         return []
+    notes = []
+    infinite_counts = infinite.sum()
+    if infinite_counts.sum() > 0:
+        names = [str(name) for name, count in infinite_counts.items() if count > 0]
+        total = int(infinite_counts.sum())
+        notes.append(f"Treated {_count(total, 'infinite value')} in {_names(names)} as missing.")
     if missing == "drop":
-        rows = int(features.isna().any(axis=1).sum())
-        return [f"Removed {_count(rows, 'row')} with missing values in {_names(columns)}."]
+        rows = int(absent.any(axis=1).sum())
+        return [*notes, f"Removed {_count(rows, 'row')} with missing values in {_names(columns)}."]
     total = int(counts.sum())
     return [
+        *notes,
         f"Filled {_count(total, 'missing value')} in {_names(columns)} with the training median "
-        "(numbers) or most frequent value (text)."
+        "(numbers) or most frequent value (text).",
     ]
+
+
+def _infinite_values(features: DataFrame) -> DataFrame:
+    """Return where a float feature value is infinite, which the pipeline treats as missing."""
+    infinite = DataFrame(False, index=features.index, columns=features.columns)
+    for name in features.columns:
+        if features[name].dtype.kind == "f":
+            infinite[name] = features[name].isin([np.inf, -np.inf])
+    return infinite
 
 
 def _warning_notes(caught: Iterable[warnings.WarningMessage], keep_runtime: bool) -> list[str]:
@@ -566,19 +612,19 @@ def _prediction_changes(
 ) -> np.ndarray:
     """Return the mean absolute prediction change when each candidate column is shuffled.
 
-    Every candidate is shuffled with the same permutation, and the model runs
-    once on all the shuffled copies.
+    Every candidate is shuffled with the same permutation. The candidates are
+    scored one at a time on a single working copy of the rows, so the memory
+    stays proportional to the size of ``data`` however many columns it has.
     """
     permutation = rng.permutation(len(data))
-    copies = []
-    for name in candidates:
-        copy = data.copy()
-        copy[name] = data[name].iloc[permutation].reset_index(drop=True)
-        copies.append(copy)
     reference = _prediction_matrix(base, data)
-    shuffled = _prediction_matrix(base, concat(copies, ignore_index=True))
-    shuffled = shuffled.reshape(len(candidates), len(data), -1)
-    return np.asarray(np.abs(shuffled - reference[None]).sum(axis=2).mean(axis=1), dtype=float)
+    work = data.copy()
+    changes = np.empty(len(candidates), dtype=float)
+    for index, name in enumerate(candidates):
+        work[name] = data[name].iloc[permutation].reset_index(drop=True)
+        changes[index] = np.abs(_prediction_matrix(base, work) - reference).sum(axis=1).mean()
+        work[name] = data[name]
+    return changes
 
 
 def _prediction_matrix(base: BaseConfiguration, data: DataFrame) -> np.ndarray:
@@ -636,6 +682,24 @@ def _class_name(
     if name not in classes:
         raise ValueError(f"{name!r} is not a class of the model; the classes are {classes}")
     return name
+
+
+def _class_notes(plan: RunPlan, base: BaseConfiguration) -> list[str]:
+    """Return a note naming the class the one-class techniques draw, or saying none does."""
+    if plan.table.problem_type != "classification":
+        return []
+    one_class = [name for name in plan.techniques if name in ONE_CLASS_TECHNIQUES]
+    if one_class and plan.class_name is not None:
+        return [f"Class drawn: {plan.class_name!r}."]
+    if one_class:
+        first = str(base.classes()[0])
+        return [f"Class drawn: {first!r} (the first class; choose another class to change it)."]
+    if plan.class_name is not None:
+        return [
+            f"class_name {plan.class_name!r} is not used: {', '.join(plan.techniques)} draw "
+            "every class. Add a one-class technique, such as PDP, to draw a single class."
+        ]
+    return []
 
 
 def _figure_name(configuration: ApplicationConfiguration, table: TablePlan) -> str:

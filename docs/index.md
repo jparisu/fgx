@@ -65,8 +65,8 @@ plot.save("bike_sharing.png")
 fgx implements the method of
 
 > Javier Paris-Uhryn, Gonzalo Martínez-Muñoz and Carlos M. Alaíz.
-> *Distribution-Aware Feature Response Explanations*. Submitted, 2026.
+> *Distribution-Aware Feature Response Explanations*. Manuscript submitted for publication.
 
 !!! note "Paper link"
-    The paper is under review. Its link and full citation will be added here once it is public.
+    Its link and full citation will be added here once the paper is public.
     Until then, cite it as above or use the repository's `CITATION.cff`.

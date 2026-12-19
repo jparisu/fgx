@@ -51,7 +51,7 @@ test: ## Run the test suite (TEST_ARGS selects the tests, default: tests).
 coverage: ## Run the tests with the coverage report; fails under the pyproject.toml threshold.
 	MPLBACKEND=Agg $(VENV_PYTHON) -m pytest --cov --cov-report=term-missing --cov-report=xml $(TEST_ARGS)
 
-lint: ## Ruff (style, complexity, docstrings), format check, mypy and codespell.
+lint: ## Ruff, format check, mypy and codespell with the versions installed in .venv.
 	$(VENV_BIN)/ruff check $(LINT_PATHS)
 	$(VENV_BIN)/ruff format --check $(LINT_PATHS)
 	$(VENV_BIN)/mypy src/fgx
@@ -61,7 +61,7 @@ format: ## Apply ruff fixes and formatting.
 	$(VENV_BIN)/ruff check --fix $(LINT_PATHS)
 	$(VENV_BIN)/ruff format $(LINT_PATHS)
 
-precommit: ## Run every pre-commit hook on all files.
+precommit: ## Run every pre-commit hook on all files (the pinned versions that CI uses).
 	$(VENV_BIN)/pre-commit run --all-files
 
 docs: ## Build the documentation strictly (warnings fail) into site/.

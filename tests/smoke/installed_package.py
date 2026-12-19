@@ -21,7 +21,8 @@ The script checks that:
 
 It prints one ``OK`` line per check and exits with status 0. The first failed
 check prints a ``FAIL`` line and exits with status 1. CI runs it in the
-``package`` job of ``.github/workflows/ci.yml``.
+``package`` job of ``.github/workflows/ci.yml``, and the release workflow
+runs it before publishing.
 """
 
 from __future__ import annotations

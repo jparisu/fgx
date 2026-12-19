@@ -23,6 +23,9 @@ class ClassificationBaseConfiguration(BaseConfiguration):
     follow the output width: a one-dimensional output yields a single
     ``"class_0"`` label, while a two-dimensional output with ``K`` columns
     yields ``"class_0"`` through ``"class_{K-1}"``.
+
+    The model must return numbers: pass ``classifier.predict_proba``, not
+    ``classifier.predict``, whose labels raise a :class:`TypeError`.
     """
 
     def __init__(
@@ -52,11 +55,15 @@ class ClassificationBaseConfiguration(BaseConfiguration):
             estimator's ``classes_`` when they match the output width,
             ``"class_0"``, ``"class_1"``, ... otherwise). Inference calls the
             model once on the dataset and is cached.
+
+        Raises:
+            TypeError: If inference runs and the model returns non-numeric
+                values, such as the labels of ``predict``.
         """
         if self._class_names is not None:
             return list(self._class_names)
 
-        predictions = np.asarray(self.model(self.dataset))
+        predictions = self._model_output(self.dataset)
         if predictions.ndim <= 1:
             class_count = 1
         else:
@@ -68,6 +75,47 @@ class ClassificationBaseConfiguration(BaseConfiguration):
         else:
             self._class_names = [f"class_{index}" for index in range(class_count)]
         return list(self._class_names)
+
+    def _model_output(self, X: DataFrame | ndarray) -> ndarray:
+        """Run the model on ``X`` and check that it returned numbers.
+
+        Args:
+            X: Input rows in the layout of the configured dataset.
+
+        Returns:
+            The model output, before it is split by class.
+
+        Raises:
+            TypeError: If the output holds values that are not numbers.
+        """
+        predictions = super()._model_output(X)
+        if not _is_numeric(predictions):
+            example = str(predictions.reshape(-1)[0])
+            raise TypeError(
+                f"The classification model returned non-numeric values such as {example!r}. "
+                "Pass the probabilities, one column per class (for example "
+                "classifier.predict_proba), not the predicted labels of classifier.predict."
+            )
+        return predictions
+
+
+def _is_numeric(values: ndarray) -> bool:
+    """Return whether ``values`` hold numbers, or values that convert to them.
+
+    Args:
+        values: The model output.
+
+    Returns:
+        ``True`` for a numeric dtype, or for any other dtype whose values all
+        convert to ``float``.
+    """
+    if np.issubdtype(values.dtype, np.number):
+        return True
+    try:
+        values.astype(float)
+    except (TypeError, ValueError):
+        return False
+    return True
 
 
 def _estimator_class_names(model: object) -> list[str] | None:

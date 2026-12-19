@@ -89,6 +89,6 @@ def split_target(frame: DataFrame, target: str) -> tuple[DataFrame, Series]:
 
 PAPER_CITATION = (
     "Paris-Uhryn, J., Martínez-Muñoz, G. and Alaíz, C. M. "
-    "Distribution-Aware Feature Response Explanations. Manuscript under review."
+    "Distribution-Aware Feature Response Explanations. Manuscript submitted for publication."
 )
 """Reference of the paper whose synthetic datasets and toy model fgx generates."""

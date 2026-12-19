@@ -99,6 +99,9 @@ context = fgx.ExplanationContext(fgx.ConfigurationContext(base))
 fgx.ExplanationGridPlot(context, ["x1", "x2"]).save("my_model.png")
 ```
 
+A DataFrame built from a NumPy array, `pd.DataFrame(X)`, has the columns `0`, `1`, ...;
+fgx names them `"0"`, `"1"`, ... (the integers also work in `features`).
+
 For a classifier, use `predict_proba`. The class names come from `model.classes_`:
 
 ```python
@@ -119,6 +122,10 @@ context = fgx.ExplanationContext(fgx.ConfigurationContext(base))
 plot = fgx.ExplanationGridPlot(context, ["x1", "x2"], techniques=["PDP-class", "l-PDP-class"])
 plot.save("my_classifier.png")
 ```
+
+`PDP-class` and `l-PDP-class` stack every class.
+Line techniques such as `PDP` draw one class, the first by default (`class_selector` picks another),
+and their row label names it: `PDP: P(no)`.
 
 The model can be anything callable: a scikit-learn pipeline, a wrapper around a
 PyTorch network, or a closed-form function such as `lambda X: 2.0 * X["x1"].to_numpy()`.

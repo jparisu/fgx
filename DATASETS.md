@@ -47,12 +47,17 @@ synthetic datasets are generated in memory.
   *Interpretable Machine Learning*
   (<https://github.com/christophM/interpretable-ml-book>). Compared with the
   UCI `day.csv` file it has: `temp`, `hum` and `windspeed` de-normalized to
-  their original scales; text labels
-  for the categories (`season`, `mnth`, `holiday`, `weekday`, `workday`,
-  `weather`); `workingday` and `weathersit` renamed to `workday` and
-  `weather`; two added columns, `days_since_2011` and `cnt_2d_bfr` (the
-  count of two days earlier); and no rows for the days 2011-01-01,
-  2011-01-02 and 2011-03-10.
+  their original scales (`47 t - 8` degrees C, `100 h` percent, `67 w`);
+  `atemp` rescaled as `34 a + 16` from the UCI value `a`, which is not
+  degrees C (the UCI scale would be `66 a - 16`); `yr` recoded from 0/1 to
+  2011/2012; text labels for the categories (`season`, `mnth`, `holiday`,
+  `weekday`, `workday`, `weather`); `workingday` and `weathersit` renamed to
+  `workday` and `weather`; two added columns, `days_since_2011` and
+  `cnt_2d_bfr` (the count of two days earlier); and no rows for 2011-01-01
+  and 2011-01-02 (they have no count two days earlier) and 2011-03-10. To
+  rebuild the file from the UCI original, run
+  `python resources/rebuild_bike_sharing.py day.csv --output bike_sharing.csv`
+  from the repository root.
 - **License:** the UCI dataset is licensed under CC BY 4.0
   (<https://creativecommons.org/licenses/by/4.0/>), which requires credit, a
   link to the license and a note of changes. fgx credits both the original
@@ -121,7 +126,7 @@ text. The regression target is the toy model `g(x1, x2) = sin(x1) + x2`
 (paper Eq. 4); the classification label is `y = 1` if `g > 0` else `0`, and
 the explained model is `g_c = sigmoid(g)` (paper Eq. 9). Cite the paper:
 Paris-Uhryn, J., Martínez-Muñoz, G. and Alaíz, C. M. *Distribution-Aware
-Feature Response Explanations* (manuscript under review).
+Feature Response Explanations*. Manuscript submitted for publication.
 
 ### Toy datasets (`toy_regression`, `toy_classification`)
 

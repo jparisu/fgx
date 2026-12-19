@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -361,3 +363,75 @@ def test_ice_curves_require_a_dataset_axis() -> None:
 
     with pytest.raises(ValueError, match="dataset_index"):
         ExplanationSummary(explanation, "x").ice_curves()
+
+
+# ---------------------------------------------------------------------------
+# non-finite predictions
+# ---------------------------------------------------------------------------
+
+_NAN_PREDICTIONS = np.array([[1.0, 2.0, np.nan], [4.0, 6.0, 8.0], [np.nan, 5.0, 10.0]])
+
+
+def test_pdp_curve_ignores_non_finite_predictions_without_weight() -> None:
+    summary = ExplanationSummary(_explanation_from_arrays(_NAN_PREDICTIONS, _WEIGHTS), "x")
+
+    y = summary.pdp_curve().y
+
+    assert np.isnan(y[0])
+    assert np.isnan(y[1])
+    assert y[2] == pytest.approx((15.0 + 10.0) / 4.0)
+
+
+def test_band_std_ignores_non_finite_predictions_without_weight() -> None:
+    summary = ExplanationSummary(_explanation_from_arrays(_NAN_PREDICTIONS, _WEIGHTS), "x")
+    mean = 25.0 / 4.0
+    std = np.sqrt((3.0 * (5.0 - mean) ** 2 + (10.0 - mean) ** 2) / 4.0)
+
+    band = summary.band("std")
+
+    assert np.isnan(band.lower[0])
+    assert (band.lower[2], band.upper[2]) == pytest.approx((mean - std, mean + std))
+
+
+def test_m_pdp_keeps_the_bins_without_the_nan_row() -> None:
+    x = np.linspace(0.0, 10.0, 50)
+    dataset = pd.DataFrame({"x": x, "z": np.where(x == 10.0, np.nan, 1.0)})
+    base = RegressionBaseConfiguration(
+        model=lambda f: 2.0 * f["x"].to_numpy(float) + f["z"].to_numpy(float), dataset=dataset
+    )
+    feature = NumericalFeatureConfiguration.from_default(dataset, "x", n_points=5)
+    with pytest.warns(UserWarning, match="non-finite"):
+        explanation = ExplanationContext(ConfigurationContext(base, [feature])).generate("marginal")
+
+    y = ExplanationSummary(explanation, "x").pdp_curve().y
+
+    np.testing.assert_allclose(y[:-1], [1.0, 6.0, 11.0, 16.0])
+    assert np.isnan(y[-1])
+
+
+def test_infinite_predictions_without_weight_raise_no_warning_edge_case() -> None:
+    predictions = np.array([[1.0, np.inf], [2.0, 3.0]])
+    weights = np.array([[1.0, 0.0], [1.0, 1.0]])
+    summary = ExplanationSummary(_explanation_from_arrays(predictions, weights), "x")
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        y = summary.pdp_curve().y
+        band = summary.band("std")
+
+    np.testing.assert_allclose(y, [1.0, 2.5])
+    np.testing.assert_allclose(band.upper, [1.0, 3.0])
+
+
+# ---------------------------------------------------------------------------
+# predictions stored as one array per class
+# ---------------------------------------------------------------------------
+
+
+def test_summary_reads_the_class_arrays_without_building_cells() -> None:
+    explanation = _classification_explanation()
+
+    summary = ExplanationSummary(explanation, "x")
+
+    assert explanation.predictions._cells is None
+    np.testing.assert_allclose(summary.pdp_curve().y, 1.0 - _VALUES / 3.0)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import warnings
 from collections.abc import Callable
 from types import MappingProxyType
 
@@ -83,6 +84,46 @@ def test_application_code_writes_non_identifier_parameters_edge_case(
     ast.parse(code)
     assert "n_estimators=5" in code
     assert '**{"odd-name": 1}' in code
+
+
+def _parse_strictly(code: str) -> ast.Module:
+    """Parse a script, failing on SyntaxWarning (an invalid escape sequence)."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", SyntaxWarning)
+        return ast.parse(code)
+
+
+@pytest.mark.parametrize(
+    ("table_path", "figure_path"),
+    [
+        (r"C:\Users\me\data.csv", r"C:\Users\me\figures\fig.png"),
+        (r"data\x.csv", r"out\N{x}\new.png"),
+        ('my """quoted""" data.csv', 'figure "1".png'),
+    ],
+)
+def test_application_code_of_windows_paths_and_quotes_is_valid_python(
+    run_plan: RunPlanFactory, table_plan: TablePlanFactory, table_path: str, figure_path: str
+) -> None:
+    table = table_plan(dataset=None, table_path=table_path, dataset_name="data")
+
+    code = application_code(run_plan(table=table, figure_path=figure_path))
+
+    docstring = ast.get_docstring(_parse_strictly(code))
+    assert docstring is not None
+    assert f"in {table_path} with fgx." in docstring
+    assert f"the same figure, {figure_path}." in docstring
+    assert f"It reads {table_path}:" in docstring
+
+
+def test_application_code_of_a_target_with_backslashes_edge_case(
+    run_plan: RunPlanFactory, table_plan: TablePlanFactory
+) -> None:
+    table = table_plan(target='a\\b "c"')
+
+    docstring = ast.get_docstring(_parse_strictly(application_code(run_plan(table=table))))
+
+    assert docstring is not None
+    assert repr('a\\b "c"') in docstring
 
 
 def test_application_code_rejects_a_plan_of_another_type() -> None:

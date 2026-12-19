@@ -13,6 +13,7 @@ authors:
     given-names: "Javier"
     orcid: "https://orcid.org/0000-0001-6489-0530"
 version: 1.0.0
+date-released: 2026-12-18
 license: MIT
 url: "https://fgx.readthedocs.io"
 repository-code: "https://github.com/jparisu/fgx"

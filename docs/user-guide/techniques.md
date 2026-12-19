@@ -109,7 +109,9 @@ close to \(0\) where few rows support the estimate.
   of the distribution row, in the units of its bars
   (`reliability_units`, see [Plotting](plotting.md#the-distribution-row)).
 - Where \(\mathcal{K}_{\mathbf{x}_S} = 0\) the curve is undefined and fgx leaves a gap.
-  With the default Gaussian kernel this practically never happens.
+  With the default Gaussian kernel it only happens through floating-point underflow,
+  when every row is more than about 38 bandwidths away (for example where an outlier stretches the grid);
+  an l-PDP there would rest on almost no data.
   It can happen with a [bounded kernel](kernels.md#bounded-kernels) in the sparse tails of the data,
   and with m-PDP in empty bins.
 
@@ -150,6 +152,8 @@ from fgx.explaining import TechniqueRegistry
 
 print(TechniqueRegistry.get("l-PDP").default_params())
 ```
+
+A parameter name that is not listed there raises a `ValueError` that names the valid ones.
 
 ## Numbers instead of plots
 

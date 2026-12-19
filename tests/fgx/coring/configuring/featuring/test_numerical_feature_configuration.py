@@ -4,6 +4,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from fgx.coring.configuring import ConfigurationContext
+from fgx.coring.configuring.basing import RegressionBaseConfiguration
 from fgx.coring.configuring.featuring import NumericalFeatureConfiguration
 from fgx.mathing.localiting.marginalizing import MarginalLocality
 
@@ -258,3 +260,54 @@ def test_constructor_rejects_invalid_bandwidth_factors(
 ) -> None:
     with pytest.raises(error, match="bandwidth_factor"):
         NumericalFeatureConfiguration("x", np.array([1.0]), bandwidth_factor=factor)  # type: ignore[arg-type]
+
+
+# ---------------------------------------------------------------------------
+# non-string column labels, such as DataFrame(array)
+# ---------------------------------------------------------------------------
+
+
+def _integer_labelled_frame() -> pd.DataFrame:
+    return pd.DataFrame(np.column_stack([np.linspace(0.0, 4.0, 5), np.arange(5.0) * 10.0]))
+
+
+def test_from_default_finds_an_integer_column_by_its_string_name() -> None:
+    configuration = NumericalFeatureConfiguration.from_default(
+        _integer_labelled_frame(), "1", n_points=3
+    )
+
+    assert configuration.study_feature == "1"
+    np.testing.assert_allclose(configuration.feature_values, [0.0, 20.0, 40.0])
+
+
+def test_from_default_accepts_the_integer_label_and_names_it_by_its_string() -> None:
+    dataset = _integer_labelled_frame()
+    configuration = NumericalFeatureConfiguration.from_default(dataset, 0, n_bins=2)  # type: ignore[arg-type]
+    base = RegressionBaseConfiguration(model=lambda frame: frame[0].to_numpy(), dataset=dataset)
+
+    assert configuration.study_feature == "0"
+    np.testing.assert_allclose(configuration.feature_values, [1.0, 3.0])
+    assert ConfigurationContext(base, [configuration]).features_to_study() == ["0"]
+
+
+def test_from_default_reuses_locality_bins_of_an_integer_column_edge_case() -> None:
+    dataset = _integer_labelled_frame()
+    locality = MarginalLocality.from_nbins(dataset.to_numpy(), bins_per_dim=np.array([2, 4]))
+
+    configuration = NumericalFeatureConfiguration.from_default(dataset, "1", locality=locality)
+
+    np.testing.assert_allclose(configuration.feature_values, [5.0, 15.0, 25.0, 35.0])
+
+
+@pytest.mark.parametrize(
+    ("dataset", "feature", "match"),
+    [
+        (_integer_labelled_frame(), "2", "missing"),
+        (pd.DataFrame([[1.0, 2.0]], columns=["x", "x"]), "x", "more than one"),
+    ],
+)
+def test_from_default_rejects_missing_or_duplicated_columns(
+    dataset: pd.DataFrame, feature: str, match: str
+) -> None:
+    with pytest.raises(ValueError, match=match):
+        NumericalFeatureConfiguration.from_default(dataset, feature)

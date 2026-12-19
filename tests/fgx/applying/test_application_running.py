@@ -347,3 +347,149 @@ def test_model_warnings_and_dropped_rows_become_notes() -> None:
     assert any("Removed 2 rows with missing values in 'size'" in note for note in result.warnings)
     assert any(note.startswith("ConvergenceWarning: ") for note in result.warnings)
     assert "hidden_layer_sizes=(4,)" in result.python_code
+
+
+# ---------------------------------------------------------------------------
+# tables with problems: column labels, empty columns, infinities, rare classes
+# ---------------------------------------------------------------------------
+
+
+def test_table_with_integer_column_labels_is_explained_by_their_text() -> None:
+    rng = np.random.default_rng(2)
+    table = pd.DataFrame(rng.normal(size=(150, 3)))
+    table[3] = 2.0 * table[0] - table[2]
+
+    result = run_application(_configuration(dataset=None, target="3", features=["0", "2"]), table)
+
+    assert result.features == ("0", "2")
+    assert result.target == "3"
+    assert list(table.columns) == [0, 1, 2, 3]  # the caller's table is unchanged
+
+
+def test_unknown_target_of_a_table_with_integer_labels_lists_their_text() -> None:
+    table = pd.DataFrame(np.ones((20, 3)))
+
+    with pytest.raises(ValueError, match="Unknown target '5'; the columns are '0', '1' and '2'$"):
+        run_application(_configuration(dataset=None, target="5"), table)
+
+
+def test_table_whose_labels_repeat_as_text_is_rejected_error() -> None:
+    table = pd.DataFrame([[1.0, 2.0, 3.0]] * 20, columns=[0, "0", "y"])
+
+    with pytest.raises(ValueError, match="several columns named '0'"):
+        run_application(_configuration(dataset=None, target="y"), table)
+
+
+def test_empty_columns_are_rejected_with_the_setting_that_drops_them() -> None:
+    table = _shapes().assign(empty=np.nan)
+    with pytest.raises(ValueError, match="Column 'empty' has no value; remove that column"):
+        run_application(_configuration(dataset=None, target="label"), table)
+    with pytest.raises(
+        ValueError, match="Columns 'empty' and 'blank' have no value; remove those columns"
+    ):
+        run_application(_configuration(dataset=None, target="label"), table.assign(blank=None))
+
+    result = run_application(
+        _configuration(dataset=None, target="label", drop_columns=["empty"]), table
+    )
+    assert 'frame = frame.drop(columns=["empty"])' in result.python_code
+    assert result.problem_type == "classification"
+
+
+@pytest.mark.parametrize(
+    ("missing", "note"),
+    [
+        ("impute", "Filled 3 missing values in 'size' and 'flag'"),
+        ("drop", "Removed 3 rows with missing values in 'size' and 'flag'"),
+    ],
+)
+def test_infinite_feature_values_count_as_missing(missing: str, note: str) -> None:
+    table = _shapes().astype({"flag": float})
+    table.loc[[1, 2], "size"] = [np.inf, -np.inf]
+    table.loc[4, "flag"] = np.inf
+
+    result = run_application(_configuration(dataset=None, target="label", missing=missing), table)
+
+    assert "Treated 3 infinite values in 'size' and 'flag' as missing." in result.warnings
+    assert any(warning.startswith(note) for warning in result.warnings)
+    assert result.n_rows == (120 if missing == "impute" else 117)
+
+
+def test_a_class_with_a_single_row_gives_an_unstratified_split_edge_case() -> None:
+    table = _shapes()
+    table.loc[7, "label"] = "rare"
+
+    result = run_application(_configuration(dataset=None, target="label"), table)
+
+    assert result.class_names[-1] == "small"
+    assert any(
+        "not stratified: the class 'rare' has a single row" in note for note in result.warnings
+    )
+
+
+# ---------------------------------------------------------------------------
+# the class drawn
+# ---------------------------------------------------------------------------
+
+
+def test_one_class_techniques_name_the_class_they_draw() -> None:
+    settings: dict[str, Any] = {"dataset": "penguins", "features": ["bill_length_mm"]}
+
+    first = run_application(_configuration(**settings, techniques=["PDP", "PDP-class"]))
+    chosen = run_application(_configuration(**settings, techniques=["l-PDP"], class_name="Gentoo"))
+
+    assert (
+        "Class drawn: 'Adelie' (the first class; choose another class to change it)."
+        in first.warnings
+    )
+    assert "Class drawn: 'Gentoo'." in chosen.warnings
+
+
+def test_a_class_without_a_one_class_technique_is_reported_as_unused() -> None:
+    result = run_application(
+        _configuration(dataset="penguins", features=["bill_length_mm"], class_name="Gentoo")
+    )
+
+    assert (
+        "class_name 'Gentoo' is not used: class-dist, PDP-class, l-PDP-class draw every class. "
+        "Add a one-class technique, such as PDP, to draw a single class."
+    ) in result.warnings
+    assert not any(note.startswith("Class drawn") for note in result.warnings)
+
+
+def test_default_classification_and_regression_runs_add_no_class_note_edge_case() -> None:
+    classification = run_application(_configuration(dataset="penguins", features=["island"]))
+    regression = run_application(_configuration(features=["temp"]))
+
+    for result in (classification, regression):
+        assert not any(note.startswith(("Class drawn", "class_name")) for note in result.warnings)
+
+
+# ---------------------------------------------------------------------------
+# automatic feature choice
+# ---------------------------------------------------------------------------
+
+
+def test_automatic_choice_scores_one_copy_of_the_rows_at_a_time() -> None:
+    rng = np.random.default_rng(4)
+    table = pd.DataFrame(rng.normal(size=(150, 12)), columns=[f"c{i}" for i in range(12)])
+    table["y"] = 3.0 * table["c4"] - 2.0 * table["c9"] + 0.5 * table["c1"]
+    sizes: list[int] = []
+    configuration = _configuration(
+        dataset=None, target="y", model="linear", model_parameters={}, explain_rows=None
+    )
+
+    import fgx.applying.application_running as running
+
+    original = running._prediction_matrix
+
+    def recorded(base: Any, data: pd.DataFrame) -> np.ndarray:
+        sizes.append(len(data))
+        return original(base, data)
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(running, "_prediction_matrix", recorded)
+        result = run_application(configuration, table)
+
+    assert result.features == ("c4", "c9", "c1")
+    assert sizes == [45] * 13  # the reference, then one batch per candidate

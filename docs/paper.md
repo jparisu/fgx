@@ -6,12 +6,13 @@ One command draws the eleven figures.
 
 ## Run it
 
-From a clone of the repository, with fgx installed:
+From a clone of the repository, install fgx with the pinned versions of
+[`apps/paper/requirements.txt`][requirements] (Python 3.12 or later) and run the script:
 
 ```bash
 git clone https://github.com/jparisu/fgx.git
 cd fgx
-pip install -e .
+pip install -e . -r apps/paper/requirements.txt
 python apps/paper/reproduce.py --output-dir paper_figures
 ```
 
@@ -84,9 +85,11 @@ The splits, folds and models use `random_state=2`,
 and the grid searches select the published hyperparameters and test scores
 (bike sharing: 50 trees of depth 10, \(R^2 = 0.822\); penguins: 20 trees of depth 4, accuracy 0.994).
 
-The published PNG files are kept in [`tests/manual/paper_figures/`][published],
-and the scripts redraw all eleven of them pixel for pixel
-(other versions of matplotlib or scikit-learn can change some pixels).
+The published PNG files are kept in [`tests/manual/paper_figures/`][published].
+With the versions of [`apps/paper/requirements.txt`][requirements]
+(Python 3.14 on Linux x86_64, matplotlib 3.11.2, scikit-learn 1.10.0, NumPy 2.5.5),
+the scripts redraw all eleven of them pixel for pixel.
+Other versions, mostly of matplotlib and scikit-learn, can change some pixels.
 Two defaults of fgx have changed since the figures were drawn,
 Silverman's constant and the units of the normalization factor,
 so [`settings.py`][settings] pins three published choices without changing the library:
@@ -102,5 +105,6 @@ relative to its peak, at the height of the tallest bar, where fgx draws it in th
 [datasets]: https://github.com/jparisu/fgx/blob/main/apps/paper/datasets.py
 [models]: https://github.com/jparisu/fgx/blob/main/apps/paper/models.py
 [reproduce]: https://github.com/jparisu/fgx/blob/main/apps/paper/reproduce.py
+[requirements]: https://github.com/jparisu/fgx/blob/main/apps/paper/requirements.txt
 [notebook]: https://github.com/jparisu/fgx/blob/main/tests/manual/lpdp_paper_experiments.ipynb
 [published]: https://github.com/jparisu/fgx/tree/main/tests/manual/paper_figures

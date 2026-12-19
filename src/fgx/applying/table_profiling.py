@@ -8,11 +8,12 @@ from pandas import DataFrame, Series
 
 from fgx.applying._shared import (
     DEFAULT_TABLE_NAME,
+    class_labels,
     infer_column_types,
     is_text_column,
     load_bundled,
 )
-from fgx.datasetting import DatasetMetadata
+from fgx.datasetting import ClassificationDatasetAsset, DatasetMetadata
 from fgx.mathing.randoming import RandomGenerator
 
 _EXAMPLES = 5
@@ -44,8 +45,10 @@ def profile_table(
         ``kind`` (``"numerical"`` or ``"categorical"``), ``n_unique``,
         ``n_missing``, ``examples`` (up to five distinct values, as text),
         ``suggested_type`` (``"numerical"``, ``"categorical"`` or
-        ``"cyclic"``) and ``period`` (a number for a cyclic column, else
-        ``None``).
+        ``"cyclic"``), ``period`` (a number for a cyclic column, else
+        ``None``) and ``class_labels`` (the classes a run names when the
+        column is a classification target, for example ``"2"`` for ``2.0``;
+        ``None`` for a column with no value or more than 50 distinct values).
 
     Raises:
         TypeError: If ``table`` is not a DataFrame.
@@ -70,7 +73,9 @@ def profile_table(
 def profile_dataset(name: str) -> dict[str, Any]:
     """Describe a bundled dataset with :func:`profile_table`.
 
-    Generated datasets are drawn with seed ``0``.
+    Generated datasets are drawn with seed ``0``. The ``class_labels`` of the
+    default target of a classification dataset are its class names (for
+    example ``"setosa"`` instead of the code ``"0"``), as a run names them.
 
     Args:
         name: Dataset name (see :func:`~fgx.datasetting.dataset_names`).
@@ -82,7 +87,25 @@ def profile_dataset(name: str) -> dict[str, Any]:
         ValueError: If the name is unknown.
     """
     asset = load_bundled(name, RandomGenerator(0))
-    return profile_table(asset.full_dataframe(), name, metadata=asset.metadata())
+    metadata = asset.metadata()
+    profile = profile_table(asset.full_dataframe(), name, metadata=metadata)
+    names = asset.class_names() if isinstance(asset, ClassificationDatasetAsset) else None
+    for column in profile["columns"]:
+        if column["name"] == metadata.target and names:
+            column["class_labels"] = _named_classes(column["class_labels"], names)
+    return profile
+
+
+def _named_classes(labels: list[str] | None, names: list[str]) -> list[str] | None:
+    """Return the class names a run reports for a dataset whose target has codes.
+
+    The names replace codes of the same count (as
+    :class:`~fgx.datasetting.DatasetPipeline` does); labels that already are
+    the names keep their sorted order.
+    """
+    if labels is None or len(labels) != len(names) or set(labels) == set(names):
+        return labels
+    return list(names)
 
 
 def _column_profile(
@@ -105,6 +128,7 @@ def _column_profile(
         "examples": examples,
         "suggested_type": suggested,
         "period": cyclic.get(name),
+        "class_labels": class_labels(column),
     }
 
 

@@ -43,6 +43,7 @@ Daily rentals of the Washington D.C. bike-sharing system in 2011 and 2012.
 The target is `cnt`, the number of rentals.
 The 12 features are `season`, `yr`, `mnth`, `holiday`, `weekday`, `workday`, `weather`,
 `temp`, `atemp`, `hum`, `windspeed` and `days_since_2011`.
+`temp` is in degrees Celsius, but `atemp`, the felt temperature, is not: it is the UCI value `a` rescaled as `34 a + 16`.
 `mnth` (1 to 12) and `weekday` (0 = Sunday to 6) are declared cyclic,
 and `season`, `holiday`, `workday` and `weather` hold text.
 Columns that leak the target (`casual`, `registered`, `cnt_2d_bfr`) are dropped;
@@ -117,9 +118,12 @@ print(asset.metadata().categorical_features)  # ('district',)
 fits the model and hands both to `fgx.coring`. `fit()` runs these steps:
 
 1. Drop the rows with a missing target.
-2. Handle missing feature values: `missing="drop"` (default) drops the rows,
-   `missing="impute"` fills numbers with the training median and categories with the most frequent value.
-3. Split off `test_size` of the rows (none by default), stratified by class for classifiers.
+2. Handle missing feature values (infinite values count as missing): `missing="drop"` (default)
+   drops the rows, `missing="impute"` fills numbers with the training median and categories with
+   the most frequent value.
+3. Split off `test_size` of the rows (none by default), stratified by class for classifiers when
+   possible. When a class has a single row, or a part has fewer rows than classes, the split is
+   random and a warning says so.
 4. Fit the model on the training rows. Text columns are one-hot encoded inside the model,
    so the explained model still takes the raw columns.
 5. Score the model on the test rows: R² for regression, accuracy for classification.

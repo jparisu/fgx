@@ -17,6 +17,7 @@ from fgx.coring.configuring.featuring import (
     FeatureConfiguration,
     NumericalFeatureConfiguration,
 )
+from fgx.coring.configuring.PredictionHyperPlane import PredictionHyperPlane
 from fgx.coring.FGXplanation import FGXplanation
 from fgx.coring.summarizing import ExplanationSummary, FeatureKind
 from fgx.explaining._shared import (
@@ -28,13 +29,17 @@ from fgx.explaining._shared import (
     category_label,
     category_positions,
     class_key,
+    close_figure,
     configured_feature,
     copy_with_localities,
     dataframe_of,
+    feature_column,
     infer_feature_kind,
     is_categorical_column,
+    keys_as_names,
     matplotlib_axes,
     matplotlib_panel_labels,
+    normalize_features,
     normalize_source,
     normalize_techniques,
     panel_letter,
@@ -63,6 +68,7 @@ from fgx.explaining._shared import (
     validate_features,
     validate_font_size,
     validate_grid_size,
+    validate_technique_params,
     validate_techniques,
 )
 from fgx.explaining.binding import (
@@ -139,8 +145,8 @@ class ExplanationGridPlot:
     def __init__(
         self,
         source: ExplanationContext | Mapping[str, Any],
-        features: str | Sequence[str],
-        techniques: Sequence[str | tuple[str, dict[str, Any]]] | None = None,
+        features: str | int | Sequence[str | int],
+        techniques: str | Sequence[str | tuple[str, dict[str, Any]]] | None = None,
         rows: str = "technique",
         cols: str = "feature",
         distribution: bool = True,
@@ -150,7 +156,7 @@ class ExplanationGridPlot:
         top_space_factor: float = 0.05,
         rug_size: float = 20.0,
         feature_bins: dict[str, Any] | None = None,
-        categorical_features: Sequence[str] | None = None,
+        categorical_features: str | int | Sequence[str | int] | None = None,
         shared_y: bool = True,
         width: float | None = None,
         height: float | None = None,
@@ -181,9 +187,13 @@ class ExplanationGridPlot:
             source: An ``ExplanationContext`` (single dataset), a mapping of
                 dataset label to ``ExplanationContext`` (multi-dataset), or a
                 mapping of technique name to a pre-generated ``FGXplanation``.
-            features: One or more study-feature names.
-            techniques: Technique names or ``(name, params)`` pairs; defaults to
-                ``["PDP", "l-PDP", "m-PDP"]``.
+            features: One or more study-feature names. A column with a
+                non-string label, such as the ``0`` of ``DataFrame(array)``, is
+                named by its string, ``"0"``; the label itself also works here.
+            techniques: One technique name, or technique names and
+                ``(name, params)`` pairs; defaults to
+                ``["PDP", "l-PDP", "m-PDP"]``. The params of a technique are
+                names of its ``default_params()``.
             rows: Coordinate kind bound to rows (``technique`` / ``feature`` /
                 ``dataset``).
             cols: Coordinate kind bound to columns.
@@ -219,7 +229,9 @@ class ExplanationGridPlot:
             width: Optional overall figure width in inches.
             height: Optional overall figure height in inches.
             class_selector: Class to plot for classification (a class name or
-                its position); first class by default.
+                its position); first class by default. The row label of a
+                technique that draws one class names it, e.g. ``"PDP: P(yes)"``,
+                unless ``axis_labels`` gives that row's text.
             backend: ``"matplotlib"`` or ``"plotly"``.
             band_mode: Band mode (``"std"`` or ``"minmax"``) of the techniques
                 that draw a band, unless their own params set ``band_mode``.
@@ -306,11 +318,13 @@ class ExplanationGridPlot:
 
         Raises:
             TypeError: If a text, tick, period, smoothing, locality, panel label,
-                column title, legend cell, class selector or ``grid_size`` has
-                the wrong type, or ``source`` is not a supported source.
+                column title, legend cell, class selector, technique params or
+                ``grid_size`` has the wrong type, or ``source`` is not a
+                supported source.
             ValueError: If a font size is not positive, a text has an unclosed
                 text-font command, ``backend`` / ``band_mode`` / ``rows`` /
-                ``cols`` is not supported, a feature or technique is unknown, a
+                ``cols`` is not supported, ``features`` or ``techniques`` is
+                empty, a feature, technique or technique param is unknown, a
                 period or smoothing is out of range, a feature is both cyclic
                 and categorical, a locality is not one-dimensional,
                 ``grid_size`` is below 2, ``kernel`` or ``reliability_units``
@@ -320,8 +334,8 @@ class ExplanationGridPlot:
         validate_font_size("axis_font_size", axis_font_size)
         validate_font_size("legend_font_size", legend_font_size)
         validate_font_size("title_font_size", title_font_size)
-        self._axis_labels = resolve_axis_labels(axis_labels)
-        self._feature_ticks = resolve_feature_ticks(feature_ticks)
+        self._axis_labels = resolve_axis_labels(keys_as_names(axis_labels))
+        self._feature_ticks = resolve_feature_ticks(keys_as_names(feature_ticks))
         self._backend = validate_choice("backend", backend, BACKENDS)
         self._band_mode = validate_choice("band_mode", band_mode, BAND_MODES)
         self._rows_kind = validate_choice("rows", rows, DIMENSION_KINDS)
@@ -335,12 +349,12 @@ class ExplanationGridPlot:
         self._reliability_units = validate_choice(
             "reliability_units", reliability_units, _RELIABILITY_UNITS
         )
-        self._periods = resolve_cyclic_features(cyclic_features)
+        self._periods = resolve_cyclic_features(keys_as_names(cyclic_features))
         self._smoothing, self._feature_smoothing = resolve_categorical_smoothing(
-            categorical_smoothing
+            keys_as_names(categorical_smoothing)
         )
 
-        self._features = [features] if isinstance(features, str) else list(features)
+        self._features = normalize_features(features)
         self._technique_names, self._technique_params = normalize_techniques(
             techniques if techniques is not None else _DEFAULT_TECHNIQUES
         )
@@ -354,8 +368,8 @@ class ExplanationGridPlot:
         self._distribution_shared_y = distribution_shared_y
         self._top_space_factor = top_space_factor
         self._rug_size = rug_size
-        self._feature_bins = feature_bins or {}
-        self._categorical_features = set(categorical_features or ())
+        self._feature_bins = keys_as_names(feature_bins or {})
+        self._categorical_features = set(normalize_features(categorical_features, allow_empty=True))
         self._shared_y = shared_y
         self._width = width
         self._height = height
@@ -473,6 +487,16 @@ class ExplanationGridPlot:
         """Render (if needed) and display the figure."""
         self.panel().show()
 
+    def close(self) -> None:
+        """Close the matplotlib figure, freeing its memory.
+
+        Call it after :meth:`save` when drawing many figures in a loop. Later
+        calls that need the figure draw it again. Nothing happens on the plotly
+        backend or before the figure is drawn.
+        """
+        if self._panel is not None and close_figure(self._panel.canvas()):
+            self._panel = None
+
     # ------------------------------------------------------------------
     # Option validation
     # ------------------------------------------------------------------
@@ -516,6 +540,7 @@ class ExplanationGridPlot:
     def _validate_names(self) -> None:
         """Raise when a technique, feature or feature option names nothing known."""
         validate_techniques(self._technique_names, self._registry)
+        validate_technique_params(self._technique_params, self._registry)
         validate_features(self._features, self._datasets, self._pregenerated)
         both = sorted(set(self._periods) & self._categorical_features)
         if both:
@@ -537,7 +562,7 @@ class ExplanationGridPlot:
         col_features = [binding.coordinate(0, col).feature for col in range(binding.cols())]
         row_labels = None
         if self._panel_labels is None:
-            row_labels = [self._axis_labels.get(label, label) for label in binding.row_labels()]
+            row_labels = [self._row_label(binding, row) for row in range(binding.rows())]
         return GridShape(
             rows=binding.rows(),
             cols=binding.cols(),
@@ -548,6 +573,45 @@ class ExplanationGridPlot:
             row_labels=row_labels,
             axis_font_size=self._axis_font_size,
         )
+
+    def _row_label(self, binding: GridBinding, row: int) -> str:
+        """Return the label of a main row.
+
+        The ``axis_labels`` text when given; otherwise the row name, followed
+        by ``: P(<class>)`` when every cell of the row draws that one class of
+        a classifier (e.g. ``"PDP: P(yes)"``).
+        """
+        label = binding.row_labels()[row]
+        if label in self._axis_labels:
+            return self._axis_labels[label]
+        drawn = {self._drawn_class(binding.coordinate(row, col)) for col in range(binding.cols())}
+        if len(drawn) != 1 or None in drawn:
+            return label
+        name = str(drawn.pop())
+        if self._backend == "matplotlib":
+            name = name.replace("$", r"\$")  # a '$' would start matplotlib mathtext
+        return f"{label}: P({name})"
+
+    def _drawn_class(self, coord: Coordinate) -> str | None:
+        """Return the class a cell draws, when its technique draws one class of a classifier."""
+        if not self._registry.get(coord.technique).draws_one_class():
+            return None
+        classes = self._cell_classes(coord)
+        return class_key(classes, self._class_selector) if classes else None
+
+    def _cell_classes(self, coord: Coordinate) -> list[str]:
+        """Return the class names of a cell's model (empty for regression)."""
+        if self._pregenerated is None:
+            return self._classes(coord.dataset)
+        explanation = self._pregenerated.get(coord.technique)
+        if explanation is None:
+            return []
+        predictions = explanation.predictions
+        if isinstance(predictions, PredictionHyperPlane):
+            names = predictions.class_names()
+            return list(names) if len(names) > 1 else []
+        first = predictions.get(*([0] * predictions.dim()))
+        return list(first) if isinstance(first, dict) and len(first) > 1 else []
 
     def _figsize(self, binding: GridBinding) -> tuple[float, float] | None:
         """Return the figure size in inches.
@@ -642,7 +706,7 @@ class ExplanationGridPlot:
         self, coord: Coordinate, canvas: Canvas, box: FeatureDistributionBox
     ) -> None:
         """Render the distribution cell of one column."""
-        column = self._base_dataframe(coord.dataset)[coord.feature].to_numpy()
+        column = feature_column(self._base_dataframe(coord.dataset), coord.feature).to_numpy()
         kind = self._feature_kind(coord.dataset, coord.feature)
         params: dict[str, Any] = {
             "pdf": self._distribution_pdf,
@@ -680,7 +744,8 @@ class ExplanationGridPlot:
             return self._feature_bins[feature]
         if kind is not FeatureKind.NUMERICAL:
             return "auto"
-        column = self._base_dataframe(dataset_label)[[feature]].to_numpy(dtype=float)
+        values = feature_column(self._base_dataframe(dataset_label), feature)
+        column = values.to_numpy(dtype=float).reshape(-1, 1)
         try:
             return list(BinLimits.from_silverman_bins(column).limits[0])
         except (ValueError, ZeroDivisionError, OverflowError):
@@ -920,7 +985,9 @@ class ExplanationGridPlot:
 
     def _is_categorical(self, dataframe: DataFrame, feature: str) -> bool:
         """Return whether a feature the source does not configure is categorical."""
-        return feature in self._categorical_features or is_categorical_column(dataframe[feature])
+        if feature in self._categorical_features:
+            return True
+        return is_categorical_column(feature_column(dataframe, feature))
 
     def _feature_kind(self, dataset_label: str, feature: str) -> FeatureKind:
         """Return whether a feature is drawn as numerical or categorical."""
@@ -954,7 +1021,7 @@ class ExplanationGridPlot:
         """
         key = (dataset_label, feature)
         if key not in self._raw_cache:
-            column = self._base_dataframe(dataset_label)[feature].to_numpy()
+            column = feature_column(self._base_dataframe(dataset_label), feature).to_numpy()
             if self._feature_kind(dataset_label, feature) is FeatureKind.CATEGORICAL:
                 raw_x = category_positions(column, self._categories(dataset_label, feature))
             else:

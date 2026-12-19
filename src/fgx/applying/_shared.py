@@ -56,6 +56,9 @@ FORMATS: tuple[str, ...] = tuple(MEDIA_TYPES)
 CLASSIFICATION_MAX_LEVELS = 10
 """A numeric target with at most this many distinct integer values is a class label."""
 
+MAX_CLASSES = 50
+"""Largest number of classes of a classification target."""
+
 MAX_SEED = 2**32 - 1
 """Largest seed (NumPy's legacy seeding accepts ``[0, 2**32 - 1]``)."""
 
@@ -73,6 +76,9 @@ KERNEL_TECHNIQUES = frozenset({"l-PDP", "l-PDP-std", "all", "l-PDP-class"})
 
 CATEGORICAL_ONLY_TECHNIQUES = frozenset({"class-violin", "class-box"})
 """Techniques that only draw categorical features."""
+
+ONE_CLASS_TECHNIQUES = frozenset({"PDP", "m-PDP", "l-PDP", "l-PDP-std", "all", "raw"})
+"""Techniques that draw a single class of a classifier (the others draw every class)."""
 
 TECHNIQUES: Mapping[str, tuple[tuple[str, str, bool], ...]] = {
     "regression": (
@@ -473,6 +479,32 @@ def guess_problem_type(column: Series) -> str:
     if holds_integers(column) and column.nunique(dropna=True) <= CLASSIFICATION_MAX_LEVELS:
         return "classification"
     return "regression"
+
+
+def class_labels(column: Series) -> list[str] | None:
+    """Return the class names a model trained on a target column reports.
+
+    They are the distinct observed values in sorted order, as text. Whole-number
+    floats are written as integers (``2.0`` becomes ``"2"``), as a run casts
+    them to integers before training.
+
+    Args:
+        column: A target column.
+
+    Returns:
+        The class names, or ``None`` when the column has more than
+        :data:`MAX_CLASSES` distinct values or none.
+    """
+    observed = column.dropna()
+    distinct = int(observed.nunique())
+    if distinct == 0 or distinct > MAX_CLASSES:
+        return None
+    if is_text_column(column):
+        return sorted({str(value) for value in observed})
+    values = np.unique(observed.to_numpy(dtype=float))
+    if holds_integers(observed):
+        return [str(int(value)) for value in values]
+    return [str(float(value)) for value in values]
 
 
 def infer_column_types(

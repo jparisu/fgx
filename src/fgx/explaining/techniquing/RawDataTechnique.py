@@ -27,6 +27,17 @@ class RawDataTechnique(Technique):
         """
         return None
 
+    def draws_one_class(self) -> bool:
+        """Return ``True``: for a classifier the y axis is one class probability.
+
+        The points are colored by predicted class, but their height is the
+        probability of the selected class, so the grid names that class.
+
+        Returns:
+            ``True``.
+        """
+        return True
+
     def default_params(self) -> dict[str, Any]:
         """Return the default scatter style.
 

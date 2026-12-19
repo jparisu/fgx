@@ -182,8 +182,9 @@ fgx.ExplanationGridPlot(context, ["mnth", "season", "temp"]).save("configured.pn
 | `CategoricalFeatureConfiguration(feature, categories, smoothing=0.1)` | the categories you give, in that order | `smoothing` is \(\lambda\) |
 | `CategoricalFeatureConfiguration.from_default(data, feature)` | the observed categories, sorted when they can be | `smoothing` |
 
-A context that studies several features at once computes their joint l-PDP:
-the kernel is the product of one kernel per feature.
+A context that studies several features at once computes their joint l-PDP.
+With the default Gaussian, its kernel is the product of one kernel per feature, and \(\mathcal{K}_{\mathbf{x}_S} \approx N\, p(\mathbf{x}_S)\);
+the bounded kernels use the joint scaled distance (a radial kernel), so their \(\mathcal{K}_{\mathbf{x}_S}\) is only proportional to the density.
 `ExplanationGridPlot` always draws one feature per cell,
 and uses the configuration of each feature on its own.
 
@@ -191,5 +192,6 @@ and uses the configuration of each feature on its own.
 
 The studied feature must not contain missing values: fgx raises `ValueError`.
 Other columns may, if the model accepts them.
+If the model returns NaN for a row, fgx warns, and the curves are NaN only where that row has weight.
 `DatasetPipeline` drops incomplete rows by default, or fills them with `missing="impute"`
 (see [Datasets](datasets.md)).

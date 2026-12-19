@@ -10,13 +10,16 @@ import numpy as np
 from fgx.coring import ExplanationContext
 from fgx.coring.configuring import ConfigurationContext
 from fgx.coring.configuring.featuring import FeatureConfiguration
+from fgx.coring.configuring.PredictionHyperPlane import PredictionHyperPlane
 from fgx.coring.FGXplanation import FGXplanation
 from fgx.coring.summarizing import ExplanationSummary
 from fgx.explaining._shared import (
     build_feature_configuration,
     class_key,
+    close_figure,
     configured_feature,
     dataframe_of,
+    feature_column,
     is_categorical_column,
     studies_only,
 )
@@ -46,7 +49,7 @@ class FeatureDistributionSurfacePlot:
     def __init__(
         self,
         source: ExplanationContext,
-        feature: str,
+        feature: str | int,
         technique: str = "l-PDP",
         backend: str = "matplotlib",
         class_selector: str | int | None = None,
@@ -58,7 +61,9 @@ class FeatureDistributionSurfacePlot:
 
         Args:
             source: An ``ExplanationContext`` for the dataset and model.
-            feature: The study-feature name placed on the x axis.
+            feature: The study-feature name placed on the x axis. A column with
+                a non-string label, such as the ``0`` of ``DataFrame(array)``, is
+                named by its string, ``"0"``; the label itself also works.
             technique: ``"PDP"``, ``"l-PDP"`` or ``"m-PDP"``; default ``"l-PDP"``.
             backend: ``"matplotlib"`` or ``"plotly"``.
             class_selector: Class to plot for classification; first class by
@@ -73,7 +78,7 @@ class FeatureDistributionSurfacePlot:
         if technique not in _LOCALITY_BY_TECHNIQUE:
             raise ValueError(f"Unknown technique: {technique!r}")
         self._source = source
-        self._feature = feature
+        self._feature = str(feature)
         self._technique = technique
         self._locality = _LOCALITY_BY_TECHNIQUE[technique]
         self._backend = backend
@@ -136,6 +141,16 @@ class FeatureDistributionSurfacePlot:
         """Render (if needed) and display the figure."""
         self.canvas().show()
 
+    def close(self) -> None:
+        """Close the matplotlib figure, freeing its memory.
+
+        Call it after :meth:`save` when drawing many figures in a loop. Later
+        calls that need the figure draw it again. Nothing happens on the plotly
+        backend or before the figure is drawn.
+        """
+        if self._canvas is not None and close_figure(self._canvas):
+            self._canvas = None
+
     # ------------------------------------------------------------------
     # Resolution helpers
     # ------------------------------------------------------------------
@@ -156,24 +171,29 @@ class FeatureDistributionSurfacePlot:
         if configured is not None:
             return configured
         dataframe = dataframe_of(self._source.configuration_context.base_configuration)
-        categorical = is_categorical_column(dataframe[self._feature])
+        categorical = is_categorical_column(feature_column(dataframe, self._feature))
         return build_feature_configuration(dataframe, self._feature, categorical=categorical)
 
     def _raw_points(self) -> tuple[np.ndarray, np.ndarray]:
         """Return the feature value and cached model response of every instance."""
         base = self._source.configuration_context.base_configuration
         dataframe = dataframe_of(base)
-        raw_x = _numeric_column(dataframe[self._feature].to_numpy())
+        raw_x = _numeric_column(feature_column(dataframe, self._feature).to_numpy())
         predictions = base.get_real_predictions()
         raw_y = np.asarray(predictions[class_key(list(predictions), self._class_selector)])
         return raw_x, raw_y.astype(float)
 
     def _as_scalar(self, explanation: FGXplanation) -> FGXplanation:
         """Reduce a classification explanation to one class; pass through otherwise."""
-        sample = explanation.predictions._values.flat[0]
-        if not isinstance(sample, dict):
-            return explanation
-        selector = self._class_selector if self._class_selector is not None else next(iter(sample))
+        predictions = explanation.predictions
+        if isinstance(predictions, PredictionHyperPlane):
+            class_names = predictions.class_names()
+        else:
+            sample = predictions._values.flat[0]
+            if not isinstance(sample, dict):
+                return explanation
+            class_names = list(sample)
+        selector = self._class_selector if self._class_selector is not None else class_names[0]
         return explanation.for_class(selector)
 
 

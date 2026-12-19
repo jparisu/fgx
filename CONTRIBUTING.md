@@ -25,9 +25,9 @@ The `make` targets run the tools of `.venv`; `make help` lists them.
 | `make install` | Create `.venv` if needed (`make venv` does only that) and install fgx in editable mode with every development extra. |
 | `make test` | Run the test suite; `make test TEST_ARGS=tests/fgx/coring` runs part of it. |
 | `make coverage` | Run the tests with the coverage report; fails under 85 %. |
-| `make lint` | Ruff (style, complexity, docstrings), format check, mypy and codespell. |
+| `make lint` | Ruff (style, complexity, docstrings), format check, mypy and codespell, with the versions installed in `.venv`. |
 | `make format` | Apply ruff fixes and formatting. |
-| `make precommit` | Run every pre-commit hook on all files. |
+| `make precommit` | Run every pre-commit hook on all files, with the tool versions pinned in `.pre-commit-config.yaml` (CI runs the same hooks). |
 | `make docs` | Build the documentation into `site/`; warnings fail. |
 | `make serve-docs` | Preview the documentation at `http://127.0.0.1:8000`. |
 | `make docs-check` | Run every code example of the documentation. |
@@ -46,7 +46,7 @@ The `make` targets run the tools of `.venv`; `make help` lists them.
 4. Update the user docs in `docs/` when behavior changes,
    and check them with `make docs` and `make docs-check`.
 5. Add an entry to `CHANGELOG.md` under "Unreleased".
-6. Make sure `make lint` and `make test` pass.
+6. Make sure `make precommit` and `make test` pass.
 
 ## Project layout
 
@@ -80,14 +80,17 @@ The `make` targets run the tools of `.venv`; `make help` lists them.
 - Unit tests mirror the `src/` tree: `src/fgx/a/B.py` is tested in `tests/fgx/a/test_b.py`.
 - Each public method gets at least two normal-case tests, one edge-case test and one error-case test.
 - Code that implements a paper equation also gets a test against an independent NumPy formula.
-- Tests that need plotly or Pillow carry the `plotly` or `image` marker, so the core install can run without them.
+- Tests that need plotly carry the `plotly` marker, so the core install can run without it.
+  Tests of the image helpers carry the `image` marker.
 
 ## Releases
 
 1. Move the "Unreleased" entries of `CHANGELOG.md` under the new version.
-2. Bump the version in `pyproject.toml`, `src/fgx/_version.py` and `CITATION.cff`.
+2. Bump the version in `pyproject.toml`, `src/fgx/_version.py` and `CITATION.cff`,
+   and set `date-released` in `CITATION.cff` to the release date.
 3. Tag the commit as `vX.Y.Z` and push the tag.
-   The release workflow builds the package and attaches it to a GitHub release.
+   The release workflow checks that the three versions match the tag,
+   builds the package, tests the installed wheel and attaches it to a GitHub release.
 
 ## AI-assisted contributions
 

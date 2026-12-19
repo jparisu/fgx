@@ -338,3 +338,63 @@ def test_facade_invalid_class_selector_raises() -> None:
     plot = FeatureDistributionSurfacePlot(_context(), "x1", class_selector="nope")
     with pytest.raises((KeyError, ValueError)):
         plot.render()
+
+
+# ---------------------------------------------------------------------------
+# Non-string column labels and close()
+# ---------------------------------------------------------------------------
+
+
+def _integer_labelled_context() -> ExplanationContext:
+    """A regression context over ``pd.DataFrame(array)``: columns ``0`` and ``1``."""
+    dataset = pd.DataFrame(np.random.default_rng(0).normal(size=(60, 2)))
+
+    def model(frame: pd.DataFrame) -> np.ndarray:
+        return 2.0 * frame[0].to_numpy(float) + frame[1].to_numpy(float)
+
+    return ExplanationContext(
+        ConfigurationContext(RegressionBaseConfiguration(model=model, dataset=dataset))
+    )
+
+
+@pytest.mark.parametrize("feature", ["0", 0])
+def test_facade_finds_an_integer_column_label(feature: str | int, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    path = tmp_path / "integer_label.png"
+    plot = FeatureDistributionSurfacePlot(_integer_labelled_context(), feature, technique="PDP")
+    plot.save(str(path))
+    assert path.read_bytes()[:4] == b"\x89PNG"
+    assert plot.canvas().ax().get_xlabel() == "0"  # type: ignore[attr-defined]
+    plot.close()
+
+
+def test_facade_missing_integer_column_label_raises() -> None:
+    with pytest.raises(KeyError):
+        FeatureDistributionSurfacePlot(_integer_labelled_context(), "2").render()
+
+
+def test_facade_close_releases_the_figure() -> None:
+    before = len(matplotlib.pyplot.get_fignums())
+    plot = FeatureDistributionSurfacePlot(_context(), "x1").render()
+    assert len(matplotlib.pyplot.get_fignums()) == before + 1
+    plot.close()
+    assert len(matplotlib.pyplot.get_fignums()) == before
+    assert plot.to_bytes("png").startswith(b"\x89PNG")  # drawn again
+    plot.close()
+    assert len(matplotlib.pyplot.get_fignums()) == before
+
+
+def test_facade_close_before_rendering_does_nothing_edge_case() -> None:
+    before = len(matplotlib.pyplot.get_fignums())
+    plot = FeatureDistributionSurfacePlot(_context(), "x1")
+    plot.close()
+    plot.close()
+    assert len(matplotlib.pyplot.get_fignums()) == before
+
+
+@pytest.mark.plotly
+def test_facade_close_keeps_a_plotly_figure() -> None:
+    pytest.importorskip("plotly")
+    plot = FeatureDistributionSurfacePlot(_context(), "x1", backend="plotly")
+    canvas = plot.canvas()
+    plot.close()
+    assert plot.canvas() is canvas

@@ -21,7 +21,9 @@ class BikeSharingDatasetAsset(RegressionDatasetAsset):
     The data is the UCI *Bike Sharing* dataset of Fanaee-T and Gama (2013) in
     the processed form of C. Molnar's *Interpretable Machine Learning* book,
     bundled with fgx as a CSV file (728 days). The paper uses it in its
-    experiments section.
+    experiments section. ``temp`` is in degrees Celsius and ``hum`` in
+    percent; ``atemp``, the felt temperature, is the UCI value ``a`` rescaled
+    as ``34 a + 16``, not degrees Celsius.
 
     By default the asset prepares the data for explanation:
 
@@ -93,12 +95,13 @@ class BikeSharingDatasetAsset(RegressionDatasetAsset):
         license_url="https://creativecommons.org/licenses/by/4.0/",
         changes=(
             "Molnar's processing of the UCI day.csv file: temp, hum and windspeed "
-            "de-normalized to their original scales, "
-            "text labels for the categories, workingday and weathersit renamed to workday "
-            "and weather, days_since_2011 and cnt_2d_bfr added, and the days 2011-01-01, "
-            "2011-01-02 and 2011-03-10 absent. fgx ships that file unchanged. By default "
-            "the asset drops instant, dteday, casual, registered and cnt_2d_bfr and encodes "
-            "mnth (1-12) and weekday (0-6, Sunday = 0) as integers."
+            "de-normalized to their original scales, atemp rescaled as 34*a + 16 (not "
+            "degrees Celsius; the UCI scale would be 66*a - 16), yr recoded from 0/1 to "
+            "2011/2012, text labels for the categories, workingday and weathersit renamed "
+            "to workday and weather, days_since_2011 and cnt_2d_bfr added, and the days "
+            "2011-01-01, 2011-01-02 and 2011-03-10 absent. fgx ships that file unchanged. "
+            "By default the asset drops instant, dteday, casual, registered and cnt_2d_bfr "
+            "and encodes mnth (1-12) and weekday (0-6, Sunday = 0) as integers."
         ),
         categorical_features=("season", "holiday", "workday", "weather"),
         cyclic_features={"mnth": 12.0, "weekday": 7.0},

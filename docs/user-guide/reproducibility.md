@@ -4,6 +4,8 @@ The explanations themselves involve no randomness:
 the same model and the same rows always give the same PDP, l-PDP and m-PDP.
 Randomness only enters when fgx splits data, trains a model or generates a synthetic dataset.
 All of it goes through one seeded generator, so a script gives the same figure on every run.
+The saved files are byte-identical too (PNG, SVG and PDF with matplotlib, HTML with plotly):
+they carry no timestamps or random ids, so you can compare them by hash.
 
 ## The `rng` argument
 

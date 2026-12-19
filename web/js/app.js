@@ -14,8 +14,10 @@ import {
   buildConfiguration,
   checkUpload,
   classChoices,
+  classSelect,
   columnSummary,
   createFigureUrl,
+  decodeUpload,
   defaultConfiguration,
   describeError,
   downloadName,
@@ -370,9 +372,15 @@ async function onFileChosen() {
   }
   let text;
   try {
-    text = await file.text();
+    text = decodeUpload(await file.arrayBuffer(), file.name);
   } catch (error) {
-    showError(error, "The file could not be read.");
+    if (!(error instanceof FgxError)) {
+      showError(error, "The file could not be read.");
+      return;
+    }
+    state.upload = null;
+    clearProfile("");
+    showFormErrors([{ field: "upload", message: error.message }]);
     return;
   }
   if (state.upload) state.profiles.delete(state.upload.key);
@@ -600,6 +608,7 @@ function renderTechniques(force = false) {
     input.id = `technique-${index}`;
     input.value = technique.name;
     input.checked = technique.default;
+    input.addEventListener("change", renderClassChoices);
     label.append(input, ` ${technique.label}`);
     return label;
   });
@@ -668,16 +677,19 @@ function renderClassChoices() {
   const key = `${state.profileKey}|${target}`;
   const names = state.classNames.key === key ? state.classNames.names : [];
   const choices = classChoices(state.profile, target, names);
+  const field = classSelect(choices, checkedTechniques(), state.options);
   const previous = ui.className.value;
   ui.className.replaceChildren(
-    new Option("All classes", ""),
+    new Option(field.emptyLabel, ""),
     ...choices.map((choice) => new Option(choice, choice)),
   );
   ui.className.value = choices.includes(previous) ? previous : "";
-  ui.classHint.textContent =
-    choices.length > 0
-      ? "One class, or all classes as stacked areas."
-      : "All classes as stacked areas. Run once to list the classes.";
+  ui.className.disabled = field.disabled;
+  ui.classHint.textContent = field.hint;
+}
+
+function checkedTechniques() {
+  return [...ui.techniqueList.querySelectorAll("input:checked")].map((input) => input.value);
 }
 
 // --------------------------------------------------------------------- run
@@ -704,7 +716,7 @@ function readForm() {
       text: input.value,
       checked: input.checked,
     })),
-    techniques: [...ui.techniqueList.querySelectorAll("input:checked")].map((input) => input.value),
+    techniques: checkedTechniques(),
     explainSplit: ui.explainSplit.value,
     explainRows: numberText(ui.explainRows),
     gridSize: numberText(ui.gridSize),
@@ -759,6 +771,7 @@ async function onSubmit(event) {
     return;
   }
 
+  const profileKey = state.profileKey;
   setRunning(true);
   state.runStarted = Date.now();
   state.stage = "Waiting for Python.";
@@ -770,7 +783,7 @@ async function onSubmit(event) {
       configuration: built.configuration,
       csvText: form.source === "upload" ? form.upload.csvText : null,
     });
-    showResult(result, form);
+    showResult(result, form, profileKey);
     setStatus(`Done in ${formatSeconds(result.elapsed_seconds)}.`);
   } catch (error) {
     if (error instanceof FgxError && error.type === "Stopped") {
@@ -799,7 +812,7 @@ function onStop() {
     });
 }
 
-function showResult(result, form) {
+function showResult(result, form, profileKey) {
   const url = createFigureUrl(result);
   if (state.figureUrl) URL.revokeObjectURL(state.figureUrl);
   state.figureUrl = url;
@@ -836,7 +849,7 @@ function showResult(result, form) {
   ui.pythonCode.textContent = result.python_code ?? "";
   ui.copyStatus.textContent = "";
 
-  state.classNames = { key: `${state.profileKey}|${result.target}`, names: result.class_names ?? [] };
+  state.classNames = { key: `${profileKey}|${result.target}`, names: result.class_names ?? [] };
   renderClassChoices();
   ui.result.hidden = false;
 }

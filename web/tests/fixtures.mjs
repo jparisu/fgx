@@ -46,14 +46,14 @@ export function options() {
     ],
     techniques: {
       regression: [
-        { name: "pdp", label: "PDP", default: true },
-        { name: "ice", label: "ICE", default: false },
-        { name: "l_pdp", label: "l-PDP", default: true },
+        { name: "pdp", label: "PDP", default: true, one_class: false },
+        { name: "ice", label: "ICE", default: false, one_class: false },
+        { name: "l_pdp", label: "l-PDP", default: true, one_class: false },
       ],
       classification: [
-        { name: "pdp", label: "PDP", default: true },
-        { name: "l_pdp", label: "l-PDP", default: true },
-        { name: "m_pdp", label: "m-PDP", default: false },
+        { name: "pdp", label: "PDP", default: true, one_class: false },
+        { name: "l_pdp", label: "l-PDP", default: true, one_class: false },
+        { name: "m_pdp", label: "m-PDP", default: false, one_class: true },
       ],
     },
     kernels: [...KERNELS],
@@ -78,6 +78,7 @@ export function bikeProfile() {
         examples: ["WINTER", "SPRING", "SUMMER", "FALL"],
         suggested_type: "categorical",
         period: null,
+        class_labels: ["FALL", "SPRING", "SUMMER", "WINTER"],
       },
       {
         name: "mnth",
@@ -87,6 +88,7 @@ export function bikeProfile() {
         examples: ["1", "2", "3", "4", "5"],
         suggested_type: "cyclic",
         period: 12,
+        class_labels: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"],
       },
       {
         name: "temp",
@@ -96,6 +98,7 @@ export function bikeProfile() {
         examples: ["8.18", "9.08", "1.23", "1.6", "5.3"],
         suggested_type: "numerical",
         period: null,
+        class_labels: null,
       },
       {
         name: "hum",
@@ -105,6 +108,7 @@ export function bikeProfile() {
         examples: ["80.58", "69.61", "43.73", "59.04", "43.7"],
         suggested_type: "numerical",
         period: null,
+        class_labels: null,
       },
       {
         name: "cnt",
@@ -114,6 +118,7 @@ export function bikeProfile() {
         examples: ["985", "801", "1349", "1562", "1600"],
         suggested_type: "numerical",
         period: null,
+        class_labels: null,
       },
     ],
   };
@@ -136,6 +141,7 @@ export function uploadProfile() {
         examples: ["1.5", "2.0", "3.1", "0.4", "2.2"],
         suggested_type: "numerical",
         period: null,
+        class_labels: ["0.4", "1.5", "2.0", "2.2", "3.1", "4.8"],
       },
       {
         name: "color",
@@ -145,6 +151,7 @@ export function uploadProfile() {
         examples: ["red", "blue"],
         suggested_type: "categorical",
         period: null,
+        class_labels: ["blue", "red"],
       },
       {
         name: "label",
@@ -154,6 +161,7 @@ export function uploadProfile() {
         examples: ["1", "0"],
         suggested_type: "categorical",
         period: null,
+        class_labels: ["0", "1"],
       },
     ],
   };

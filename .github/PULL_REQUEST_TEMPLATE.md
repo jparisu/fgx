@@ -8,7 +8,7 @@
 
 ## Checklist
 
-- [ ] `make lint` and `make test` pass locally.
+- [ ] `make precommit` and `make test` pass locally.
 - [ ] New or changed behavior has tests (two normal cases, one edge case, one error case per public method).
 - [ ] Public functions and classes have Google-style docstrings.
 - [ ] User-facing docs are updated if behavior changed.

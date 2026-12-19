@@ -25,6 +25,19 @@ class Technique(ABC):
     def default_params(self) -> dict[str, Any]:
         """Return the default render style for this technique."""
 
+    def draws_one_class(self) -> bool:
+        """Return whether the technique draws one class of a classifier.
+
+        Such a technique draws the probability of the selected class (the
+        grid's ``class_selector``, the first class by default), and the grid
+        names that class in the row label. Techniques that draw every class
+        (stacked areas, class densities, the data colored by class) do not.
+
+        Returns:
+            ``False``; techniques that draw one class override it.
+        """
+        return False
+
     @abstractmethod
     def render(
         self,

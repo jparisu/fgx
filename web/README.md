@@ -70,7 +70,7 @@ publishes `web/` to GitHub Pages. In the repository settings, Pages must use
 ## Update Pyodide
 
 The version is the `PYODIDE_VERSION` constant at the top of `js/worker.js`, and
-only there. Before you change it, check in the
+only there: the tests read it from there. Before you change it, check in the
 [Pyodide package list](https://pyodide.org/en/stable/usage/packages-in-pyodide.html)
 that the new release ships versions of NumPy, pandas, SciPy, scikit-learn and
 Matplotlib that satisfy the dependencies in `pyproject.toml`. micropip installs
@@ -85,10 +85,13 @@ Each function takes and returns JSON text and never raises:
 
 | Function | Answer |
 |----------|--------|
-| `options_json()` | Datasets, model presets with their parameters, techniques per task, kernels and default settings. |
-| `profile_dataset_json(name)` | Rows, columns and a suggested type for each column of a bundled dataset. |
+| `options_json()` | Datasets, model presets with their parameters, techniques per task (`one_class` marks the ones that draw a single class), kernels and default settings. |
+| `profile_dataset_json(name)` | Rows, columns, a suggested type for each column of a bundled dataset, and the class names a run uses when the column is the target (`class_labels`). |
 | `profile_csv_json(text, filename)` | The same for an uploaded CSV file. |
 | `run_json(configuration, csv_text)` | The figure (base64), the model score, warnings, the dataset credit and the equivalent Python script. |
+
+The page decodes an upload as UTF-8 before sending it, and rejects other
+encodings with the message of `read_table`.
 
 Answers are `{"ok": true, "result": ...}` or
 `{"ok": false, "error": {"type": ..., "message": ...}}`. The page shows errors

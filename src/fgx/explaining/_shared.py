@@ -22,7 +22,7 @@ import string
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from numbers import Integral, Real
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, TypeVar, cast
 
 import numpy as np
 import pandas as pd
@@ -31,6 +31,7 @@ from pandas import CategoricalDtype, DataFrame, Series
 from pandas.api.types import is_bool_dtype, is_numeric_dtype
 
 from fgx.coring import ExplanationContext
+from fgx.coring.configuring._shared import column_label
 from fgx.coring.configuring.featuring import (
     CategoricalFeatureConfiguration,
     FeatureConfiguration,
@@ -46,6 +47,8 @@ from fgx.visualizing.elementing.canvasing import Canvas, MatplotlibCanvas, Plotl
 
 if TYPE_CHECKING:
     from matplotlib.axes import Axes
+
+_T = TypeVar("_T")
 
 DEFAULT_DATASET_LABEL = "dataset"
 """Dataset label of a single :class:`ExplanationContext` source."""
@@ -570,6 +573,36 @@ def validate_techniques(names: Sequence[str], registry: GenericRegistry[Any]) ->
         raise ValueError(f"unknown technique(s) {unknown}; registered techniques: {known}")
 
 
+def validate_technique_params(
+    params: Mapping[str, Mapping[str, Any] | None], registry: GenericRegistry[Any]
+) -> None:
+    """Raise when a technique's params hold a name the technique does not use.
+
+    The valid names are the keys of the technique's ``default_params()``.
+
+    Args:
+        params: Params by registered technique name (``None`` for none).
+        registry: The technique registry.
+
+    Raises:
+        TypeError: If the params of a technique are not a mapping.
+        ValueError: If a param name is unknown; the message lists the valid
+            names.
+    """
+    for name, technique_params in params.items():
+        if technique_params is None:
+            continue
+        if not isinstance(technique_params, Mapping):
+            raise TypeError(f"params of technique {name!r} must be a dict")
+        valid = registry.get(name).default_params()
+        unknown = sorted(str(key) for key in technique_params if key not in valid)
+        if unknown:
+            raise ValueError(
+                f"unknown param(s) {unknown} for technique {name!r}; "
+                f"valid params: {', '.join(sorted(valid))}"
+            )
+
+
 def validate_features(
     features: Sequence[str],
     datasets: Mapping[str, ExplanationContext | None],
@@ -765,20 +798,77 @@ def bar_edges(count: int, bar_width: float) -> list[float]:
 # ----------------------------------------------------------------------
 
 
+def keys_as_names(option: _T) -> _T:
+    """Return a per-feature mapping with every key as its string name.
+
+    A column label such as the ``0`` of ``DataFrame(array)`` becomes ``"0"``,
+    the name :func:`normalize_features` gives it. A value that is not a
+    mapping is returned unchanged, for its resolver to check.
+
+    Args:
+        option: A per-feature option such as ``cyclic_features``.
+
+    Returns:
+        The option with string keys.
+    """
+    if isinstance(option, Mapping):
+        return cast(_T, {str(key): value for key, value in option.items()})
+    return option
+
+
+def normalize_features(features: object, *, allow_empty: bool = False) -> list[str]:
+    """Return feature names as a list of strings.
+
+    A single name is wrapped in a list. A non-string column label, such as the
+    ``0`` of ``DataFrame(array)``, becomes its string name ``"0"`` (the name of
+    :meth:`BaseConfiguration.features`).
+
+    Args:
+        features: One feature name or label, a sequence of them, or ``None``
+            for no feature.
+        allow_empty: Return an empty list when there is no feature instead of
+            raising.
+
+    Returns:
+        The feature names.
+
+    Raises:
+        ValueError: If there is no feature and ``allow_empty`` is false.
+    """
+    if features is None:
+        names: list[str] = []
+    elif isinstance(features, str) or not isinstance(features, Iterable):
+        names = [str(features)]
+    else:
+        names = [str(feature) for feature in features]
+    if not names and not allow_empty:
+        raise ValueError("features is empty; give at least one feature")
+    return names
+
+
 def normalize_techniques(
-    techniques: Sequence[str | tuple[str, dict[str, Any]]],
+    techniques: str | Sequence[str | tuple[str, dict[str, Any]]],
 ) -> tuple[list[str], dict[str, dict[str, Any] | None]]:
     """Split technique entries into ordered names and per-name params.
 
     Args:
-        techniques: Technique names or ``(name, params)`` pairs.
+        techniques: One technique name, or technique names and
+            ``(name, params)`` pairs.
 
     Returns:
         ``(names, params by name)``.
+
+    Raises:
+        ValueError: If ``techniques`` is empty.
     """
+    entries: list[str | tuple[str, dict[str, Any]]] = (
+        [techniques] if isinstance(techniques, str) else list(techniques)
+    )
+    if not entries:
+        raise ValueError("techniques is empty; give at least one technique")
     names: list[str] = []
     params: dict[str, dict[str, Any] | None] = {}
-    for entry in techniques:
+    for entry in entries:
         if isinstance(entry, tuple):
             name, entry_params = entry
         else:
@@ -836,6 +926,29 @@ def dataframe_of(base: Any) -> DataFrame:
     if array.ndim == 1:
         array = array.reshape(-1, 1)
     return DataFrame(array, columns=base.features())
+
+
+def feature_column(dataframe: DataFrame, feature: str) -> Series:
+    """Return the column of ``feature`` in a reference dataset.
+
+    The column is found by its string name, so ``"0"`` names the column ``0``
+    of ``DataFrame(array)``.
+
+    Args:
+        dataframe: Reference dataset.
+        feature: Feature name.
+
+    Returns:
+        The feature column.
+
+    Raises:
+        KeyError: If no column is named ``feature``.
+        ValueError: If several columns are named ``feature``.
+    """
+    column = dataframe[column_label(dataframe, feature)]
+    if isinstance(column, DataFrame):
+        raise ValueError(f"feature {feature!r} names more than one dataset column")
+    return column
 
 
 def build_feature_configuration(
@@ -962,6 +1075,24 @@ def replace_localities(context: ExplanationContext, localities: Mapping[str, Loc
         if registry.contains(name):
             registry.remove(name)
         registry.register(name, locality)
+
+
+def close_figure(canvas: Canvas) -> bool:
+    """Close the pyplot figure of a matplotlib canvas, freeing its memory.
+
+    Args:
+        canvas: The figure-level canvas of a rendered plot.
+
+    Returns:
+        ``True`` when a matplotlib figure was closed, ``False`` for any other
+        canvas (plotly figures need no closing).
+    """
+    if not isinstance(canvas, MatplotlibCanvas):
+        return False
+    import matplotlib.pyplot as plt
+
+    plt.close(canvas.figure())
+    return True
 
 
 def finite_max(values: ArrayLike) -> float:

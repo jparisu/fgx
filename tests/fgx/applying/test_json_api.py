@@ -103,6 +103,37 @@ def test_profile_csv_json_answers_the_profile_of_an_upload() -> None:
     assert [column["name"] for column in result["columns"]] == ["size", "color", "label"]
 
 
+@pytest.mark.parametrize(
+    ("dataset", "csv_text", "target"),
+    [
+        ("iris", None, "target"),
+        ("breast_cancer", None, "target"),
+        (
+            None,
+            "x,grade\n" + "\n".join(f"{i},{1.0 + i % 2}" for i in range(40)) + "\n40,\n",
+            "grade",
+        ),
+    ],
+)
+def test_profile_class_labels_are_accepted_as_class_name_by_the_run(
+    dataset: str | None, csv_text: str | None, target: str
+) -> None:
+    if dataset is None:
+        profile = _envelope(profile_csv_json(csv_text, "grades.csv"))["result"]  # type: ignore[arg-type]
+    else:
+        profile = _envelope(profile_dataset_json(dataset))["result"]
+    labels = next(column for column in profile["columns"] if column["name"] == target)[
+        "class_labels"
+    ]
+    configuration = {**FAST, "dataset": dataset, "target": target, "techniques": ["PDP"]}
+
+    for label in labels:
+        answer = _envelope(run_json(json.dumps({**configuration, "class_name": label}), csv_text))
+        assert answer["ok"] is True, answer
+        assert f"Class drawn: {label!r}." in answer["result"]["warnings"]
+        assert answer["result"]["class_names"] == labels
+
+
 def test_profile_csv_json_default_file_name_edge_case() -> None:
     assert _envelope(profile_csv_json(CSV))["result"]["name"] == "data.csv"
 

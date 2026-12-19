@@ -13,6 +13,10 @@ import { bikeProfile, options, runResult, uploadProfile } from "./fixtures.mjs";
 
 const CSV_TEXT = "size,color,label\n1.5,red,1\n2.0,blue,0\n";
 
+function csvFile(name, lastModified, bytes) {
+  return { name, size: bytes.length, lastModified, arrayBuffer: async () => bytes.buffer };
+}
+
 function penguinsProfile() {
   return {
     name: "penguins",
@@ -30,6 +34,7 @@ function penguinsProfile() {
         examples: ["Gentoo", "Adelie", "Chinstrap"],
         suggested_type: "categorical",
         period: null,
+        class_labels: ["Adelie", "Chinstrap", "Gentoo"],
       },
       {
         name: "island",
@@ -39,6 +44,7 @@ function penguinsProfile() {
         examples: ["Biscoe", "Dream", "Torgersen"],
         suggested_type: "categorical",
         period: null,
+        class_labels: ["Biscoe", "Dream", "Torgersen"],
       },
       {
         name: "bill_length_mm",
@@ -48,6 +54,7 @@ function penguinsProfile() {
         examples: ["39.1", "39.5", "40.3"],
         suggested_type: "numerical",
         period: null,
+        class_labels: null,
       },
     ],
   };
@@ -55,7 +62,7 @@ function penguinsProfile() {
 
 // ------------------------------------------------------------ fake Python
 
-const python = { calls: [], runAnswer: "ok" };
+const python = { calls: [], runAnswer: "ok", runOverrides: {} };
 const ok = (result) => JSON.stringify({ ok: true, result });
 
 const jsonApi = {
@@ -74,7 +81,7 @@ const jsonApi = {
     if (python.runAnswer === "error") {
       return JSON.stringify({ ok: false, error: { type: "ValueError", message: "grid_size must be at least 2" } });
     }
-    return ok(runResult({ target: configuration.target ?? "cnt" }));
+    return ok(runResult({ target: configuration.target ?? "cnt", ...python.runOverrides }));
   },
 };
 
@@ -88,6 +95,11 @@ const fakePyodide = {
 class MockWorker {
   static instances = [];
   static holdRuns = false;
+  static heldRuns = [];
+
+  static releaseRuns() {
+    for (const run of MockWorker.heldRuns.splice(0)) run();
+  }
 
   constructor(url, workerOptions) {
     this.url = String(url);
@@ -116,7 +128,12 @@ class MockWorker {
   postMessage(message) {
     const copy = structuredClone(message);
     this.received.push(copy);
-    if (copy.type === "run" && MockWorker.holdRuns) return;
+    if (copy.type === "run" && MockWorker.holdRuns) {
+      MockWorker.heldRuns.push(() => {
+        if (!this.terminated) void this.handle(copy);
+      });
+      return;
+    }
     setTimeout(() => {
       if (!this.terminated) void this.handle(copy);
     }, 0);
@@ -263,14 +280,22 @@ describe("web app", () => {
     assert.equal(text("task-hint"), "Auto: classification, judged from the target column.");
     assert.equal(byId("class-field").hidden, false);
     assert.deepEqual(byId("class-name").options.map((option) => option.value), ["", "Adelie", "Chinstrap", "Gentoo"]);
+    assert.equal(byId("class-name").options[0].textContent, "First class (Adelie)");
     assert.deepEqual(byId("technique-list").querySelectorAll("input").map((input) => input.value), [
       "pdp",
       "l_pdp",
       "m_pdp",
     ]);
+    assert.equal(byId("class-name").disabled, true);
+    assert.match(text("class-hint"), /tick one to choose it\. Stacked techniques always draw every class\.$/);
 
-    choose("class-name", "Gentoo");
     tick("technique-2");
+    assert.equal(byId("class-name").disabled, false);
+    assert.equal(
+      text("class-hint"),
+      "Only the techniques of one class draw it. Stacked techniques always draw every class.",
+    );
+    choose("class-name", "Gentoo");
     fire(byId("config-form"), "submit");
     await settle();
     const [, configuration] = lastRun();
@@ -278,6 +303,31 @@ describe("web app", () => {
     assert.equal(configuration.class_name, "Gentoo");
     assert.deepEqual(configuration.techniques, ["pdp", "l_pdp", "m_pdp"]);
     assert.equal(byId("error").hidden, true);
+
+    tick("technique-2", false);
+    assert.equal(byId("class-name").disabled, true);
+    fire(byId("config-form"), "submit");
+    await settle();
+    assert.equal(lastRun()[1].class_name, null);
+  });
+
+  it("keeps the classes of a run with the data it ran on", async () => {
+    python.runOverrides = { problem_type: "classification", class_names: ["Adelie", "Gentoo"] };
+    MockWorker.holdRuns = true;
+    fire(byId("config-form"), "submit");
+    await settle();
+    choose("dataset", "bike_sharing");
+    await settle();
+    MockWorker.holdRuns = false;
+    MockWorker.releaseRuns();
+    await settle();
+    python.runOverrides = {};
+    assert.equal(lastRun()[1].dataset, "penguins");
+    assert.equal(byId("class-field").hidden, true);
+
+    choose("dataset", "penguins");
+    await settle();
+    assert.deepEqual(byId("class-name").options.map((option) => option.value), ["", "Adelie", "Gentoo"]);
   });
 
   it("rejects a file that is not a CSV before reading it", async () => {
@@ -287,7 +337,7 @@ describe("web app", () => {
     assert.equal(text("data-summary"), "Choose a CSV file.");
     assert.equal(byId("run-button").disabled, true);
 
-    byId("csv-file").files = [{ name: "data.xlsx", size: 10, lastModified: 1, text: async () => "" }];
+    byId("csv-file").files = [csvFile("data.xlsx", 1, new Uint8Array(10))];
     fire(byId("csv-file"), "change");
     await settle();
     assert.deepEqual(byId("form-error-list").children.map((item) => item.textContent), [
@@ -297,7 +347,7 @@ describe("web app", () => {
   });
 
   it("reads an uploaded CSV and asks for the target", async () => {
-    byId("csv-file").files = [{ name: "shapes.csv", size: CSV_TEXT.length, lastModified: 2, text: async () => CSV_TEXT }];
+    byId("csv-file").files = [csvFile("shapes.csv", 2, new TextEncoder().encode(CSV_TEXT))];
     fire(byId("csv-file"), "change");
     await settle();
     assert.deepEqual(python.calls.at(-1), ["profile_csv_json", CSV_TEXT, "shapes.csv"]);
@@ -321,6 +371,20 @@ describe("web app", () => {
     assert.deepEqual(configuration.categorical_features, ["color"]);
     assert.equal(csvText, CSV_TEXT);
     assert.match(byId("download").download, /^fgx-shapes-label-random-forest\.png$/);
+  });
+
+  it("rejects a file that is not UTF-8 before reading it as a table", async () => {
+    const before = python.calls.filter((call) => call[0] === "profile_csv_json").length;
+    const latin1 = new Uint8Array([...Buffer.from("ciudad,año,y\nMálaga,1,2\n", "latin1")]);
+    byId("csv-file").files = [csvFile("datos.csv", 3, latin1)];
+    fire(byId("csv-file"), "change");
+    await settle();
+    assert.deepEqual(byId("form-error-list").children.map((item) => item.textContent), [
+      "datos.csv is not UTF-8 text; save it as CSV with UTF-8",
+    ]);
+    assert.equal(python.calls.filter((call) => call[0] === "profile_csv_json").length, before);
+    assert.equal(byId("run-button").disabled, true);
+    assert.equal(byId("error").hidden, true);
   });
 
   it("shows Python errors readably", async () => {

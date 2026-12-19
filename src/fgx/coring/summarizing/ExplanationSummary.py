@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from fgx.coring.configuring.PredictionHyperPlane import PredictionHyperPlane
 from fgx.coring.FGXplanation import FGXplanation
 from fgx.coring.summarizing._shared import Band, Curve, FeatureKind, ICEBundle
 
@@ -108,7 +109,8 @@ class ExplanationSummary:
         ``"marginal"`` locality it is the m-PDP (mean over the instances in the
         bin of ``x_S``); for classification it is the per-class l-PDP of paper
         Eq. (8), whose classes sum to 1. Where ``K_{x_S} = 0`` (no instance
-        supports ``x_S``) the value is NaN, a gap.
+        supports ``x_S``) the value is NaN, a gap. A NaN prediction only makes
+        the values NaN where its instance has weight.
 
         Returns:
             The curve ``(x_S, l-PDP(x_S))``.
@@ -206,7 +208,7 @@ class ExplanationSummary:
     def _weighted_mean(self) -> np.ndarray:
         """Return the locality-weighted mean (NaN where the weights sum to 0)."""
         weight_sums = np.sum(self._weights, axis=1)
-        weighted = np.sum(self._predictions * self._weights, axis=1)
+        weighted = np.sum(self._weighted(self._predictions), axis=1)
         supported = weight_sums > 0.0
         safe = np.where(supported, weight_sums, 1.0)
         return np.where(supported, weighted / safe, np.nan)
@@ -218,16 +220,30 @@ class ExplanationSummary:
         safe = np.where(supported, weight_sums, 1.0)
         centered = np.where(supported, mean, 0.0)
         deviations = (self._predictions - centered[:, np.newaxis]) ** 2
-        variance = np.sum(deviations * self._weights, axis=1) / safe
+        variance = np.sum(self._weighted(deviations), axis=1) / safe
         return np.where(supported, np.sqrt(np.clip(variance, 0.0, None)), np.nan)
+
+    def _weighted(self, values: np.ndarray) -> np.ndarray:
+        """Return ``values * weights``, with 0 wherever the weight is 0.
+
+        A row without weight at ``x_S`` then does not count there, even when
+        its value is NaN or infinite.
+        """
+        weighted: np.ndarray = np.where(self._weights != 0.0, values, 0.0) * self._weights
+        return weighted
 
     @staticmethod
     def _select_class(explanation: FGXplanation, class_selector: str | int | None) -> FGXplanation:
         """Return the explanation restricted to the selected class."""
-        sample = explanation.predictions._values.flat[0]
-        if not isinstance(sample, dict):
-            return explanation
-        selector = class_selector if class_selector is not None else next(iter(sample))
+        predictions = explanation.predictions
+        if isinstance(predictions, PredictionHyperPlane):
+            class_names = predictions.class_names()
+        else:
+            sample = predictions._values.flat[0]
+            if not isinstance(sample, dict):
+                return explanation
+            class_names = list(sample)
+        selector = class_selector if class_selector is not None else class_names[0]
         return explanation.for_class(selector)
 
 

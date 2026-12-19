@@ -23,26 +23,40 @@ It contains breaking changes with respect to 0.5.0; they are listed below.
   `fgx datasets` (with credits), `fgx trim-borders` and `python -m fgx`.
 - Web app (`web/`): runs fgx in the browser with Pyodide on a bundled dataset or an uploaded CSV file;
   deployed to GitHub Pages.
-- Paper reproduction: `python apps/paper/reproduce.py` redraws the eleven figures of the paper pixel for pixel.
+- Paper reproduction: `python apps/paper/reproduce.py` redraws the eleven figures of the paper pixel for pixel
+  with the versions pinned in `apps/paper/requirements.txt`.
   It pins the published settings (seed, point clouds, splits, grid searches, layout) and three published choices
   that differ from the library defaults: Silverman's rounded constant 1.06 (`PUBLISHED_BANDWIDTH_FACTOR`),
   13 bins for the bike-sharing `hum` histogram and a relative normalization-factor line.
   See "Reproducing the paper" in the docs.
 - `ExplanationGridPlot`: `cyclic_features`, `categorical_features` with the observed categories,
   `categorical_smoothing`, `grid_size`, `kernel`, `bandwidth_factor`, per-feature `localities`,
-  `panel_labels`, `column_titles`, `legend_cell`, `reliability_units`, `to_bytes()` and `figure`.
-  `reliability_units` (`"auto"`, `"count"` or `"relative"`) sets the units of the normalization-factor line.
+  `panel_labels`, `column_titles`, `legend_cell`, `reliability_units`, `to_bytes()`, `figure` and `close()`.
+  `reliability_units` (`"auto"`, `"count"` or `"relative"`) sets the units of the normalization-factor line;
+  `close()` frees the matplotlib figure when saving many plots in a loop (also on `FeatureDistributionSurfacePlot`).
+- For a classifier, the row of a technique that draws one class names it, as in `PDP: P(yes)`;
+  custom techniques opt in with `Technique.draws_one_class()`.
+- DataFrames with non-text column labels, such as `pd.DataFrame(array)`, work everywhere: the columns are named
+  `"0"`, `"1"`, ... and the integer labels are accepted too.
 - Feature types on the configurations: `NumericalFeatureConfiguration(period=...)` for cyclic features and
   `CategoricalFeatureConfiguration(smoothing=...)` for the Aitchison-Aitken kernel. Text columns work end to end.
 - `ExplanationSummary.normalization_factor()`: the absolute normalization factor `K` of the paper.
 - Datasets: credits and licenses in every asset (`METADATA`, `DATASETS.md`), the paper's synthetic datasets
   (`SyntheticRegressionDatasetAsset`, `SyntheticClassificationDatasetAsset`), a dataset catalog
-  (`load_dataset`, `dataset_names`, `dataset_metadata`).
-- `DatasetPipeline`: seeded train/test split, missing-value handling, scoring. `SklearnModelBuilder.from_preset`
-  with random forest, gradient boosting, kNN, MLP and linear presets; text columns are one-hot encoded inside the model.
+  (`load_dataset`, `dataset_names`, `dataset_metadata`). `resources/rebuild_bike_sharing.py` rebuilds the bundled
+  bike-sharing file from the UCI original.
+- `DatasetPipeline`: seeded train/test split (stratified for classifiers, random with a warning when a class has
+  a single row), missing-value handling (infinite values count as missing), scoring.
+  `SklearnModelBuilder.from_preset` with random forest, gradient boosting, kNN, MLP and linear presets;
+  text columns are one-hot encoded inside the model. `search=` runs a cross-validated grid search
+  (`cv`, `scoring`, `n_jobs`), and `best_params()` and `cv_score()` report it.
+- `synthetic_scenarios.sample_scenario` draws the toy datasets of the paper; drawn in the paper's order from one
+  generator with seed 2, they are the point clouds of its figures.
 - Reproducibility: `RandomGenerator` wraps NumPy's PCG64 generator, with `set_seed`, `get_default_rng`,
   `resolve_rng`, `truncated_normal` (redraws, never clips) and `derive_seed`.
-- `Canvas.to_bytes()` and suffix-based `Canvas.save()` on both backends.
+- `Canvas.to_bytes()` and suffix-based `Canvas.save()` on both backends. Saving the same figure twice gives the
+  same bytes in PNG, SVG and PDF (matplotlib) and HTML (plotly).
+- A warning when the model returns NaN or infinite predictions.
 - Tests that check every paper equation against an independent NumPy formula.
 - Documentation on Read the Docs: quickstart, user guide, method page linking each equation to its code and tests,
   API reference. Every code example in the docs is run in CI.
@@ -50,8 +64,11 @@ It contains breaking changes with respect to 0.5.0; they are listed below.
   Python 3.11 to 3.14, an install without optional extras, coverage (85 % minimum), docs, a wheel install check,
   web app tests and a release workflow.
 - MIT license, code of conduct, security policy, contribution guide, issue and pull request templates, citation file.
+  The wheel declares the licenses of the bundled data (`MIT AND CC-BY-4.0 AND CC0-1.0`) and ships `DATASETS.md`.
 
-### Changed (breaking)
+### Changed
+
+Every change in this section is breaking with respect to 0.5.0.
 
 - The l-PDP kernel is evaluated on the studied features only, as in the paper (`K_HS(x_S, x_S^(i))`).
   Custom localities must have one dimension per studied feature (one per plotted feature in `ExplanationGridPlot`),
@@ -78,6 +95,10 @@ It contains breaking changes with respect to 0.5.0; they are listed below.
   `scale_by_reliability=True` restores the reliability-scaled stack), and categorical violins are weighted
   by the Aitchison-Aitken kernel (`categorical_weighted=True`).
 - `Report.save` writes a pickle-free format; old reports need `Report.load(path, allow_pickle=True)`.
+- Stricter inputs: a technique parameter the technique does not use, a dataset with repeated column names and a
+  classifier that returns labels instead of probabilities now raise a clear error instead of misbehaving.
+- `FGXplanation.distributions()` returns `None` at grid points no row supports (`K = 0`) instead of raising.
+- `show()` uses `matplotlib.pyplot.show()`, so a script keeps the window open.
 - Python 3.11 or later; scipy is a declared dependency; PyYAML is no longer required.
 - The license changed from Apache-2.0 to MIT.
 
@@ -89,40 +110,23 @@ It contains breaking changes with respect to 0.5.0; they are listed below.
 - l-ICE lines under a cyclic kernel no longer join separate segments.
 - Text columns no longer crash the explanation.
 - Locality weights are vectorized (no Python loop per grid point), and predictions are not recomputed per cell.
+  Grid predictions are stored as one array per class, so large explanations are much faster and lighter.
+- A NaN prediction blanks the PDP, m-PDP and l-PDP values only where its row has weight, not the whole curve.
 
 ### Removed
 
 - The top-level `apps` package from the wheel; the command line lives in `fgx.commanding`
   (`apps/fgx_cli.py` and `apps/trim_white_borders.py` are gone). `apps/` keeps runnable scripts only.
 
-## [0.5.0] - 2026-07-02
+## 0.5.0 - 2026-07-02
 
-### Fixed
-- Kernel bandwidth scale: `Bandwidth.from_silverman` and `Bandwidth.from_std` now square their standard-deviation inputs to match the covariance convention (`d^2 = delta^T H^{-1} delta`, normalized by `|H|^{-1/2}`), so the effective kernel bandwidth equals the requested value and kernel density estimation is scale-equivariant
-- `FGXplanation.distributions("histogram")` no longer collapses to a single degenerate bin: `_histogram_locality` now builds Silverman-width bins so the histogram density is informative
-- `test_smoke` now validates the exposed version format and cross-checks it against the installed package metadata instead of asserting a hard-coded value, so it no longer breaks on version bumps
-- Resolved `mypy --strict` `no-any-return` errors in `LocalityContext` and `ValidationRunner` by wrapping pandas `to_numpy(...)` results in `np.asarray`
-- Resolved `ruff` `B905` (`zip` without `strict=`) in the toy dataset assets and `E402` in `apps/run_validation.py`
-
-### Changed
-- Bumped version to `0.5.0`
-- Added type-stub dependencies (`pandas-stubs`, `scipy-stubs`, `types-tqdm`, `types-PyYAML`) to the `dev` and `lint` extras so local `mypy` matches the pre-commit configuration
-- Added `tqdm` and `types-tqdm` to the pre-commit `mypy` hook dependencies
-- Excluded Jupyter notebooks from `ruff` linting/formatting and aligned the `Makefile` lint scope (`src tests apps`) with pre-commit
-- Consolidated duplicated numeric helpers: point/sample coercion into a new `fgx.mathing._shared` module, and bin-assignment into `fgx.mathing.localiting.marginalizing._shared`
-
-### Removed
-- Stopped tracking generated validation outputs under `apps/notebooks/results/` (now git-ignored)
+First versioned state of the code; it includes the scope first planned as 0.4.0.
 
 ### Added
+
 - `fgx.mathing.localiting.kerneling.DegeneratedKernel`: the (renamed) base kernel class for local-PDP weighting, which is not required to integrate to 1; the concrete `GaussianKernel`, `EpanechnikovKernel`, `UniformKernel`, and `TriangularKernel` now derive from it
 - `fgx.mathing.localiting.kerneling.Kernel`: an abstract subclass of `DegeneratedKernel` that normalizes the kernel to integrate to 1 (a proper density), plus the concrete `NormalizedGaussianKernel` for kernel density estimation
 - `KDEDistribution.sample` now samples from the smoothed Gaussian kernel density (weighted-bootstrap center plus bandwidth-covariance noise) instead of only bootstrapping stored rows; non-Gaussian kernels keep the documented bootstrap fallback
-
-### Changed
-- `KDEDistribution`/`WeightedKDEDistribution` accept any `DegeneratedKernel`; a normalized `Kernel` is recommended so the density integrates to 1 in more than one dimension. `FGXplanation` builds its KDE with `NormalizedGaussianKernel`
-
-### Added (initial 0.4.0 scope)
 - Initial project scaffold generated from the template
 - `fgx.coring` package with `ConfigurationContext`, `PredictionContext`, `LocalityContext`, `FGXplanation`, and `ExplanationContext` for end-to-end explanation orchestration
 - `fgx.coring.configuring` package with `basing` and `featuring` helpers for model, dataset, and study-feature configuration
@@ -138,8 +142,28 @@ It contains breaking changes with respect to 0.5.0; they are listed below.
 - `fgx.mathing.distributing` package with the abstract `Distribution` contract and the `parametrizing` subpackage for Gaussian, Uniform, and Exponential distributions
 - `fgx.mathing.distributing.sampling` package with histogram- and kernel-based empirical distributions, including weighted variants
 - `fgx.mathing.dataholding` package with `Grid` (ordered N-dimensional axis arrays with integer or named keys) and `HyperPlane` (values defined at every grid point, with a `from_function` factory)
-- bike-sharing and validation-suite example resources under `resources/`, plus the datasetting walkthrough in `docs/getting-started.md`
+- bike-sharing and validation-suite example resources under `resources/`, plus a datasetting walkthrough in the docs
+
+### Changed
+
+- Bumped version to `0.5.0`
+- Added type-stub dependencies (`pandas-stubs`, `scipy-stubs`, `types-tqdm`, `types-PyYAML`) to the `dev` and `lint` extras so local `mypy` matches the pre-commit configuration
+- Added `tqdm` and `types-tqdm` to the pre-commit `mypy` hook dependencies
+- Excluded Jupyter notebooks from `ruff` linting/formatting and aligned the `Makefile` lint scope (`src tests apps`) with pre-commit
+- Consolidated duplicated numeric helpers: point/sample coercion into a new `fgx.mathing._shared` module, and bin-assignment into `fgx.mathing.localiting.marginalizing._shared`
+- `KDEDistribution`/`WeightedKDEDistribution` accept any `DegeneratedKernel`; a normalized `Kernel` is recommended so the density integrates to 1 in more than one dimension. `FGXplanation` builds its KDE with `NormalizedGaussianKernel`
+
+### Fixed
+
+- Kernel bandwidth scale: `Bandwidth.from_silverman` and `Bandwidth.from_std` now square their standard-deviation inputs to match the covariance convention (`d^2 = delta^T H^{-1} delta`, normalized by `|H|^{-1/2}`), so the effective kernel bandwidth equals the requested value and kernel density estimation is scale-equivariant
+- `FGXplanation.distributions("histogram")` no longer collapses to a single degenerate bin: `_histogram_locality` now builds Silverman-width bins so the histogram density is informative
+- `test_smoke` now validates the exposed version format and cross-checks it against the installed package metadata instead of asserting a hard-coded value, so it no longer breaks on version bumps
+- Resolved `mypy --strict` `no-any-return` errors in `LocalityContext` and `ValidationRunner` by wrapping pandas `to_numpy(...)` results in `np.asarray`
+- Resolved `ruff` `B905` (`zip` without `strict=`) in the toy dataset assets and `E402` in `apps/run_validation.py`
+
+### Removed
+
+- Stopped tracking generated validation outputs under `apps/notebooks/results/` (now git-ignored)
 
 [Unreleased]: https://github.com/jparisu/fgx/compare/v1.0.0...HEAD
 [1.0.0]: https://github.com/jparisu/fgx/releases/tag/v1.0.0
-[0.5.0]: https://github.com/jparisu/fgx/tree/jparisu/v0.5.0

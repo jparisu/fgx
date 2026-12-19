@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import os
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -23,7 +24,8 @@ class PlotlyCanvas(Canvas):
 
     HTML and JSON export only need plotly. Static image export (``png``,
     ``jpg``/``jpeg``, ``webp``, ``svg``, ``pdf``) also needs kaleido, which the
-    ``fgx[plotly]`` extra installs.
+    ``fgx[plotly]`` extra installs. HTML export is reproducible: the page's
+    ``div`` id comes from the figure content instead of a random id.
     """
 
     def __init__(self, fig: Figure) -> None:
@@ -68,8 +70,8 @@ class PlotlyCanvas(Canvas):
                 figure spec), or an image format (``"png"``, ``"jpg"``,
                 ``"jpeg"``, ``"webp"``, ``"svg"``, ``"pdf"``); case-insensitive.
             **kwargs: Extra options for ``Figure.to_html`` / ``Figure.to_json`` /
-                ``Figure.to_image`` (e.g. ``include_plotlyjs="cdn"``, ``width``,
-                ``height``, ``scale``).
+                ``Figure.to_image`` (e.g. ``include_plotlyjs="cdn"``, ``div_id``,
+                ``width``, ``height``, ``scale``).
 
         Returns:
             The encoded figure (UTF-8 text for ``html`` and ``json``).
@@ -80,6 +82,7 @@ class PlotlyCanvas(Canvas):
         """
         name = self._normalize_format(format)
         if name == "html":
+            kwargs.setdefault("div_id", self._html_div_id())
             html: str = self._fig.to_html(**kwargs)
             return html.encode("utf-8")
         if name == "json":
@@ -97,3 +100,15 @@ class PlotlyCanvas(Canvas):
     def show(self) -> None:
         """Display the figure via ``fig.show``."""
         self._fig.show()
+
+    def _html_div_id(self) -> str:
+        """Return an HTML ``div`` id derived from the figure content.
+
+        The same figure always gets the same id, and two different figures
+        embedded in one page get different ids.
+
+        Returns:
+            ``"fgx-"`` followed by 12 hexadecimal digits.
+        """
+        digest = hashlib.sha256(self._fig.to_json().encode("utf-8")).hexdigest()
+        return f"fgx-{digest[:12]}"

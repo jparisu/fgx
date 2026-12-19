@@ -72,7 +72,7 @@ class LocalityContext:
 
     Built-in entries are registered on construction:
 
-    - ``"kernel"``: the l-PDP product kernel over ``S`` (paper Eq. (7)).
+    - ``"kernel"``: the l-PDP kernel over ``S`` (paper Eq. (7)).
       Numerical features use a
       :class:`~fgx.mathing.localiting.kerneling.NormalizedGaussianKernel` with
       the paper's Silverman diagonal bandwidth
@@ -89,7 +89,10 @@ class LocalityContext:
       features multiply the Aitchison-Aitken factor of paper Eq. (10)
       (:class:`~fgx.mathing.localiting.kerneling.CategoricalKernel`, with the
       configuration's ``smoothing``). The sum of its weights is the paper's
-      normalization factor ``K_{x_S} ~= N p(x_S)``.
+      normalization factor ``K_{x_S}``. With the Gaussian it is a product of
+      per-feature kernels and ``K_{x_S} ~= N p(x_S)``; with several studied
+      features the bounded kernels use the joint scaled distance (a radial
+      kernel), so their ``K_{x_S}`` is only proportional to the density.
     - ``"marginal"``: the m-PDP bin indicator over ``S``
       (:class:`~fgx.mathing.localiting.marginalizing.MarginalLocality`, product
       of dimensions): numerical features use the univariate Silverman bins of

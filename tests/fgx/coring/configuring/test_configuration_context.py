@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -404,6 +406,56 @@ def test_get_grid_predictions_rejects_wrong_output_size() -> None:
 
     with pytest.raises(ValueError, match="expected"):
         context.get_grid_predictions()
+
+
+def test_get_grid_predictions_keeps_one_array_per_class() -> None:
+    from fgx.coring.configuring.PredictionHyperPlane import PredictionHyperPlane
+
+    context = ConfigurationContext(
+        _base_configuration(), [NumericalFeatureConfiguration("age", np.array([0.0, 1.0]))]
+    )
+
+    predictions = context.get_grid_predictions()
+
+    assert isinstance(predictions, PredictionHyperPlane)
+    np.testing.assert_array_equal(predictions.class_values("target"), [[100, 200], [101, 201]])
+
+
+def test_get_grid_predictions_warns_about_nan_predictions() -> None:
+    dataset = _base_dataset().assign(income=[100.0, np.nan])
+    base = RegressionBaseConfiguration(model=lambda X: X["income"].to_numpy(float), dataset=dataset)
+    context = ConfigurationContext(base, [NumericalFeatureConfiguration("age", [0.0, 1.0, 2.0])])
+
+    with pytest.warns(UserWarning, match="3 non-finite predictions .* out of 6"):
+        context.get_grid_predictions()
+
+
+def test_get_grid_predictions_warns_about_infinite_predictions() -> None:
+    base = RegressionBaseConfiguration(
+        model=lambda X: 1.0 / (X["age"].to_numpy(float) - 10.0), dataset=_base_dataset()
+    )
+    context = ConfigurationContext(base, [NumericalFeatureConfiguration("age", [10.0, 20.0])])
+
+    with (
+        np.errstate(divide="ignore"),
+        pytest.warns(UserWarning, match="2 non-finite predictions"),
+    ):
+        context.get_grid_predictions()
+
+
+def test_get_grid_predictions_does_not_warn_for_finite_or_non_numeric_output_edge_case() -> None:
+    labels = RegressionBaseConfiguration(
+        model=lambda X: np.where(X["age"] > 15.0, "old", "young"), dataset=_base_dataset()
+    )
+    contexts = [
+        ConfigurationContext(_base_configuration(), [NumericalFeatureConfiguration("age", [1.0])]),
+        ConfigurationContext(labels, [NumericalFeatureConfiguration("age", [1.0, 20.0])]),
+    ]
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        for context in contexts:
+            context.get_grid_predictions()
 
 
 def test_integer_column_labels_are_studied_through_their_string_names() -> None:

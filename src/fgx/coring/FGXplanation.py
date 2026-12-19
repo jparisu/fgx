@@ -2,16 +2,22 @@
 
 from __future__ import annotations
 
-from collections.abc import Hashable, Sequence
+from collections.abc import Hashable, Mapping
+from operator import itemgetter
 from typing import cast
 
 import numpy as np
 
+from fgx.coring.configuring.PredictionHyperPlane import PredictionHyperPlane
 from fgx.mathing.dataholding import Grid, HyperPlane
 from fgx.mathing.distributing import Distribution
 from fgx.mathing.distributing.sampling import WeightedHistogramDistribution, WeightedKDEDistribution
 from fgx.mathing.localiting.kerneling import Bandwidth, NormalizedGaussianKernel
 from fgx.mathing.localiting.marginalizing import BinLimits, MarginalLocality
+
+# NumPy dtype kinds read as floats without going through Python scalars:
+# booleans, signed and unsigned integers, and floats.
+_NUMERIC_KINDS = "biuf"
 
 
 class FGXplanation:
@@ -60,10 +66,9 @@ class FGXplanation:
             raise IndexError("point index out of bounds")
 
         new_grid = _grid_without_last_axis(self.predictions.grid())
-        prediction_values = self.predictions._values[..., n]
         locality_values = self.localities._values[..., n]
         return FGXplanation(
-            predictions=HyperPlane(new_grid, prediction_values),
+            predictions=_point_predictions(self.predictions, new_grid, n),
             localities=HyperPlane(new_grid, locality_values),
         )
 
@@ -88,14 +93,10 @@ class FGXplanation:
             KeyError: If ``c`` is not a known class name.
             IndexError: If ``c`` is an out-of-range class position.
         """
-        values = self.predictions._values
-        selected_key = _resolve_class_key(c, values.flat[0]) if values.size else None
-        if selected_key is not None:
-            extracted = [cast(dict[str, object], cell)[selected_key] for cell in values.reshape(-1)]
-            values = _as_value_array(extracted).reshape(values.shape)
-
         return FGXplanation(
-            predictions=HyperPlane(self.predictions.grid(), values),
+            predictions=HyperPlane(
+                self.predictions.grid(), _class_predictions(self.predictions, c)
+            ),
             localities=self.localities,
         )
 
@@ -125,7 +126,8 @@ class FGXplanation:
 
         Each grid point ``x_S`` becomes the locality-weighted distribution of
         its ICE predictions ``f(x_S, x_C^(i))`` (the response distribution
-        ``Y_{x_S}`` of paper Eq. (1)).
+        ``Y_{x_S}`` of paper Eq. (1)). A grid point whose weights are all 0
+        (``K_{x_S} = 0``, no row supports it) has no distribution: ``None``.
 
         Args:
             distribution_type: ``"weighted_histogram"`` (alias
@@ -134,23 +136,30 @@ class FGXplanation:
 
         Returns:
             A hyperplane over the study-feature axes holding one distribution
-            per grid point (a dictionary of distributions per class for
-            classification).
+            per grid point (a dictionary of distributions per class when the
+            cells hold one prediction per class), or ``None`` where
+            ``K_{x_S} = 0``.
 
         Raises:
-            ValueError: If ``distribution_type`` is not supported, or the grid
-                has no study-feature axis.
+            ValueError: If ``distribution_type`` is not supported, the grid
+                has no study-feature axis, or a weight is negative or not
+                finite.
         """
+        distribution_class = _distribution_class(distribution_type)
         new_grid = _grid_without_last_axis(self.predictions.grid())
-        values = np.empty(new_grid.shape(), dtype=object)
+        class_arrays = _numeric_class_arrays(self.predictions)
+        values = np.full(new_grid.shape(), None, dtype=object)
 
         for indices in np.ndindex(new_grid.shape()):
-            prediction_slice = list(self.predictions._values[indices])
             locality_slice = np.asarray(self.localities._values[indices], dtype=float)
-            values[indices] = _distribution_from_slice(
-                prediction_slice,
-                locality_slice,
-                distribution_type,
+            if np.all(locality_slice == 0.0):
+                continue
+            if class_arrays is None:
+                samples = _cell_samples(self.predictions._values[indices])
+            else:
+                samples = {name: array[indices] for name, array in class_arrays.items()}
+            values[indices] = _distribution_from_samples(
+                samples, locality_slice, distribution_class
             )
 
         return HyperPlane(new_grid, values)
@@ -165,20 +174,61 @@ def _grid_without_last_axis(grid: Grid) -> Grid:
     return Grid(axes)
 
 
+def _point_predictions(predictions: HyperPlane, grid: Grid, n: int) -> HyperPlane:
+    """Return the predictions of dataset row ``n`` over ``grid``."""
+    if isinstance(predictions, PredictionHyperPlane):
+        return PredictionHyperPlane(
+            grid,
+            {name: predictions.class_values(name)[..., n] for name in predictions.class_names()},
+        )
+    return HyperPlane(grid, predictions._values[..., n])
+
+
+def _class_predictions(predictions: HyperPlane, class_identifier: str | int) -> np.ndarray:
+    """Return one prediction of class ``class_identifier`` per cell."""
+    class_arrays = _numeric_class_arrays(predictions)
+    if class_arrays is not None:
+        key = _class_key(class_identifier, list(class_arrays))
+        return class_arrays[key].astype(float)
+
+    values = predictions._values
+    selected_key = _resolve_class_key(class_identifier, values.flat[0]) if values.size else None
+    if selected_key is None:
+        return values
+    extracted: list[object] = list(map(itemgetter(selected_key), values.reshape(-1)))
+    return _as_value_array(extracted).reshape(values.shape)
+
+
+def _numeric_class_arrays(predictions: HyperPlane) -> dict[str, np.ndarray] | None:
+    """Return the per-class arrays of numeric, non-empty :class:`PredictionHyperPlane` cells.
+
+    Other predictions return ``None`` and are read cell by cell.
+    """
+    if not isinstance(predictions, PredictionHyperPlane) or 0 in predictions.shape():
+        return None
+    arrays = {name: predictions.class_values(name) for name in predictions.class_names()}
+    if all(array.dtype.kind in _NUMERIC_KINDS for array in arrays.values()):
+        return arrays
+    return None
+
+
 def _resolve_class_key(class_identifier: str | int, sample_value: object) -> str | None:
     """Return the class key to select from prediction cells."""
     if isinstance(sample_value, dict):
-        prediction_mapping = cast(dict[str, object], sample_value)
-        keys = list(prediction_mapping.keys())
-        if isinstance(class_identifier, int):
-            return keys[class_identifier]
-        if class_identifier not in prediction_mapping:
-            raise KeyError(class_identifier)
-        return class_identifier
+        return _class_key(class_identifier, list(cast(dict[str, object], sample_value)))
 
     if class_identifier in (0, "target"):
         return None
     raise KeyError(class_identifier)
+
+
+def _class_key(class_identifier: str | int, class_names: list[str]) -> str:
+    """Return the class name of a class name or position."""
+    if isinstance(class_identifier, int):
+        return class_names[class_identifier]
+    if class_identifier not in class_names:
+        raise KeyError(class_identifier)
+    return class_identifier
 
 
 def _as_value_array(values: list[object]) -> np.ndarray:
@@ -191,54 +241,61 @@ def _as_value_array(values: list[object]) -> np.ndarray:
         return array
 
 
-def _distribution_from_slice(
-    prediction_slice: Sequence[object],
-    locality_slice: np.ndarray,
-    distribution_type: type[Distribution] | str,
-) -> object:
-    """Build one weighted distribution object for a dataset-axis slice."""
-    if isinstance(prediction_slice[0], dict):
-        first_prediction = cast(dict[str, object], prediction_slice[0])
-        sample_keys = list(first_prediction.keys())
-        return {
-            key: _build_distribution(
-                np.asarray(
-                    [cast(dict[str, object], prediction)[key] for prediction in prediction_slice],
-                    dtype=float,
-                ),
-                locality_slice,
-                distribution_type,
-            )
-            for key in sample_keys
-        }
+def _cell_samples(cells: np.ndarray) -> np.ndarray | dict[str, np.ndarray]:
+    """Return the samples of a dataset-axis slice of prediction cells.
 
-    return _build_distribution(
-        np.asarray(prediction_slice, dtype=float),
-        locality_slice,
-        distribution_type,
-    )
+    Dictionary cells give one float array per class; other cells one float
+    array.
+    """
+    if isinstance(cells[0], dict):
+        keys = list(cast(dict[str, object], cells[0]))
+        return {key: np.asarray(list(map(itemgetter(key), cells)), dtype=float) for key in keys}
+    return np.asarray(cells, dtype=float)
+
+
+def _distribution_from_samples(
+    samples: np.ndarray | Mapping[str, np.ndarray],
+    weights: np.ndarray,
+    distribution_class: type[WeightedHistogramDistribution] | type[WeightedKDEDistribution],
+) -> object:
+    """Build the weighted distribution of one slice, or one per class."""
+    if isinstance(samples, Mapping):
+        return {
+            key: _build_distribution(values, weights, distribution_class)
+            for key, values in samples.items()
+        }
+    return _build_distribution(samples, weights, distribution_class)
+
+
+def _distribution_class(
+    distribution_type: type[Distribution] | str,
+) -> type[WeightedHistogramDistribution] | type[WeightedKDEDistribution]:
+    """Return the weighted distribution class named by ``distribution_type``."""
+    if distribution_type in ("weighted_histogram", "histogram", WeightedHistogramDistribution):
+        return WeightedHistogramDistribution
+    if distribution_type in ("weighted_kde", "kde", WeightedKDEDistribution):
+        return WeightedKDEDistribution
+    raise ValueError(f"Unsupported distribution type: {distribution_type!r}")
 
 
 def _build_distribution(
     samples: np.ndarray,
     weights: np.ndarray,
-    distribution_type: type[Distribution] | str,
+    distribution_class: type[WeightedHistogramDistribution] | type[WeightedKDEDistribution],
 ) -> Distribution:
     """Build a weighted distribution for one sample slice."""
     sample_matrix = _sample_matrix(samples)
-    if distribution_type in ("weighted_histogram", "histogram", WeightedHistogramDistribution):
+    if distribution_class is WeightedHistogramDistribution:
         return WeightedHistogramDistribution(
             samples=sample_matrix,
             locality=_histogram_locality(sample_matrix),
             weights=weights,
         )
-    if distribution_type in ("weighted_kde", "kde", WeightedKDEDistribution):
-        return WeightedKDEDistribution(
-            samples=sample_matrix,
-            kernel=_kernel_for_samples(sample_matrix),
-            weights=weights,
-        )
-    raise ValueError(f"Unsupported distribution type: {distribution_type!r}")
+    return WeightedKDEDistribution(
+        samples=sample_matrix,
+        kernel=_kernel_for_samples(sample_matrix),
+        weights=weights,
+    )
 
 
 def _sample_matrix(samples: np.ndarray) -> np.ndarray:

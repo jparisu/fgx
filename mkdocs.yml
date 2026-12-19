@@ -1,7 +1,7 @@
 site_name: fgx
 site_description: Distribution-aware feature response explanations (PDP, ICE and l-PDP) for any machine learning model.
 site_author: Javier Paris-Uhryn
-site_url: https://fgx.readthedocs.io/
+site_url: https://fgx.readthedocs.io/en/latest/
 repo_url: https://github.com/jparisu/fgx
 repo_name: jparisu/fgx
 edit_uri: edit/main/docs/

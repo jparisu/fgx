@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -15,7 +17,7 @@ from fgx.datasetting import (
     RegressionDatasetAsset,
     SklearnModelBuilder,
 )
-from fgx.datasetting.DatasetPipeline import _accuracy
+from fgx.datasetting.DatasetPipeline import _accuracy, _infinities_as_missing
 from fgx.datasetting.modeling import ClosedFormModelBuilder
 from fgx.mathing.randoming import set_seed
 
@@ -87,6 +89,47 @@ def test_classification_split_is_stratified_by_default() -> None:
     assert pipeline.test_score() == pytest.approx(0.75)
 
 
+def _uniform_builder(classes: list[str]) -> ClosedFormModelBuilder:
+    return ClosedFormModelBuilder(
+        lambda X: np.full((len(X), len(classes)), 1.0 / len(classes)), class_names=classes
+    )
+
+
+def test_a_class_with_a_single_row_gives_an_unstratified_split_with_a_warning() -> None:
+    frame = pd.DataFrame({"x": np.arange(41.0), "label": ["a"] * 30 + ["b"] * 10 + ["rare"]})
+    asset = ClassificationDatasetAsset.from_dataframe(frame, "label")
+    pipeline = DatasetPipeline(asset, _uniform_builder(["a", "b", "rare"]), test_size=0.5, rng=1)
+
+    with pytest.warns(UserWarning, match="not stratified: the class 'rare' has a single row"):
+        pipeline.fit()
+
+    assert len(pipeline.test_target()) == 21
+    assert len(pipeline.train_target()) == 20
+
+
+def test_too_few_test_rows_for_every_class_give_an_unstratified_split() -> None:
+    frame = pd.DataFrame({"x": np.arange(12.0), "label": ["a", "b", "c", "d"] * 3})
+    asset = ClassificationDatasetAsset.from_dataframe(frame, "label")
+    pipeline = DatasetPipeline(asset, _uniform_builder(["a", "b", "c", "d"]), test_size=0.2, rng=0)
+
+    with pytest.warns(UserWarning, match="the 3 test and 9 training rows cannot each hold all 4"):
+        pipeline.fit()
+
+    assert len(pipeline.test_target()) == 3
+
+
+def test_classes_with_two_rows_keep_the_stratified_split_edge_case() -> None:
+    frame = pd.DataFrame({"x": np.arange(8.0), "label": ["a", "b"] * 4})
+    asset = ClassificationDatasetAsset.from_dataframe(frame, "label")
+    pipeline = DatasetPipeline(asset, _uniform_builder(["a", "b"]), test_size=0.5, rng=2)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        pipeline.fit()
+
+    assert pipeline.test_target().value_counts().to_dict() == {"a": 2, "b": 2}
+
+
 def test_without_test_size_every_row_is_training_and_reference() -> None:
     pipeline = DatasetPipeline(_regression_asset(), _linear_builder()).fit()
 
@@ -155,7 +198,51 @@ def test_missing_impute_rejects_column_without_values() -> None:
     frame = pd.DataFrame({"x": [np.nan, np.nan], "z": [1.0, 2.0], "y": [1.0, 2.0]})
     asset = RegressionDatasetAsset.from_dataframe(frame, "y")
 
-    with pytest.raises(ValueError, match="no observed value"):
+    with pytest.raises(ValueError, match="'x' has no observed value .*; drop the column"):
+        DatasetPipeline(asset, _linear_builder(), missing="impute").fit()
+
+
+def _asset_with_infinities() -> RegressionDatasetAsset:
+    frame = pd.DataFrame(
+        {
+            "x": [1.0, np.inf, 3.0, 4.0, -np.inf, 6.0],
+            "n": [1, 2, 3, 4, 5, 6],
+            "y": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0],
+        }
+    )
+    return RegressionDatasetAsset.from_dataframe(frame, "y")
+
+
+def test_infinite_values_are_imputed_like_missing_values() -> None:
+    pipeline = DatasetPipeline(_asset_with_infinities(), _linear_builder(), missing="impute").fit()
+    features = pipeline.train_features()
+
+    assert features["x"].tolist() == [1.0, 3.5, 3.0, 4.0, 3.5, 6.0]
+    assert features["n"].dtype == np.int64
+
+
+def test_infinite_values_drop_their_rows_like_missing_values() -> None:
+    pipeline = DatasetPipeline(_asset_with_infinities(), _linear_builder(), missing="drop").fit()
+
+    assert pipeline.train_target().tolist() == [1.0, 3.0, 4.0, 6.0]
+
+
+def test_infinite_values_leave_the_asset_and_finite_tables_unchanged_edge_case() -> None:
+    asset = _asset_with_infinities()
+    DatasetPipeline(asset, _linear_builder(), missing="impute").fit()
+    finite = _regression_asset().feature_dataframe()
+
+    assert np.isinf(asset.feature_dataframe()["x"]).sum() == 2
+    assert _infinities_as_missing(finite) is finite
+
+
+def test_a_column_of_infinite_values_cannot_be_imputed() -> None:
+    frame = pd.DataFrame(
+        {"x": [np.inf, -np.inf, np.inf], "z": [1.0, 2.0, 3.0], "y": [1.0, 2.0, 3.0]}
+    )
+    asset = RegressionDatasetAsset.from_dataframe(frame, "y")
+
+    with pytest.raises(ValueError, match="'x' has no observed value"):
         DatasetPipeline(asset, _linear_builder(), missing="impute").fit()
 
 

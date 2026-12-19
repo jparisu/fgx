@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from collections import Counter
 from collections.abc import Callable
 
 import numpy as np
@@ -33,7 +34,12 @@ class BaseConfiguration(ABC):
                 returning a NumPy array of predictions.
             dataset: Reference dataset containing only the input features used
                 by ``model``.
+
+        Raises:
+            ValueError: If two DataFrame columns have the same name (compared
+                as strings, so ``1`` and ``"1"`` clash).
         """
+        _check_unique_columns(dataset)
         self.model = model
         self.dataset = dataset
         self._real_predictions_cache: dict[str, ndarray] | None = None
@@ -76,7 +82,7 @@ class BaseConfiguration(ABC):
             ValueError: If the model output is not one- or two-dimensional or
                 its width does not match the number of classes.
         """
-        predictions = np.asarray(self.model(X))
+        predictions = self._model_output(X)
         class_names = self.classes()
 
         if predictions.ndim == 0:
@@ -107,6 +113,19 @@ class BaseConfiguration(ABC):
 
         return {class_name: predictions[:, index] for index, class_name in enumerate(class_names)}
 
+    def _model_output(self, X: DataFrame | ndarray) -> ndarray:
+        """Run the model on ``X`` and return its raw output as an array.
+
+        Subclasses extend this to reject outputs they cannot explain.
+
+        Args:
+            X: Input rows in the layout of the configured dataset.
+
+        Returns:
+            The model output, before it is split by class.
+        """
+        return np.asarray(self.model(X))
+
     def get_real_predictions(self) -> dict[str, ndarray]:
         """Return cached predictions for the configured reference dataset.
 
@@ -116,3 +135,23 @@ class BaseConfiguration(ABC):
         if self._real_predictions_cache is None:
             self._real_predictions_cache = self.predict(self.dataset)
         return self._real_predictions_cache
+
+
+def _check_unique_columns(dataset: DataFrame | ndarray) -> None:
+    """Reject a DataFrame whose column names, as strings, are not unique.
+
+    Feature names are the ``str`` of the column labels (see
+    :meth:`BaseConfiguration.features`), so each must name one column.
+
+    Args:
+        dataset: The reference dataset.
+
+    Raises:
+        ValueError: If two columns have the same name.
+    """
+    if not isinstance(dataset, DataFrame):
+        return
+    counts = Counter(str(column) for column in dataset.columns)
+    duplicated = sorted(name for name, count in counts.items() if count > 1)
+    if duplicated:
+        raise ValueError(f"The dataset has duplicated column names: {duplicated}")

@@ -10,12 +10,15 @@ import {
   buildConfiguration,
   checkUpload,
   classChoices,
+  classSelect,
   columnSummary,
   createFigureUrl,
+  decodeUpload,
   defaultConfiguration,
   defaultTechniques,
   describeError,
   downloadName,
+  drawsOneClass,
   effectiveTask,
   figureBlob,
   formatScore,
@@ -271,6 +274,15 @@ describe("buildConfiguration", () => {
     assert.equal(configuration.max_rows, null);
     assert.equal(configuration.width, 9);
     assert.deepEqual(configuration.model_parameters, { hidden_layer_sizes: [32, 16] });
+  });
+
+  it("drops the class when no technique of one class is ticked", () => {
+    const form = uploadForm({ task: "classification", techniques: ["pdp", "l_pdp"], className: "1" });
+    const built = buildConfiguration(form, { options: options(), profile: uploadProfile() });
+    assert.deepEqual(built.errors, []);
+    assert.equal(built.configuration.class_name, null);
+    const withoutOptions = buildConfiguration(form, { profile: uploadProfile() });
+    assert.equal(withoutOptions.configuration.class_name, "1");
   });
 
   it("skips the target, keeps default techniques as null and needs one kept column", () => {
@@ -618,12 +630,20 @@ describe("classChoices", () => {
     assert.deepEqual(classChoices(uploadProfile(), "label", ["b", "a", "b"]), ["b", "a"]);
   });
 
-  it("uses the examples when they cover every class", () => {
+  it("uses the class labels of the profile", () => {
     assert.deepEqual(classChoices(uploadProfile(), "label"), ["0", "1"]);
     assert.deepEqual(classChoices(uploadProfile(), "color"), ["blue", "red"]);
   });
 
-  it("returns nothing when the examples are incomplete or the target is unknown", () => {
+  it("offers the class names of a dataset, never its codes", () => {
+    const profile = uploadProfile();
+    profile.columns[2] = { ...profile.columns[2], examples: ["0", "1", "2"], class_labels: ["a", "b", "c"] };
+    assert.deepEqual(classChoices(profile, "label"), ["a", "b", "c"]);
+    delete profile.columns[2].class_labels;
+    assert.deepEqual(classChoices(profile, "label"), []);
+  });
+
+  it("returns nothing without class labels or a known target", () => {
     assert.deepEqual(classChoices(bikeProfile(), "cnt"), []);
     assert.deepEqual(classChoices(bikeProfile(), "nope"), []);
     assert.deepEqual(classChoices(null, "label"), []);
@@ -631,6 +651,81 @@ describe("classChoices", () => {
 
   it("rejects class names that are not a list", () => {
     assert.throws(() => classChoices(uploadProfile(), "label", "a,b"), TypeError);
+  });
+});
+
+describe("drawsOneClass", () => {
+  it("finds a technique of one class", () => {
+    assert.equal(drawsOneClass(options(), ["pdp", "m_pdp"]), true);
+    assert.equal(drawsOneClass(options(), ["m_pdp"]), true);
+  });
+
+  it("is false for stacked techniques only", () => {
+    assert.equal(drawsOneClass(options(), ["pdp", "l_pdp"]), false);
+  });
+
+  it("is false without techniques", () => {
+    assert.equal(drawsOneClass(options(), []), false);
+  });
+
+  it("rejects techniques that are not a list and options without techniques", () => {
+    assert.throws(() => drawsOneClass(options(), "m_pdp"), TypeError);
+    assert.throws(() => drawsOneClass(null, ["m_pdp"]), RangeError);
+  });
+});
+
+describe("classSelect", () => {
+  it("names the first class and applies to techniques of one class", () => {
+    assert.deepEqual(classSelect(["Adelie", "Gentoo"], ["m_pdp"], options()), {
+      emptyLabel: "First class (Adelie)",
+      disabled: false,
+      hint: "Only the techniques of one class draw it. Stacked techniques always draw every class.",
+    });
+  });
+
+  it("is disabled when only stacked techniques are ticked", () => {
+    const select = classSelect(["Adelie"], ["pdp", "l_pdp"], options());
+    assert.equal(select.disabled, true);
+    assert.match(select.hint, /^Only the techniques of one class draw a single class: tick one to choose it\./);
+    assert.match(select.hint, /Stacked techniques always draw every class\.$/);
+  });
+
+  it("asks for a run when the classes are unknown", () => {
+    const select = classSelect([], ["m_pdp"], options());
+    assert.equal(select.emptyLabel, "First class");
+    assert.match(select.hint, /Run once to list the classes\.$/);
+  });
+
+  it("rejects choices that are not a list", () => {
+    assert.throws(() => classSelect("Adelie", ["m_pdp"], options()), TypeError);
+  });
+});
+
+describe("decodeUpload", () => {
+  it("decodes UTF-8 text", () => {
+    const bytes = new TextEncoder().encode("ciudad,año\nMálaga,1\n");
+    assert.equal(decodeUpload(bytes, "datos.csv"), "ciudad,año\nMálaga,1\n");
+    assert.equal(decodeUpload(bytes.buffer, "datos.csv"), "ciudad,año\nMálaga,1\n");
+  });
+
+  it("drops a byte order mark", () => {
+    const bytes = new Uint8Array([0xef, 0xbb, 0xbf, ...new TextEncoder().encode("a,b\n")]);
+    assert.equal(decodeUpload(bytes, "bom.csv"), "a,b\n");
+  });
+
+  it("rejects Latin-1 text with the message of read_table", () => {
+    const latin1 = new Uint8Array([...Buffer.from("ciudad,año\nMálaga,1\n", "latin1")]);
+    assert.throws(
+      () => decodeUpload(latin1, "datos.csv"),
+      (error) =>
+        error instanceof FgxError &&
+        error.type === "ValueError" &&
+        error.message === "datos.csv is not UTF-8 text; save it as CSV with UTF-8",
+    );
+  });
+
+  it("rejects content that is not bytes", () => {
+    assert.throws(() => decodeUpload("a,b", "text.csv"), TypeError);
   });
 });
 

@@ -8,8 +8,10 @@ version = "1.0.0"
 description = "Distribution-aware feature response explanations (PDP, ICE and l-PDP) for any machine learning model"
 readme = "README.md"
 requires-python = ">=3.11"
-license = "MIT"
-license-files = ["LICENSE"]
+# The code is MIT. The two bundled CSV datasets keep their licenses
+# (bike sharing: CC BY 4.0, penguins: CC0 1.0); DATASETS.md credits them.
+license = "MIT AND CC-BY-4.0 AND CC0-1.0"
+license-files = ["LICENSE", "DATASETS.md"]
 authors = [
   { name = "Javier Paris-Uhryn", email = "javier.paris.u@gmail.com" },
 ]
@@ -71,7 +73,8 @@ plotly = [
   "kaleido>=1.0",
   "plotly>=6.1",
 ]
-# Image helpers such as fgx.utilizing.trim_white_borders.
+# Image helpers such as fgx.utilizing.trim_white_borders. matplotlib already
+# installs Pillow; this extra only sets the Pillow>=10 floor.
 image = [
   "Pillow>=10.0.0",
 ]
@@ -80,6 +83,8 @@ test = [
   "pytest>=8.3.0",
   "pytest-cov>=6.1.0",
 ]
+# Local linting (make lint). CI lints with the versions pinned in
+# .pre-commit-config.yaml (pre-commit run --all-files).
 lint = [
   "codespell>=2.4.0",
   "mypy>=1.15.0",
@@ -133,8 +138,9 @@ include = [
   "/pyproject.toml",
   "/Makefile",
 ]
-# The web app wheel is a build output (make web, pages.yml).
-exclude = ["/web/wheels/*.whl"]
+# The web app wheel is a build output (make web, pages.yml). tests/manual holds
+# notebooks and reference PNGs for visual checks only; no automated test uses them.
+exclude = ["/web/wheels/*.whl", "/tests/manual"]
 
 [tool.ruff]
 line-length = 100
@@ -187,8 +193,9 @@ quote-style = "double"
 indent-style = "space"
 
 [tool.mypy]
-# Recent numpy stubs use the 3.12 ``type`` statement; Python 3.11 support is
-# verified by the test matrix instead.
+# The mypy pinned in .pre-commit-config.yaml (and run by CI) reads the numpy
+# stubs only with 3.12, as they use the ``type`` statement. The tests on
+# Python 3.11 and ruff's py311 target cover 3.11.
 python_version = "3.12"
 strict = true
 warn_unused_configs = true
