@@ -11,7 +11,7 @@ from pandas import DataFrame, Series
 from sklearn.compose import ColumnTransformer, TransformedTargetRegressor
 from sklearn.model_selection import GridSearchCV, KFold, StratifiedKFold
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from sklearn.preprocessing import OneHotEncoder, OrdinalEncoder, StandardScaler
 
 from fgx.datasetting._shared import categorical_columns, is_categorical_column
 from fgx.datasetting.modeling.model_presets import (
@@ -23,6 +23,7 @@ from fgx.datasetting.modeling.ModelBuilder import ModelBuilder
 from fgx.mathing.randoming import RandomGenerator, resolve_rng
 
 _PROBLEM_TYPES = {"classification", "regression"}
+_ENCODINGS = ("onehot", "ordinal")
 
 
 class SklearnModelBuilder(ModelBuilder):
@@ -42,15 +43,23 @@ class SklearnModelBuilder(ModelBuilder):
         prediction_method: Method used for predictions. ``None`` picks
             ``predict_proba`` for classifiers that have it and ``predict``
             otherwise.
-        categorical_features: Extra columns to one-hot encode even though they
-            are numeric (for example integer-coded categories).
+        categorical_features: Extra columns to encode as categories even though
+            they are numeric (for example integer-coded categories).
         scale_numeric: Standardize the numeric columns before the estimator.
         scale_target: Standardize the regression target around the estimator
             (:class:`sklearn.compose.TransformedTargetRegressor`).
-        encode_categorical: One-hot encode the categorical columns. ``None``
+        encode_categorical: Encode the categorical columns. ``None``
             encodes them unless ``estimator`` is already a
             :class:`~sklearn.pipeline.Pipeline`, which is assumed to do its
             own preprocessing.
+        categorical_encoding: ``"onehot"`` (default): one 0/1 column per
+            category. ``"ordinal"``: one integer code per category, ``0`` for
+            the first, which suits tree models; unseen categories get ``-1``.
+        category_order: Order of the categories of some columns, e.g.
+            ``{"weather": ["GOOD", "MISTY", "BAD"]}``; it sets the ordinal
+            codes (and the one-hot column order). Other columns use their
+            sorted categories. Each order must hold every category of the
+            training data.
         search: Hyperparameter grid, e.g. ``{"max_depth": [4, 8, None]}``,
             with the names of ``estimator``'s parameters. When given,
             :meth:`fit` runs a shuffled ``cv``-fold cross-validated grid search
@@ -78,6 +87,8 @@ class SklearnModelBuilder(ModelBuilder):
         scale_numeric: bool = False,
         scale_target: bool = False,
         encode_categorical: bool | None = None,
+        categorical_encoding: str = "onehot",
+        category_order: Mapping[str, Sequence[Any]] | None = None,
         search: Mapping[str, Sequence[Any]] | None = None,
         cv: int = 5,
         scoring: str | None = None,
@@ -106,6 +117,14 @@ class SklearnModelBuilder(ModelBuilder):
         self._scale_numeric = scale_numeric
         self._scale_target = scale_target
         self._encode_categorical = encode_categorical
+        if categorical_encoding not in _ENCODINGS:
+            raise ValueError(
+                f"categorical_encoding must be one of {_ENCODINGS}, got {categorical_encoding!r}"
+            )
+        self._categorical_encoding = categorical_encoding
+        self._category_order = {
+            str(column): list(order) for column, order in (category_order or {}).items()
+        }
         self._expected_problem_type: str | None = None
         self._model: Any = None
         self._resolved_method: str | None = None
@@ -120,6 +139,8 @@ class SklearnModelBuilder(ModelBuilder):
         prediction_method: str | None = None,
         categorical_features: Sequence[str] | None = None,
         scale_numeric: bool | None = None,
+        categorical_encoding: str = "onehot",
+        category_order: Mapping[str, Sequence[Any]] | None = None,
         search: Mapping[str, Sequence[Any]] | None = None,
         cv: int = 5,
         scoring: str | None = None,
@@ -146,6 +167,8 @@ class SklearnModelBuilder(ModelBuilder):
             categorical_features: See the class docstring.
             scale_numeric: Standardize numeric inputs. ``None`` uses the
                 preset default (on for ``knn``, ``mlp`` and ``linear``).
+            categorical_encoding: See the class docstring.
+            category_order: See the class docstring.
             search: Hyperparameter grid searched by cross-validation (see the
                 class docstring); it overrides the preset defaults and
                 ``hyperparameters`` of the same name.
@@ -159,8 +182,8 @@ class SklearnModelBuilder(ModelBuilder):
             An unfitted builder.
 
         Raises:
-            ValueError: If the preset, the problem type or a hyperparameter is
-                unknown, or ``cv`` is below 2.
+            ValueError: If the preset, the problem type, a hyperparameter or
+                ``categorical_encoding`` is unknown, or ``cv`` is below 2.
             TypeError: If ``rng`` is not a RandomGenerator, an integer or
                 ``None``.
         """
@@ -180,6 +203,8 @@ class SklearnModelBuilder(ModelBuilder):
             if scale_numeric is None
             else scale_numeric,
             scale_target=scales_target_by_default(preset, problem_type),
+            categorical_encoding=categorical_encoding,
+            category_order=category_order,
             search=search,
             cv=cv,
             scoring=scoring,
@@ -352,7 +377,7 @@ class SklearnModelBuilder(ModelBuilder):
 
         Args:
             X: Training features.
-            categorical: Columns to one-hot encode.
+            categorical: Columns to encode as categories.
 
         Returns:
             A column transformer with pandas output; unlisted columns pass
@@ -360,8 +385,7 @@ class SklearnModelBuilder(ModelBuilder):
         """
         transformers: list[tuple[str, Any, list[str]]] = []
         if categorical:
-            encoder = OneHotEncoder(handle_unknown="ignore", sparse_output=False)
-            transformers.append(("categorical", encoder, categorical))
+            transformers.append(("categorical", self._encoder(X, categorical), categorical))
         numeric = [
             str(column)
             for column in X.columns
@@ -374,6 +398,36 @@ class SklearnModelBuilder(ModelBuilder):
         )
         transformer.set_output(transform="pandas")
         return transformer
+
+    def _encoder(self, X: DataFrame, categorical: list[str]) -> Any:
+        """Return the one-hot or ordinal encoder of the categorical columns.
+
+        Raises:
+            ValueError: If ``category_order`` names a column that is not
+                encoded, or an order misses a category of the training data.
+        """
+        categories: str | list[list[Any]] = "auto"
+        if self._category_order:
+            unused = sorted(set(self._category_order) - set(categorical))
+            if unused:
+                raise ValueError(f"category_order names columns that are not categorical: {unused}")
+            categories = [self._column_categories(X, column) for column in categorical]
+        if self._categorical_encoding == "ordinal":
+            return OrdinalEncoder(
+                categories=categories, handle_unknown="use_encoded_value", unknown_value=-1
+            )
+        return OneHotEncoder(categories=categories, handle_unknown="ignore", sparse_output=False)
+
+    def _column_categories(self, X: DataFrame, column: str) -> list[Any]:
+        """Return the categories of one column: its ``category_order``, else sorted."""
+        observed = list(np.unique(X[column].dropna().to_numpy()))
+        order = self._category_order.get(column)
+        if order is None:
+            return observed
+        missing = [value for value in observed if value not in order]
+        if missing:
+            raise ValueError(f"category_order[{column!r}] misses the categories {missing}")
+        return order
 
     def _resolve_method(self, model: Any, problem_type: str) -> str:
         """Return the prediction method to use on the fitted model.

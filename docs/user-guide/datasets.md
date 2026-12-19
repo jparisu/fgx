@@ -48,6 +48,8 @@ The 12 features are `season`, `yr`, `mnth`, `holiday`, `weekday`, `workday`, `we
 and `season`, `holiday`, `workday` and `weather` hold text.
 Columns that leak the target (`casual`, `registered`, `cnt_2d_bfr`) are dropped;
 `BikeSharingDatasetAsset(raw=True)` keeps every column of the file.
+`features=[...]` keeps a subset, for example the 11 of Molnar's book, without `atemp`
+(a near copy of `temp`, with correlation 0.99).
 
 ### Penguins
 
@@ -177,6 +179,21 @@ builder = fgx.SklearnModelBuilder.from_preset(
 pipeline = fgx.DatasetPipeline(fgx.BikeSharingDatasetAsset(), builder, test_size=1 / 3, rng=0).fit()
 print(builder.best_params(), round(builder.cv_score(), 2), round(pipeline.test_score(), 2))
 # {'max_depth': None} 0.87 0.87
+```
+
+Text columns are one-hot encoded by default. `categorical_encoding="ordinal"` gives each category an
+integer code instead, which suits tree models; `category_order` sets the order of the codes:
+
+```python
+import fgx
+
+builder = fgx.SklearnModelBuilder.from_preset(
+    "random_forest",
+    "regression",
+    rng=0,
+    categorical_encoding="ordinal",
+    category_order={"weather": ["GOOD", "MISTY", "BAD"]},
+)
 ```
 
 Any other estimator works through `SklearnModelBuilder(estimator)`,

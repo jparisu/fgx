@@ -361,3 +361,72 @@ def test_search_needs_a_scikit_learn_estimator() -> None:
 
     with pytest.raises(TypeError, match="get_params"):
         SklearnModelBuilder(Plain(), search={"depth": [1]})
+
+
+# --- ordinal encoding and category order ---
+
+
+def _encoded(builder: SklearnModelBuilder, frame: pd.DataFrame) -> pd.DataFrame:
+    fitted = builder.model()
+    assert isinstance(fitted, Pipeline)
+    return fitted.named_steps["preprocess"].transform(frame)
+
+
+def test_ordinal_encoding_gives_one_integer_column_per_category_column() -> None:
+    frame, target = _mixed_frame()
+    builder = SklearnModelBuilder(
+        RandomForestClassifier(n_estimators=5, random_state=0), categorical_encoding="ordinal"
+    )
+
+    builder.fit(frame, target, problem_type="classification")
+
+    encoded = _encoded(builder, frame)
+    assert list(encoded.columns) == ["color", "size"]
+    assert encoded["color"].tolist()[:2] == [1.0, 0.0]  # sorted: blue = 0, red = 1
+    assert builder.prediction_callable()(frame).shape == (8, 2)
+
+
+def test_category_order_sets_the_ordinal_codes_and_unseen_values_get_minus_one() -> None:
+    frame, target = _mixed_frame()
+    builder = SklearnModelBuilder.from_preset(
+        "random_forest",
+        "classification",
+        rng=0,
+        categorical_encoding="ordinal",
+        category_order={"color": ["red", "blue"]},
+        search={"max_depth": [1, 2]},
+        cv=2,
+    )
+
+    builder.fit(frame, target, problem_type="classification")
+
+    encoded = _encoded(
+        builder, pd.DataFrame({"size": [1.0, 1.0, 1.0], "color": ["red", "blue", "green"]})
+    )
+    assert encoded["color"].tolist() == [0.0, 1.0, -1.0]
+    assert builder.best_params() is not None
+
+
+def test_one_hot_encoding_stays_the_default_edge_case() -> None:
+    frame, target = _mixed_frame()
+    builder = SklearnModelBuilder(LogisticRegression(), category_order={"color": ["red", "blue"]})
+
+    builder.fit(frame, target, problem_type="classification")
+
+    assert list(_encoded(builder, frame).columns) == ["color_red", "color_blue", "size"]
+
+
+@pytest.mark.parametrize(
+    ("options", "match"),
+    [
+        ({"categorical_encoding": "target"}, "categorical_encoding must be one of"),
+        ({"category_order": {"color": ["red"]}}, "misses the categories"),
+        ({"category_order": {"size": [1.0, 2.0]}}, "not categorical"),
+    ],
+)
+def test_invalid_categorical_encoding_options_raise(options: dict, match: str) -> None:
+    frame, target = _mixed_frame()
+    with pytest.raises(ValueError, match=match):
+        SklearnModelBuilder(LogisticRegression(), **options).fit(
+            frame, target, problem_type="classification"
+        )

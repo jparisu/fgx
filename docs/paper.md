@@ -48,14 +48,18 @@ Then each dataset has one cell that builds it, followed by one cell per figure.
 with `sample_scenario` of `fgx.datasetting.synthetic_scenarios`.
 They are the point clouds of the figures.
 
-**Real datasets.** The bike-sharing model predicts the daily rentals from the
-12 weather and calendar features of `BikeSharingDatasetAsset`;
-the penguins model predicts the species from the five features of `PenguinsDatasetAsset`.
-For every model, [`DatasetPipeline`][fgx.datasetting.DatasetPipeline.DatasetPipeline]
-keeps 2/3 of the rows for training and 1/3 for testing (stratified by species for the penguins),
-and `SklearnModelBuilder.from_preset(..., search=grid, cv=5)` picks the hyperparameters
+**Real datasets.** The bike-sharing models predict the daily rentals from the
+11 weather and calendar features of Molnar's book (`BikeSharingDatasetAsset(features=...)`);
+the penguins models predict the species from the five features of `PenguinsDatasetAsset`.
+[`DatasetPipeline`][fgx.datasetting.DatasetPipeline.DatasetPipeline]
+keeps 2/3 of the bike-sharing rows and 1/2 of the penguins (stratified by species) for training,
+and the rest for testing.
+`SklearnModelBuilder.from_preset(..., search=grid, cv=5)` picks the hyperparameters
 by a shuffled 5-fold cross-validated grid search on the training part,
 then refits the best model on it.
+The random forests read the text categories as integer codes
+(`categorical_encoding="ordinal"`, in the UCI order for bike sharing);
+the MLP and kNN models one-hot encode them.
 Each cell prints the chosen hyperparameters, the cross-validated score and the test score.
 The explanations use the test part.
 

@@ -25,8 +25,8 @@ It contains breaking changes with respect to 0.5.0; they are listed below.
   deployed to GitHub Pages.
 - Paper notebook: `tests/manual/lpdp_paper_experiments.ipynb` draws the eleven figures of the paper, one cell
   per dataset and per figure, after an imports cell and a constants cell. The bike-sharing and penguins models
-  pick their hyperparameters by 5-fold cross-validation on a 2/3 training split and are explained on the 1/3 test
-  split. `tests/manual/paper_requirements.txt` pins the environment that drew the PNG files in
+  pick their hyperparameters by 5-fold cross-validation on the training split (2/3 and 1/2) and are explained on
+  the test split. `tests/manual/paper_requirements.txt` pins the environment that drew the PNG files in
   `tests/manual/paper_figures/`. See "Reproducing the paper" in the docs.
 - `ExplanationGridPlot`: `cyclic_features`, `categorical_features` with the observed categories,
   `categorical_smoothing`, `grid_size`, `kernel`, `bandwidth_factor`, per-feature `localities`,
@@ -44,12 +44,13 @@ It contains breaking changes with respect to 0.5.0; they are listed below.
 - `ExplanationSummary.normalization_factor()`: the absolute normalization factor `K` of the paper.
 - Datasets: credits and licenses in every asset (`METADATA`, `DATASETS.md`), the paper's synthetic datasets
   (`SyntheticRegressionDatasetAsset`, `SyntheticClassificationDatasetAsset`), a dataset catalog
-  (`load_dataset`, `dataset_names`, `dataset_metadata`). `resources/rebuild_bike_sharing.py` rebuilds the bundled
-  bike-sharing file from the UCI original.
+  (`load_dataset`, `dataset_names`, `dataset_metadata`). `BikeSharingDatasetAsset(features=...)` keeps a subset
+  of the features. `resources/rebuild_bike_sharing.py` rebuilds the bundled bike-sharing file from the UCI original.
 - `DatasetPipeline`: seeded train/test split (stratified for classifiers, random with a warning when a class has
   a single row), missing-value handling (infinite values count as missing), scoring.
   `SklearnModelBuilder.from_preset` with random forest, gradient boosting, kNN, MLP and linear presets;
-  text columns are one-hot encoded inside the model. `search=` runs a cross-validated grid search
+  text columns are one-hot encoded inside the model, or coded as integers with
+  `categorical_encoding="ordinal"` (`category_order` sets the codes). `search=` runs a cross-validated grid search
   (`cv`, `scoring`, `n_jobs`), and `best_params()` and `cv_score()` report it.
 - `synthetic_scenarios.sample_scenario` draws the toy datasets of the paper; drawn in the paper's order from one
   generator with seed 2, they are the point clouds of its figures.

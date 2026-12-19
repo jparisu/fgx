@@ -97,7 +97,7 @@ def test_first_code_cells_hold_the_imports_then_the_constants() -> None:
         for target in node.targets
         if isinstance(target, ast.Name)
     }
-    assert {"SEED", "OUTPUT_DIR", "TEST_SIZE", "CV_FOLDS", "N_SAMPLES"} <= assigned
+    assert {"SEED", "OUTPUT_DIR", "CV_FOLDS", "N_SAMPLES", "BIKES_TEST_SIZE"} <= assigned
     assert not any(isinstance(node, ast.FunctionDef | ast.Import) for node in constants.body)
 
 
@@ -113,20 +113,29 @@ def test_every_figure_is_saved_once_with_its_paper_name_and_shown() -> None:
     assert all("plot.show()" in source for source in figure_cells)
 
 
-def test_real_data_models_are_searched_by_cv_on_a_two_thirds_split(
+def test_real_data_models_are_searched_by_cv_with_their_split_and_encoding(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.chdir(tmp_path)
     constants = _constants()
     model_cells = [source for source in _code_cells() if "SklearnModelBuilder" in source]
 
-    assert constants["TEST_SIZE"] == pytest.approx(1 / 3)
+    assert constants["BIKES_TEST_SIZE"] == pytest.approx(1 / 3)
+    assert constants["PENGUINS_TEST_SIZE"] == pytest.approx(1 / 2)
     assert constants["CV_FOLDS"] == 5
+    assert constants["ENCODING"] == {"random_forest": "ordinal", "mlp": "onehot", "knn": "onehot"}
+    assert len(constants["BIKES_MODEL_FEATURES"]) == 11
+    assert "atemp" not in constants["BIKES_MODEL_FEATURES"]
     assert len(model_cells) == 6
     for source in model_cells:
-        assert "search=" in source and "cv=CV_FOLDS" in source
-        assert "test_size=TEST_SIZE" in source and "rng=SEED" in source
+        assert "search=" in source and "cv=CV_FOLDS" in source and "rng=SEED" in source
+        assert "categorical_encoding=ENCODING[" in source
         assert 'base_configuration("test")' in source
+    bikes, penguins = model_cells[:3], model_cells[3:]
+    assert all("test_size=BIKES_TEST_SIZE" in source for source in bikes)
+    assert all("category_order=BIKES_CATEGORY_ORDER" in source for source in bikes)
+    assert all("test_size=PENGUINS_TEST_SIZE" in source for source in penguins)
+    assert any("BikeSharingDatasetAsset(features=BIKES_MODEL_FEATURES)" in s for s in _code_cells())
 
 
 def test_every_code_cell_compiles() -> None:

@@ -125,3 +125,51 @@ def test_bike_sharing_rejects_derived_column_as_target_without_raw() -> None:
 def test_bike_sharing_raw_raises_for_unknown_target_column() -> None:
     with pytest.raises(ValueError, match="target_column"):
         BikeSharingDatasetAsset(target_column="unknown_target", raw=True)
+
+
+_MOLNAR_FEATURES = [
+    "season",
+    "yr",
+    "mnth",
+    "holiday",
+    "weekday",
+    "workday",
+    "weather",
+    "temp",
+    "hum",
+    "windspeed",
+    "days_since_2011",
+]
+
+
+def test_bike_sharing_keeps_the_chosen_features_in_their_order() -> None:
+    asset = BikeSharingDatasetAsset(features=_MOLNAR_FEATURES)
+
+    frame = asset.feature_dataframe()
+
+    assert list(frame.columns) == _MOLNAR_FEATURES
+    assert frame["mnth"].tolist()[:3] == [1, 1, 1]
+    assert "atemp" not in asset.metadata().cyclic_features
+
+
+def test_bike_sharing_feature_subset_without_calendar_codes_edge_case() -> None:
+    asset = BikeSharingDatasetAsset(features=["temp", "hum"])
+
+    assert list(asset.feature_dataframe().columns) == ["temp", "hum"]
+    assert asset.metadata().cyclic_features == {}
+    assert asset.metadata().categorical_features == ()
+
+
+@pytest.mark.parametrize(
+    ("options", "match"),
+    [
+        ({"features": ["temp", "casual"]}, "features must name columns"),
+        ({"features": []}, "features must name columns"),
+        ({"features": ["temp"], "raw": True}, "raw=True"),
+    ],
+)
+def test_bike_sharing_rejects_unknown_empty_or_raw_feature_choices(
+    options: dict[str, object], match: str
+) -> None:
+    with pytest.raises(ValueError, match=match):
+        BikeSharingDatasetAsset(**options)  # type: ignore[arg-type]

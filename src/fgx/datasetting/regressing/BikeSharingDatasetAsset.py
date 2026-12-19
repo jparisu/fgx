@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import ClassVar
 
 from pandas import DataFrame, Series
@@ -29,7 +30,7 @@ class BikeSharingDatasetAsset(RegressionDatasetAsset):
 
     - the target is ``cnt`` (daily rentals);
     - the features are the 12 weather and calendar columns in
-      :attr:`DEFAULT_FEATURES`;
+      :attr:`DEFAULT_FEATURES`, or the subset given in ``features``;
     - :attr:`EXCLUDED_COLUMNS` are dropped: ``casual`` and ``registered`` add
       up exactly to ``cnt`` and ``cnt_2d_bfr`` is ``cnt`` two days earlier, so
       all three leak the target; ``instant`` is a row identifier and
@@ -47,9 +48,14 @@ class BikeSharingDatasetAsset(RegressionDatasetAsset):
             ``"cnt"``, ``"casual"`` or ``"registered"``; with ``raw`` it can
             be any column of the file.
         raw: Return the columns of the CSV file as they are.
+        features: Columns of :attr:`DEFAULT_FEATURES` to keep, in this order,
+            e.g. without ``atemp``, the near copy of ``temp``. ``None`` keeps
+            all 12. Not used with ``raw``.
 
     Raises:
-        ValueError: If ``target_column`` is not allowed.
+        ValueError: If ``target_column`` is not allowed, ``features`` is empty
+            or names a column outside :attr:`DEFAULT_FEATURES`, or ``features``
+            is given with ``raw``.
     """
 
     DEFAULT_FEATURES: ClassVar[tuple[str, ...]] = (
@@ -107,8 +113,17 @@ class BikeSharingDatasetAsset(RegressionDatasetAsset):
         cyclic_features={"mnth": 12.0, "weekday": 7.0},
     )
 
-    def __init__(self, target_column: str = "cnt", *, raw: bool = False) -> None:
+    def __init__(
+        self,
+        target_column: str = "cnt",
+        *,
+        raw: bool = False,
+        features: Sequence[str] | None = None,
+    ) -> None:
         """Initialize the asset (see the class docstring)."""
+        if raw and features is not None:
+            raise ValueError("features cannot be combined with raw=True")
+        selected = self._selected_features(features)
         dataframe = read_bundled_csv(_FILENAME)
         if raw:
             if target_column not in dataframe.columns:
@@ -120,7 +135,7 @@ class BikeSharingDatasetAsset(RegressionDatasetAsset):
                     f"Unknown target_column '{target_column}': choose one of {self.TARGETS}, "
                     "or pass raw=True to use any column of the file"
                 )
-            feature_data = _prepare_features(dataframe, list(self.DEFAULT_FEATURES))
+            feature_data = _prepare_features(dataframe, selected)
 
         super().__init__(
             feature_data=feature_data,
@@ -129,9 +144,22 @@ class BikeSharingDatasetAsset(RegressionDatasetAsset):
             dataset_name="bike_sharing",
         )
 
+    @classmethod
+    def _selected_features(cls, features: Sequence[str] | None) -> list[str]:
+        """Return the feature columns to keep, checked against :attr:`DEFAULT_FEATURES`."""
+        if features is None:
+            return list(cls.DEFAULT_FEATURES)
+        selected = [features] if isinstance(features, str) else list(features)
+        unknown = [name for name in selected if name not in cls.DEFAULT_FEATURES]
+        if not selected or unknown:
+            raise ValueError(
+                f"features must name columns of {list(cls.DEFAULT_FEATURES)}; got {selected!r}"
+            )
+        return selected
+
 
 def _prepare_features(dataframe: DataFrame, features: list[str]) -> DataFrame:
-    """Select the default features and encode the month and weekday labels.
+    """Select the features and encode the month and weekday labels (when kept).
 
     Args:
         dataframe: Raw CSV contents.
@@ -142,8 +170,10 @@ def _prepare_features(dataframe: DataFrame, features: list[str]) -> DataFrame:
         ``0..6``.
     """
     prepared = dataframe[features].copy()
-    prepared["mnth"] = _encode_labels(prepared["mnth"], _MONTHS, first_code=1)
-    prepared["weekday"] = _encode_labels(prepared["weekday"], _WEEKDAYS, first_code=0)
+    if "mnth" in prepared.columns:
+        prepared["mnth"] = _encode_labels(prepared["mnth"], _MONTHS, first_code=1)
+    if "weekday" in prepared.columns:
+        prepared["weekday"] = _encode_labels(prepared["weekday"], _WEEKDAYS, first_code=0)
     return prepared
 
 
