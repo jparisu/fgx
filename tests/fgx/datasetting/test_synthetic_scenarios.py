@@ -117,7 +117,8 @@ def test_paper_sequence_gives_the_published_point_clouds() -> None:
     }
     for name, (first_x1, sum_x1, sum_x2) in published.items():
         frame = frames[name]
-        assert frame["x1"].to_numpy()[:2].tolist() == first_x1
+        # The last bit of a float may differ between platforms and NumPy builds.
+        assert frame["x1"].to_numpy()[:2].tolist() == pytest.approx(first_x1, abs=1e-12)
         assert float(frame["x1"].sum()) == pytest.approx(sum_x1, abs=1e-9)
         assert float(frame["x2"].sum()) == pytest.approx(sum_x2, abs=1e-9)
 
