@@ -82,6 +82,7 @@ plot.save("bike_sharing.png")
 - [Command line](cli.md): `fgx plot` explains a bundled dataset or a CSV file without writing Python.
 - [Web app](web-app.md): try fgx in the browser, with nothing to install.
 - [API reference](api/index.md): every public class and function.
+- [How fgx is built](https://jparisu.github.io/fgx/devs/): the developer pages, with the code structure, diagrams and examples.
 
 ## Paper
 
