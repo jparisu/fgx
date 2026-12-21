@@ -47,6 +47,13 @@ The `make` targets run the tools of `.venv`; `make help` lists them.
 5. Add an entry to `CHANGELOG.md` under "Unreleased".
 6. Make sure `make precommit` and `make test` pass.
 
+Every pull request gets previews for review:
+
+- **Documentation:** Read the Docs builds the docs of the pull request; its check links to them.
+- **Web app:** the same preview serves the web app, built from the pull request, at `/app/`.
+- **Artifacts:** the CI workflow uploads the wheel and the sdist (`dist`) and the built docs (`docs-site`);
+  the "Web app" workflow uploads the app (`web-app`) and lists the preview links in its run summary.
+
 ## Project layout
 
 | Path | Content |

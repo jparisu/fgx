@@ -2,25 +2,36 @@ name: Web app
 
 # Builds the fgx wheel, puts it next to the static app in web/ and publishes
 # web/ to GitHub Pages (https://jparisu.github.io/fgx/).
+# On a pull request it only builds: the app is uploaded as the "web-app"
+# artifact, and Read the Docs serves it in the documentation preview, at /app/
+# (see .readthedocs.yaml).
 
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
+# Deployments run one at a time and are never cancelled. Pull request builds
+# use their own group, so they never cancel a pending deployment.
 concurrency:
-  group: pages
-  cancel-in-progress: false
+  group: ${{ github.event_name == 'pull_request' && format('pages-preview-{0}', github.ref) || 'pages' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Read the Docs project slug, for the preview links of a pull request.
+  RTD_PROJECT: fgx
 
 jobs:
   build:
     name: Build the web app
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -50,14 +61,45 @@ jobs:
             "$wheel" web/wheels/manifest.json
           cat web/wheels/manifest.json
       - uses: actions/configure-pages@v5
+        if: github.event_name != 'pull_request'
       - uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'pull_request'
         with:
           path: web
+      - name: Upload the web app for review
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-app
+          path: web/
+      - name: Write the review links
+        if: github.event_name == 'pull_request'
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          preview="https://${RTD_PROJECT}--${PR_NUMBER}.org.readthedocs.build/en/${PR_NUMBER}/"
+          {
+            echo "### Review links"
+            echo
+            echo "- Documentation preview: ${preview}"
+            echo "- Web app preview: ${preview}app/"
+            echo
+            echo "Read the Docs builds both from this pull request; its check on the pull request"
+            echo "links to the build. The \`web-app\` artifact of this run holds the same app:"
+            echo "unzip it and run \`python -m http.server 8000 --directory <folder>\`,"
+            echo "then open http://localhost:8000. The CI workflow uploads the wheel and the"
+            echo "sdist (\`dist\`) and the built documentation (\`docs-site\`)."
+          } >> "$GITHUB_STEP_SUMMARY"
 
   deploy:
     name: Deploy to GitHub Pages
+    if: github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

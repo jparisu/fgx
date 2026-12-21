@@ -67,6 +67,11 @@ runs the tests, builds the wheel, writes `web/wheels/manifest.json` and
 publishes `web/` to GitHub Pages. In the repository settings, Pages must use
 "GitHub Actions" as its source.
 
+On a pull request, the same workflow builds the app without deploying it and
+uploads it as the `web-app` artifact. Read the Docs also serves it, with a
+wheel built from the pull request, at `/app/` of the documentation preview
+(`.readthedocs.yaml`). The workflow's run summary links both previews.
+
 ## Update Pyodide
 
 The version is the `PYODIDE_VERSION` constant at the top of `js/worker.js`, and

@@ -5,6 +5,24 @@ build:
   os: ubuntu-24.04
   tools:
     python: "3.12"
+  jobs:
+    # A pull request preview also serves the web app at /app/, with a wheel
+    # built from the pull request, so reviewers can try both. Other versions
+    # build the documentation only: the live app is on GitHub Pages
+    # (.github/workflows/pages.yml builds it the same way).
+    post_build:
+      - |
+        if [ "$READTHEDOCS_VERSION_TYPE" = "external" ]; then
+          set -e
+          app="$READTHEDOCS_OUTPUT/html/app"
+          mkdir -p "$app"
+          cp -R web/. "$app/"
+          python -m pip install build
+          python -m build --wheel --outdir "$app/wheels"
+          wheel="$(cd "$app/wheels" && ls fgx-*.whl)"
+          printf '{"wheel": "%s"}\n' "$wheel" > "$app/wheels/manifest.json"
+          cat "$app/wheels/manifest.json"
+        fi
 
 python:
   install:
