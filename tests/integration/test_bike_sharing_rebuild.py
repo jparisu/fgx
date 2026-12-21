@@ -1,4 +1,4 @@
-"""Integration tests: ``resources/rebuild_bike_sharing.py`` rebuilds the bundled file.
+"""Integration tests: ``apps/rebuild_bike_sharing.py`` rebuilds the bundled file.
 
 The UCI ``day.csv`` file is not shipped, so the tests build a UCI-style copy by
 inverting the bundled file: UCI codes for the labels and, for each measure, the
@@ -17,10 +17,10 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-# ``resources`` is not installed with fgx: import the script from the repository.
-_RESOURCES = Path(__file__).resolve().parents[2] / "resources"
-if str(_RESOURCES) not in sys.path:
-    sys.path.insert(0, str(_RESOURCES))
+# ``apps`` is not installed with fgx: import the script from the repository.
+_APPS = Path(__file__).resolve().parents[2] / "apps"
+if str(_APPS) not in sys.path:
+    sys.path.insert(0, str(_APPS))
 
 import rebuild_bike_sharing as rebuilding  # noqa: E402
 

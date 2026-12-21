@@ -1,0 +1,133 @@
+"use strict";
+
+/* Home, the explanation flow, and the intro of the Library page. */
+(function () {
+  const ui = FGX.ui;
+
+  FGX.add({
+    id: "",
+    title: "fgx for developers",
+    kicker: "fgx",
+    lead: "The developer documentation of fgx: what each part of the code and the repository does, why it exists and how the parts fit together, from the maths up to the web app.",
+    main:
+      "<p>fgx explains how a model's prediction responds to one feature. It draws the PDP, ICE curves, the binned m-PDP " +
+      "and the kernel-based l-PDP, which averages only realistic points.</p>" +
+      `<img src="${ui.assetUrl("docs/images/example_bike_sharing.png")}" alt="PDP, m-PDP and l-PDP of three bike-sharing features" class="hero">`,
+    childrenTitle: "Start here",
+    sections: [
+      {
+        title: "How to read these pages",
+        html:
+          "<ul>" +
+          "<li><b>← →</b> previous / next page · <b>↑</b> parent · <b>↓</b> first page inside · <b>t</b> tree · <b>/</b> search.</li>" +
+          "<li>Every Library page starts with its graph. Hover or click a box or an arrow: its details show in the panel on the right. " +
+          "<b>+</b> looks inside a part, <b>−</b> closes it, <b>↗</b> opens its page. The small namespace above each name links to its parents; the underlined name is the page you are on.</li>" +
+          "<li>Library pages come from the code: the description is the docstring, the API table lists the public names. They are always up to date.</li>" +
+          "</ul>",
+      },
+    ],
+  });
+
+  /* ---------------- the explanation flow ---------------- */
+
+  const STEPS = [
+    {
+      title: "Data and model",
+      where: "datasetting",
+      text: "A dataset and a fitted model. <code>DatasetPipeline</code> loads a bundled dataset, splits it and fits a model built by <code>SklearnModelBuilder</code>. Any function that maps a DataFrame to predictions works too.",
+      pages: ["src/datasetting/DatasetPipeline", "src/datasetting/modeling/SklearnModelBuilder"],
+    },
+    {
+      title: "Base configuration",
+      where: "coring.configuring.basing",
+      text: "The prediction function and the reference data, in one object: <code>RegressionBaseConfiguration</code>, or <code>ClassificationBaseConfiguration</code> for class probabilities.",
+      pages: ["src/coring/configuring/basing/RegressionBaseConfiguration", "src/coring/configuring/basing/ClassificationBaseConfiguration"],
+    },
+    {
+      title: "What to study",
+      where: "coring.configuring.featuring",
+      text: "One <code>FeatureConfiguration</code> per studied feature: the feature and the values to try.",
+      pages: ["src/coring/configuring/featuring/FeatureConfiguration"],
+    },
+    {
+      title: "The grid",
+      where: "coring.configuring",
+      text: "<code>ConfigurationContext</code> joins both into a virtual dataset: every reference row with every value to try. A <code>Grid</code> indexes it, one axis per feature plus <code>\"dataset_index\"</code>.",
+      pages: ["src/coring/configuring/ConfigurationContext", "src/mathing/dataholding/Grid"],
+    },
+    {
+      title: "Predictions",
+      where: "coring",
+      text: "<code>PredictionContext</code> runs the model on the virtual dataset once and keeps the predictions as a <code>HyperPlane</code> over the grid.",
+      pages: ["src/coring/PredictionContext", "src/mathing/dataholding/HyperPlane"],
+    },
+    {
+      title: "Localities",
+      where: "coring · mathing.localiting",
+      text: "<code>LocalityContext</code> weighs every virtual point by how realistic it is: how close it stays to the real row, with a kernel or with bins.",
+      pages: ["src/coring/LocalityContext", "src/mathing/localiting"],
+    },
+    {
+      title: "Explanation",
+      where: "coring · coring.summarizing",
+      text: "<code>ExplanationContext</code> holds the three contexts. <code>FGXplanation</code> bundles predictions and weights; <code>ExplanationSummary</code> turns them into series along a feature: weighted means and spreads.",
+      pages: ["src/coring/ExplanationContext", "src/coring/FGXplanation", "src/coring/summarizing/ExplanationSummary"],
+    },
+    {
+      title: "Figure",
+      where: "explaining · visualizing",
+      text: "<code>ExplanationGridPlot</code> draws one row per technique (PDP, l-PDP, m-PDP, …) and one column per feature. The techniques live in <code>explaining.techniquing</code>; <code>visualizing</code> draws with matplotlib or plotly.",
+      pages: ["src/explaining/ExplanationGridPlot", "src/explaining/techniquing", "src/visualizing"],
+    },
+  ];
+
+  FGX.add({
+    id: "flow",
+    title: "How an explanation is made",
+    kicker: "overview",
+    lead: "The path from a dataset and a fitted model to a figure, in eight steps. Each step names the classes that do it and links to their pages.",
+    mainTitle: "Steps",
+    mount: (el) => FGX.widgets.flowStepper(el, STEPS),
+    sections: [
+      {
+        title: "The same flow in code",
+        open: true,
+        html: () =>
+          ui.code(
+            `import fgx
+
+# 1. Data and model
+dataset = fgx.BikeSharingDatasetAsset()
+builder = fgx.SklearnModelBuilder.from_preset("random_forest", "regression", rng=0)
+pipeline = fgx.DatasetPipeline(dataset, builder, test_size=1 / 3, rng=0).fit()
+
+# 2. Base configuration, then the contexts of steps 4 to 7
+base = pipeline.base_configuration()
+context = fgx.ExplanationContext(fgx.ConfigurationContext(base))
+
+# 3. The features to study, and 8. the figure
+plot = fgx.ExplanationGridPlot(context, ["temp", "hum", "mnth"], cyclic_features={"mnth": 12})
+plot.save("bike_sharing.png")`,
+            { file: "README.md" }
+          ),
+      },
+      {
+        title: "Shortcuts",
+        html:
+          "<ul><li>" + ui.slide("src/applying", "<code>applying</code>") + " runs the whole flow from one <code>ApplicationConfiguration</code>; the web app calls it.</li>" +
+          "<li>" + ui.slide("src/commanding", "<code>commanding</code>") + " exposes it as <code>fgx plot</code>.</li></ul>",
+      },
+    ],
+  });
+
+  /* ---------------- library intro ---------------- */
+
+  FGX.page("src", {
+    title: "Library",
+    kicker: "src/fgx",
+    lead: "The fgx package: the code that turns a fitted model and its data into PDP, ICE, m-PDP and l-PDP explanations and their figures. It is built in layers, from the maths at the bottom to the one-call entry points at the top.",
+    main:
+      "<p>Modules are layered: a module only imports the ones below it. <code>mathing</code> and <code>utilizing</code> are the foundations; " +
+      "<code>explaining</code>, <code>applying</code> and <code>commanding</code> are the entry points.</p>",
+  });
+})();

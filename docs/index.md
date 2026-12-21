@@ -21,27 +21,48 @@ The curve follows the data, the shaded band shows how much the predictions sprea
 and the line gets thinner where few rows support it.
 With an infinitely wide kernel, l-PDP is the PDP.
 
-![PDP and l-PDP of a random forest on the bike-sharing data. PDP is flat over the months; l-PDP shows the winter drop.](images/index_bike_sharing.png)
+![PDP, m-PDP and l-PDP of a random forest on the bike-sharing data. PDP is flat over the months; m-PDP and l-PDP show the winter drop.](images/example_bike_sharing.png)
 
-*PDP (top) and l-PDP with one and two standard deviations (middle) of a random forest
-trained on the bike-sharing data. The bottom row is the distribution of each feature,
-with the normalization factor of l-PDP as a green curve.
-Month is cyclic, so December and January are neighbors.*
-
-The figure takes a few lines:
+*PDP (top), m-PDP (second) and l-PDP with one and two standard deviations (third) of a random forest
+trained on the bike-sharing data, explained on its test rows (grey points).
+m-PDP averages only the rows whose value falls in the same bin.
+The bottom row is the distriThe code of the figure:
 
 ```python
+import numpy as np
+
 import fgx
 
-dataset = fgx.BikeSharingDatasetAsset()
+features = ["season", "yr", "mnth", "holiday", "weekday", "workday", "weather",
+            "temp", "hum", "windspeed", "days_since_2011"]
+dataset = fgx.BikeSharingDatasetAsset(features=features)
 builder = fgx.SklearnModelBuilder.from_preset("random_forest", "regression", rng=0)
 pipeline = fgx.DatasetPipeline(dataset, builder, test_size=1 / 3, rng=0).fit()
 
-context = fgx.ExplanationContext(fgx.ConfigurationContext(pipeline.base_configuration()))
+# Month is cyclic: December and January are one month apart.
+month = fgx.NumericalFeatureConfiguration("mnth", np.arange(1, 13, dtype=float), period=12)
+base = pipeline.base_configuration("test")
+context = fgx.ExplanationContext(fgx.ConfigurationContext(base, [month]))
+
+points = {"show_points": True}
 plot = fgx.ExplanationGridPlot(
     context,
     ["temp", "hum", "mnth"],
-    techniques=["PDP", "l-PDP-std"],
+    techniques=[("PDP", points), ("m-PDP", points), ("l-PDP-std", points)],
+    distribution_pdf=True,
+    feature_bins={"mnth": 12},
+    grid_size=120,
+    shared_y="all",
+    legend_cell=None,
+    width=12.0,
+    height=8.8,
+    axis_font_size=13,
+    axis_labels={"l-PDP-std": "l-PDP ± std"},
+    feature_ticks={"mnth": {2: "Feb", 5: "May", 8: "Aug", 11: "Nov"}},
+)
+plot.save("bike_sharing.png")
+```
+PDP-std"],
     cyclic_features={"mnth": 12},
     distribution_reliability=True,
 )

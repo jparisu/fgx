@@ -21,13 +21,21 @@ It contains breaking changes with respect to 0.5.0; they are listed below.
   and an equivalent standalone Python script. `fgx.applying.json_api` is its JSON interface.
 - `fgx` command line: `fgx plot` (bundled dataset or CSV file to PNG, SVG, PDF or HTML, `--print-code`),
   `fgx datasets` (with credits), `fgx trim-borders` and `python -m fgx`.
-- Web app (`web/`): runs fgx in the browser with Pyodide on a bundled dataset or an uploaded CSV file;
-  deployed to GitHub Pages.
-- Paper notebook: `tests/manual/lpdp_paper_experiments.ipynb` draws the eleven figures of the paper, one cell
+- Site on GitHub Pages: a landing page (`web/`) that links two parts, each of which also works alone.
+  Experiments (`apps/experiments/`, at `/experiments/`) is the web app: it runs fgx in the browser with
+  Pyodide on a bundled dataset or an uploaded CSV file. Devs (`devs/documentation/`, at `/devs/`) are the
+  developer pages: one page per module, class and function module, generated from the code (docstrings,
+  public API, imports), an interactive graph of the whole project, the class and sequence diagrams, the
+  path from data to figure, and how to set up, test and ship a change.
+- `examples/`: runnable examples that mirror `src/` (`<Class>__example.py` and `<package>__example.py`, one
+  per class, function module or package), and the data of the interactive figures of the
+  developer pages, computed with fgx (`<package>__figures.py`). `make examples` runs them; CI and the GitHub
+  Pages build run them too, so a broken example fails the build.
+- Paper notebook: `resources/lpdp_paper_experiments.ipynb` draws the eleven figures of the paper, one cell
   per dataset and per figure, after an imports cell and a constants cell. The bike-sharing and penguins models
   pick their hyperparameters by 5-fold cross-validation on the training split (2/3 and 1/2) and are explained on
-  the test split. `tests/manual/paper_requirements.txt` pins the environment that drew the PNG files in
-  `tests/manual/paper_figures/`. See "Reproducing the paper" in the docs.
+  the test split. `resources/paper_requirements.txt` pins the environment that drew the PNG files in
+  `resources/paper_figures/`. See "Reproducing the paper" in the docs.
 - `ExplanationGridPlot`: `cyclic_features`, `categorical_features` with the observed categories,
   `categorical_smoothing`, `grid_size`, `kernel`, `bandwidth_factor`, per-feature `localities`,
   `panel_labels`, `column_titles`, `legend_cell`, `reliability_units`, `to_bytes()`, `figure` and `close()`.
@@ -45,7 +53,7 @@ It contains breaking changes with respect to 0.5.0; they are listed below.
 - Datasets: credits and licenses in every asset (`METADATA`, `DATASETS.md`), the paper's synthetic datasets
   (`SyntheticRegressionDatasetAsset`, `SyntheticClassificationDatasetAsset`), a dataset catalog
   (`load_dataset`, `dataset_names`, `dataset_metadata`). `BikeSharingDatasetAsset(features=...)` keeps a subset
-  of the features. `resources/rebuild_bike_sharing.py` rebuilds the bundled bike-sharing file from the UCI original.
+  of the features. `apps/rebuild_bike_sharing.py` rebuilds the bundled bike-sharing file from the UCI original.
 - `DatasetPipeline`: seeded train/test split (stratified for classifiers, random with a warning when a class has
   a single row), missing-value handling (infinite values count as missing), scoring.
   `SklearnModelBuilder.from_preset` with random forest, gradient boosting, kNN, MLP and linear presets;
@@ -119,6 +127,10 @@ Every change in this section is breaking with respect to 0.5.0.
 
 - The top-level `apps` package from the wheel; the command line lives in `fgx.commanding`
   (`apps/fgx_cli.py` and `apps/trim_white_borders.py` are gone). `apps/` keeps runnable scripts only.
+- The validation suite app: `apps/run_validation.py`, its notebook `apps/notebooks/validation_suite_example.ipynb`
+  and `resources/validation_suite_example.md`. The `fgx.validating` module stays.
+- `resources/run_script.py`: `make install` puts the checkout on the path. `resources/` now holds the paper
+  notebook only.
 
 ## 0.5.0 - 2026-07-02
 

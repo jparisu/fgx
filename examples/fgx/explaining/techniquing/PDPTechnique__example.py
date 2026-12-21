@@ -1,0 +1,26 @@
+"""The PDP over its ICE curves: every row moved to every value, all weighing the same."""
+
+import matplotlib.pyplot as plt
+
+from fgx.coring import ExplanationContext
+from fgx.coring.configuring import ConfigurationContext
+from fgx.coring.configuring.basing import RegressionBaseConfiguration
+from fgx.coring.configuring.featuring import NumericalFeatureConfiguration
+from fgx.coring.summarizing import ExplanationSummary
+from fgx.datasetting import SyntheticRegressionDatasetAsset
+from fgx.datasetting.synthetic_scenarios import toy_regression_model
+from fgx.explaining.techniquing import PDPTechnique, RenderRequest
+from fgx.visualizing.elementing.canvasing import MatplotlibCanvas
+
+data = SyntheticRegressionDatasetAsset("correlation", n=300, rng=0).feature_dataframe()
+base = RegressionBaseConfiguration(toy_regression_model, data)
+x1 = NumericalFeatureConfiguration.from_default(data, "x1")
+context = ExplanationContext(ConfigurationContext(base, [x1]))
+
+technique = PDPTechnique()
+print("locality:", technique.locality_name())
+summary = ExplanationSummary(context.generate(technique.locality_name()), "x1")
+_, ax = plt.subplots(figsize=(4.8, 3.0), layout="constrained")
+canvas = MatplotlibCanvas(ax)
+technique.render(RenderRequest(summary=summary), canvas, "matplotlib")
+canvas.save("pdp.png")

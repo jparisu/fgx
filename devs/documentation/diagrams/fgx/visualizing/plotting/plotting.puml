@@ -1,0 +1,57 @@
+@startuml plotting
+
+skinparam classAttributeIconSize 0
+
+package "fgx.mathing" {
+    class HyperPlane
+    class Distribution
+}
+
+package "fgx.visualizing.elementing" {
+    abstract class DataPlotter
+    class Line
+    class LineBundle
+    class Area
+    class WeightedOpacityLine
+    class Scatter
+    class Histogram
+}
+
+package "fgx.visualizing.plotting" {
+    class LinePlot
+    class MultiLinePlot
+    class LineCloudPlot
+    class WeightedLinePlot
+    class BandPlot
+    class DistributionPlot
+    class RugPlot
+    class ScatterPlot
+
+    DataPlotter <|-- LinePlot
+    DataPlotter <|-- MultiLinePlot
+    DataPlotter <|-- LineCloudPlot
+    DataPlotter <|-- WeightedLinePlot
+    DataPlotter <|-- BandPlot
+    DataPlotter <|-- DistributionPlot
+    DataPlotter <|-- RugPlot
+    DataPlotter <|-- ScatterPlot
+}
+
+LinePlot ..> Line : builds
+MultiLinePlot ..> Line : builds many
+LineCloudPlot ..> LineBundle : builds
+WeightedLinePlot ..> WeightedOpacityLine : builds
+BandPlot ..> Area : builds
+DistributionPlot ..> Histogram : builds
+ScatterPlot ..> Scatter : builds
+
+LinePlot ..> HyperPlane : from_hyperplane
+DistributionPlot ..> Distribution : from_distribution
+
+note bottom of DistributionPlot
+  Domain-agnostic math -> visual bridge.
+  Plain-array constructors + optional
+  math-object factories. No coring / explaining.
+end note
+
+@enduml

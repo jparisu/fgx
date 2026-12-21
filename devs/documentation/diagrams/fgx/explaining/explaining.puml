@@ -1,0 +1,85 @@
+@startuml explaining
+
+skinparam classAttributeIconSize 0
+
+package "fgx.coring" {
+    class ExplanationContext
+    class FGXplanation
+}
+
+package "fgx.coring.summarizing" {
+    class ExplanationSummary
+}
+
+package "fgx.visualizing.plotting" {
+    class LinePlot
+    class BandPlot
+    class WeightedLinePlot
+    class ScatterPlot
+    class DistributionPlot
+    class RugPlot
+}
+
+package "fgx.visualizing.composing" {
+    class PanelGrid
+    abstract class FigureBuilder
+}
+
+package "fgx.explaining.binding" {
+    abstract class PlotDimension
+    class TechniqueDimension
+    class FeatureDimension
+    class DatasetDimension
+    class GridBinding
+    PlotDimension <|-- TechniqueDimension
+    PlotDimension <|-- FeatureDimension
+    PlotDimension <|-- DatasetDimension
+    GridBinding o--> PlotDimension : row + col
+}
+
+package "fgx.explaining.techniquing" {
+    abstract class Technique {
+        + locality_name() : str
+        + default_params() : dict
+        + render(summary, canvas, backend, params)
+    }
+    class PDPTechnique
+    class LocalPDPTechnique
+    class MarginalPDPTechnique
+    class RawDataTechnique
+    class TechniqueRegistry
+    Technique <|-- PDPTechnique
+    Technique <|-- LocalPDPTechnique
+    Technique <|-- MarginalPDPTechnique
+    Technique <|-- RawDataTechnique
+    TechniqueRegistry o--> Technique
+}
+
+package "fgx.explaining" {
+    class ExplanationGridPlot {
+        + save(path)
+        + show()
+    }
+    class FeatureDistributionBox
+}
+
+ExplanationGridPlot --> GridBinding : uses
+ExplanationGridPlot --> TechniqueRegistry : resolves names
+ExplanationGridPlot --> FigureBuilder : builds grid
+ExplanationGridPlot --> PanelGrid : renders into
+ExplanationGridPlot --> ExplanationContext : generates
+ExplanationGridPlot ..> FGXplanation : consumes
+ExplanationGridPlot --> ExplanationSummary : per cell
+ExplanationGridPlot --> FeatureDistributionBox : per column
+Technique ..> ExplanationSummary : reads
+Technique ..> LinePlot : draws via plotting
+Technique ..> BandPlot : draws via plotting
+FeatureDistributionBox ..> DistributionPlot : draws via plotting
+
+note bottom of ExplanationGridPlot
+  Top-level facade (fgx.explaining).
+  Where domain meets visualization;
+  reuses visualizing.plotting for all drawing.
+end note
+
+@enduml

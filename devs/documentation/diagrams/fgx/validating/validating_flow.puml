@@ -1,0 +1,34 @@
+@startuml validating_flow
+title ValidationRunner.run — one ValidationConfiguration
+
+participant ValidationRunner
+participant "ConfigurationContext\n(per fold)" as CC
+participant "BaseConfiguration\n(train fold)" as BC
+participant Locality
+participant Report
+
+ValidationRunner -> ValidationRunner : split dataset into k folds\n(k=-1 → LOO; k-fold rows permuted with\nresolve_rng(configuration.rng) when shuffle)
+
+loop for each fold (train_indices, test_indices)
+
+    ValidationRunner -> CC : new(BaseConfiguration(train_subset),\nFeatureConfigurations(features_to_study))
+    ValidationRunner -> CC : virtual_dataframe()
+    ValidationRunner -> BC : predict(virtual rows) → predictions by class
+    ValidationRunner -> ValidationRunner : normalize training rows once\n(nearest-neighbor baseline)
+
+    loop for each test point p in test_indices
+
+        ValidationRunner -> Locality : localities(p, virtual rows) → weights
+        ValidationRunner -> ValidationRunner : explanation_value = statistic(weights, predictions)\n(weighted mean / median / mode)
+        ValidationRunner -> ValidationRunner : actual_value = base_configuration.predict(p)\n(full feature vector, not fold-restricted)
+        ValidationRunner -> ValidationRunner : weight_sum = sum(weights)
+        ValidationRunner -> ValidationRunner : feature_coords = p[features_to_study]
+        ValidationRunner -> Report : add_point(explanation_value, actual_value,\nweight_sum, feature_coords, baselines)
+
+    end
+
+end
+
+ValidationRunner -> Report : save(save_path / configuration_<index>.npz) [if save_path provided]
+
+@enduml

@@ -1,316 +1,71 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="color-scheme" content="light dark">
-    <meta name="description" content="Explain any machine learning model with PDP, ICE and the distribution-aware l-PDP, in your browser.">
-    <title>fgx: feature response explanations in your browser</title>
-    <link rel="icon" href="data:,">
-    <link rel="stylesheet" href="css/style.css">
-    <script type="module" src="js/app.js"></script>
-  </head>
-  <body>
-    <a class="skip-link" href="#settings-title">Skip to the settings</a>
-
-    <header class="site-header">
-      <div class="brand">
-        <h1>fgx</h1>
-        <p class="tagline">
-          See how a model's prediction responds to each feature, with PDP, ICE and the
-          distribution-aware l-PDP. Everything runs in your browser.
-        </p>
-      </div>
-      <nav aria-label="Project links">
-        <ul class="links">
-          <li><a href="https://fgx.readthedocs.io">Documentation</a></li>
-          <li><a href="https://github.com/jparisu/fgx">Source code</a></li>
-          <!-- PAPER LINK PLACEHOLDER: replace this item with <a href="...">Paper</a> once the paper is public. -->
-          <li><span class="placeholder-link">Paper (link coming soon)</span></li>
-        </ul>
-      </nav>
-    </header>
-
-    <noscript>
-      <p class="notice notice-error">This app needs JavaScript and WebAssembly. Turn on JavaScript and reload the page.</p>
-    </noscript>
-
-    <main class="layout">
-      <section class="panel settings" aria-labelledby="settings-title">
-        <h2 id="settings-title" tabindex="-1">Settings</h2>
-        <form id="config-form" novalidate>
-          <fieldset id="settings" class="bare" aria-label="Settings" disabled>
-            <!-- Data -->
-            <fieldset class="section">
-              <legend>Data</legend>
-              <div class="choice-row" role="radiogroup" aria-label="Data source">
-                <label class="inline"><input type="radio" name="source" id="source-bundled" value="bundled" checked> Bundled dataset</label>
-                <label class="inline"><input type="radio" name="source" id="source-upload" value="upload"> Upload a CSV</label>
-              </div>
-
-              <div id="bundled-block">
-                <label for="dataset">Dataset</label>
-                <select id="dataset"></select>
-                <p id="dataset-description" class="hint"></p>
-                <p id="dataset-credit" class="hint credit"></p>
-              </div>
-
-              <div id="upload-block" hidden>
-                <label for="csv-file">CSV file</label>
-                <input type="file" id="csv-file" accept=".csv,.txt,text/csv,text/plain" aria-describedby="privacy-note">
-                <p class="hint">First row: column names. Comma-separated values.</p>
-              </div>
-
-              <p id="data-summary" class="hint" aria-live="polite"></p>
-              <p id="privacy-note" class="privacy">Your data never leaves your browser.</p>
-            </fieldset>
-
-            <!-- Target and task -->
-            <fieldset class="section">
-              <legend>Target and task</legend>
-              <div class="grid-2">
-                <div>
-                  <label for="target">Target column</label>
-                  <select id="target"></select>
-                </div>
-                <div>
-                  <label for="task">Task</label>
-                  <select id="task" aria-describedby="task-hint">
-                    <option value="auto">Auto</option>
-                    <option value="regression">Regression</option>
-                    <option value="classification">Classification</option>
-                  </select>
-                </div>
-              </div>
-              <p id="task-hint" class="hint"></p>
-            </fieldset>
-
-            <!-- Columns -->
-            <fieldset class="section">
-              <legend>Columns</legend>
-              <p id="columns-hint" class="hint"></p>
-              <div class="table-scroll" role="region" aria-labelledby="columns-caption" tabindex="0">
-                <table id="columns-table">
-                  <caption id="columns-caption">Columns of the data</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">Column</th>
-                      <th scope="col">Explain</th>
-                      <th scope="col">Type</th>
-                      <th scope="col">Period</th>
-                      <th scope="col">Drop</th>
-                    </tr>
-                  </thead>
-                  <tbody id="columns-body"></tbody>
-                </table>
-              </div>
-              <p class="hint">Cyclic columns wrap around a period, such as 12 for months.</p>
-            </fieldset>
-
-            <!-- Preprocessing -->
-            <fieldset class="section">
-              <legend>Preprocessing</legend>
-              <div class="grid-2">
-                <div>
-                  <label for="missing">Missing values</label>
-                  <select id="missing">
-                    <option value="impute">Impute</option>
-                    <option value="drop">Drop rows</option>
-                  </select>
-                </div>
-                <div>
-                  <label for="scale-numeric">Scale numeric columns</label>
-                  <select id="scale-numeric" aria-describedby="scale-hint">
-                    <option value="auto">Auto</option>
-                    <option value="yes">Yes</option>
-                    <option value="no">No</option>
-                  </select>
-                  <p id="scale-hint" class="hint">Auto follows the model preset.</p>
-                </div>
-                <div>
-                  <label for="max-rows">Max rows</label>
-                  <input type="number" id="max-rows" min="10" step="1" inputmode="numeric" placeholder="All rows" aria-describedby="max-rows-hint">
-                  <p id="max-rows-hint" class="hint">Random sample before training. Empty: all rows.</p>
-                </div>
-                <div>
-                  <label for="test-size">Test size</label>
-                  <input type="number" id="test-size" min="0" max="0.95" step="0.05" inputmode="decimal" aria-describedby="test-size-hint">
-                  <p id="test-size-hint" class="hint">Share of rows held out to score the model.</p>
-                </div>
-              </div>
-            </fieldset>
-
-            <!-- Model -->
-            <fieldset class="section">
-              <legend>Model</legend>
-              <label for="model">Model preset</label>
-              <select id="model"></select>
-              <div id="model-parameters" class="grid-2 parameters"></div>
-              <button type="button" id="reset-parameters" class="button-secondary">Reset parameters</button>
-            </fieldset>
-
-            <!-- Explanation -->
-            <fieldset class="section">
-              <legend>Explanation</legend>
-              <fieldset id="techniques" class="bare-group">
-                <legend class="sub-legend">Techniques</legend>
-                <div id="technique-list" class="checks"></div>
-              </fieldset>
-              <div class="grid-2">
-                <div>
-                  <label for="grid-size">Grid size</label>
-                  <input type="number" id="grid-size" min="2" max="500" step="1" inputmode="numeric" aria-describedby="grid-size-hint">
-                  <p id="grid-size-hint" class="hint">Points along each feature.</p>
-                </div>
-                <div>
-                  <label for="kernel">Kernel</label>
-                  <select id="kernel" aria-describedby="kernel-hint"></select>
-                  <p id="kernel-hint" class="hint">Weights of l-PDP and l-ICE.</p>
-                </div>
-                <div>
-                  <label for="bandwidth-factor">Bandwidth factor</label>
-                  <input type="number" id="bandwidth-factor" min="0" step="0.1" inputmode="decimal" aria-describedby="bandwidth-hint">
-                  <p id="bandwidth-hint" class="hint">Multiplies the Silverman bandwidth. Below 1 stays closer to the data.</p>
-                </div>
-                <div>
-                  <label for="categorical-smoothing">Categorical smoothing</label>
-                  <input type="number" id="categorical-smoothing" min="0" max="1" step="0.05" inputmode="decimal" aria-describedby="smoothing-hint">
-                  <p id="smoothing-hint" class="hint">Aitchison-Aitken λ. 0 uses only rows of the same category.</p>
-                </div>
-                <div>
-                  <label for="explain-split">Rows to explain</label>
-                  <select id="explain-split">
-                    <option value="test">Test rows</option>
-                    <option value="train">Train rows</option>
-                    <option value="all">All rows</option>
-                  </select>
-                </div>
-                <div>
-                  <label for="explain-rows">Max rows to explain</label>
-                  <input type="number" id="explain-rows" min="1" step="1" inputmode="numeric" placeholder="All rows" aria-describedby="explain-rows-hint">
-                  <p id="explain-rows-hint" class="hint">Random sample of those rows. Empty: all.</p>
-                </div>
-                <div id="class-field" hidden>
-                  <label for="class-name">Class</label>
-                  <select id="class-name" aria-describedby="class-hint"></select>
-                  <p id="class-hint" class="hint"></p>
-                </div>
-                <div>
-                  <label for="seed">Seed</label>
-                  <input type="number" id="seed" min="0" step="1" inputmode="numeric" aria-describedby="seed-hint">
-                  <p id="seed-hint" class="hint">Same seed, same result.</p>
-                </div>
-              </div>
-              <label class="inline">
-                <input type="checkbox" id="distribution">
-                Show the data distribution and the reliability of each point
-              </label>
-            </fieldset>
-
-            <!-- Output -->
-            <fieldset class="section">
-              <legend>Output</legend>
-              <div class="grid-2">
-                <div>
-                  <label for="format">Format</label>
-                  <select id="format">
-                    <option value="png">PNG</option>
-                    <option value="svg">SVG</option>
-                  </select>
-                </div>
-                <div>
-                  <label for="dpi">DPI</label>
-                  <input type="number" id="dpi" min="30" max="600" step="10" inputmode="numeric" aria-describedby="dpi-hint">
-                  <p id="dpi-hint" class="hint">Resolution of PNG figures.</p>
-                </div>
-                <div>
-                  <label for="width">Width (inches)</label>
-                  <input type="number" id="width" min="1" max="50" step="0.5" inputmode="decimal" placeholder="Auto">
-                </div>
-                <div>
-                  <label for="height">Height (inches)</label>
-                  <input type="number" id="height" min="1" max="50" step="0.5" inputmode="decimal" placeholder="Auto">
-                </div>
-              </div>
-            </fieldset>
-          </fieldset>
-        </form>
-      </section>
-
-      <section class="panel results" aria-labelledby="results-title">
-        <h2 id="results-title">Explanation</h2>
-        <div class="actions">
-          <button type="submit" form="config-form" id="run-button" class="button-primary" disabled>Run</button>
-          <button type="button" id="stop-button" class="button-secondary" hidden>Stop</button>
-        </div>
-
-        <div class="status-box">
-          <progress id="progress" hidden aria-label="Working"></progress>
-          <p id="status" role="status" aria-live="polite">Starting…</p>
-          <span id="elapsed" class="hint" aria-hidden="true"></span>
-        </div>
-
-        <div id="form-errors" class="notice notice-error" role="alert" hidden>
-          <p><strong>Check these settings:</strong></p>
-          <ul id="form-error-list"></ul>
-        </div>
-
-        <div id="error" class="notice notice-error" role="alert" hidden>
-          <p><strong id="error-title">fgx could not finish.</strong></p>
-          <p id="error-message"></p>
-          <p class="hint">Error type: <code id="error-type"></code></p>
-        </div>
-
-        <div id="result" hidden>
-          <figure class="figure">
-            <img id="figure" alt="">
-            <figcaption id="figure-caption"></figcaption>
-          </figure>
-          <div class="actions">
-            <a id="download" class="button-secondary" href="#" download>Download figure</a>
-            <a id="open-figure" class="button-secondary" href="#" target="_blank" rel="noopener">Open in a new tab</a>
-          </div>
-          <dl id="summary" class="summary"></dl>
-          <div id="warnings-block" class="notice notice-warning" hidden>
-            <p><strong>Warnings</strong></p>
-            <ul id="warnings"></ul>
-          </div>
-          <p id="result-credit" class="hint credit" hidden></p>
-          <details class="code-block">
-            <summary>Python code</summary>
-            <p class="hint">
-              The same analysis as a script. Install fgx with
-              <code>pip install "git+https://github.com/jparisu/fgx.git"</code>.
-            </p>
-            <button type="button" id="copy-code" class="button-secondary">Copy code</button>
-            <span id="copy-status" class="hint" role="status" aria-live="polite"></span>
-            <pre><code id="python-code"></code></pre>
-          </details>
-        </div>
-      </section>
-    </main>
-
-    <footer class="site-footer">
-      <p>
-        <span id="fgx-version">fgx</span> is free software under the
-        <a href="https://github.com/jparisu/fgx/blob/main/LICENSE">MIT License</a>.
-        It runs here on <a href="https://pyodide.org">Pyodide</a> (MPL-2.0) with NumPy, pandas,
-        SciPy, scikit-learn and Matplotlib.
-      </p>
-      <p>
-        Paper: J. Paris-Uhryn, G. Martínez-Muñoz and C. M. Alaíz.
-        <cite>Distribution-Aware Feature Response Explanations</cite>. Manuscript submitted for publication, 2026.
-      </p>
-      <details id="credits-block" hidden>
-        <summary>Dataset credits</summary>
-        <ul id="dataset-credits"></ul>
-      </details>
-      <p class="privacy">Your data never leaves your browser.</p>
-    </footer>
-
-    <script nomodule>
-      document.getElementById("status").textContent =
-        "This browser is too old for this app. Use a recent Chrome, Edge, Firefox or Safari.";
-    </script>
-  </body>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>fgx</title>
+  <meta name="description" content="fgx: distribution-aware feature response explanations for any machine learning model. Try it in the browser, or read how it is built.">
+  <link rel="icon" href="data:,">
+  <style>
+    :root {
+      --bg: #f6f7f9; --surface: #ffffff; --border: #dde1e7;
+      --text: #1c2430; --text-2: #556070; --accent: #1f62b0; --accent-soft: #e4eefa;
+      --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #12161c; --surface: #1a1f27; --border: #2e3642;
+        --text: #e6e9ee; --text-2: #a9b2bf; --accent: #6ea8ec; --accent-soft: #1d2b3d;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; display: flex; flex-direction: column;
+      background: var(--bg); color: var(--text); font: 17px/1.55 var(--sans);
+    }
+    main { flex: 1; width: 100%; max-width: 980px; margin: 0 auto; padding: 72px 24px 40px; }
+    h1 { font-size: 3.2em; margin: 0; letter-spacing: -0.02em; }
+    .tagline { font-size: 1.2em; color: var(--text-2); margin: 6px 0 44px; max-width: 40em; }
+    .doors { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+    .door {
+      display: flex; flex-direction: column; gap: 10px; padding: 26px 28px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      color: var(--text); text-decoration: none; transition: border-color 120ms, transform 120ms;
+    }
+    .door:hover, .door:focus-visible { border-color: var(--accent); transform: translateY(-2px); outline: none; }
+    .door .kind { font-size: 0.78em; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+    .door h2 { margin: 0; font-size: 1.6em; }
+    .door p { margin: 0; color: var(--text-2); }
+    .door .go { margin-top: auto; padding-top: 8px; font-weight: 600; color: var(--accent); }
+    footer { text-align: center; padding: 22px; color: var(--text-2); font-size: 0.9em; }
+    footer a { color: var(--text-2); }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>fgx</h1>
+    <p class="tagline">Distribution-aware feature response explanations for any machine learning model.</p>
+    <div class="doors">
+      <a class="door" href="experiments/">
+        <span class="kind">Experiments</span>
+        <h2>Try it in your browser</h2>
+        <p>Pick a bundled dataset or upload a CSV, choose a model and the techniques, and get the figure,
+          the model score and the equivalent Python script. Nothing to install; your data stays in the browser.</p>
+        <span class="go">Open the experiments →</span>
+      </a>
+      <a class="door" href="devs/">
+        <span class="kind">Devs</span>
+        <h2>See how it is built</h2>
+        <p>Every part of the code, an interactive map of the whole project, the path from data to figure,
+          and how to set up, test and ship a change.</p>
+        <span class="go">Open the developer pages →</span>
+      </a>
+    </div>
+  </main>
+  <footer>
+    <a href="https://fgx.readthedocs.io">User documentation</a> ·
+    <a href="https://github.com/jparisu/fgx">Source code</a> ·
+    <a href="https://github.com/jparisu/fgx/blob/main/LICENSE">MIT License</a>
+  </footer>
+</body>
 </html>

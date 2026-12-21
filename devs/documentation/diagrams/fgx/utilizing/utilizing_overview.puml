@@ -1,0 +1,51 @@
+@startuml utilizing_overview
+' fgx.utilizing — module design overview.
+' Foundation helpers with no fgx dependencies.
+
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+hide empty members
+
+title fgx.utilizing — registries, singletons, image helpers
+
+package "fgx.utilizing  (src/fgx/utilizing/)" #F3EEF8 {
+    package "structuring/" {
+        class "GenericRegistry[T]" as GenericRegistry {
+            +__init__(element_type)
+            +register(key, value, aliases?)
+            +remove(key) / get(key)
+            +set_default(key) / add_alias(...)
+            +contains(key) / keys() / values() / aliases()
+            .. type-checked named store ..
+        }
+        class "GenericSingleton[T]" as GenericSingleton {
+            +__init__(element_type)
+            +get_instance() : GenericRegistry[T]
+            +__call__()
+            +reset()
+            .. lazily creates one shared GenericRegistry ..
+        }
+    }
+    package "imaging/" {
+        class "trim_white_borders(image, tolerance, background)" as Trim <<function>> {
+            .. crops uniform margins; Pillow imported lazily ..
+            .. optional extra: fgx[image] ..
+        }
+    }
+}
+
+package "users" #FFFFFF {
+    class "LocalityContext.registry\n(Locality)" as U1
+    class "TechniqueRegistry\n(Technique)" as U2
+    class "ColorRegistry\n(RGBA tuple)" as U3
+    class "fgx trim-borders\n(commanding)" as U4
+}
+
+U1 ..> GenericRegistry
+U2 ..> GenericRegistry
+U3 ..> GenericSingleton
+GenericSingleton ..> GenericRegistry : holds
+U4 ..> Trim
+
+@enduml

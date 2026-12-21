@@ -1,0 +1,177 @@
+@startuml mathing_overview
+' fgx.mathing — module design overview.
+' Generic math layer: no explanation concepts, no plotting.
+
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+hide empty members
+
+title fgx.mathing — data holders, localities, distributions, randomness
+
+package "fgx.mathing  (src/fgx/mathing/)" #FFF6E5 {
+
+    package "dataholding/" {
+        class Grid {
+            +__init__(axes: list | dict[key, ndarray])
+            +dim() / shape() / keys()
+            +get(*keys) / point(*indices)
+        }
+        class HyperPlane {
+            +__init__(grid, values)
+            +{static} from_function(grid, f)
+            +dim() / shape() / grid()
+            +get(*indices)
+            +reduce(key, statistic) : HyperPlane
+        }
+    }
+
+    package "localiting/" {
+        abstract class Locality {
+            +{abstract} locality(p1, p2) : float
+            +{abstract} max_locality() : float
+            +min_locality() : float
+            +localities(point, references) : ndarray
+            +__call__(p1, p2) / apply(p1, p2)
+        }
+        class UniformLocality {
+            constant value
+        }
+        class DeltaLocality {
+            1 if |p1 - p2| <= tolerance
+        }
+        class "silverman_bandwidth(data, dimensions)" as SilvermanFn <<function>>
+
+        package "kerneling/" {
+            class Bandwidth {
+                +matrix / inverse / determinant
+                +widths
+                +{static} from_value / from_diagonal / from_widths
+                +{static} from_silverman(data, dimensions) / from_std
+            }
+            abstract class DegeneratedKernel {
+                +bandwidth : Bandwidth
+                +locality(p1, p2, bandwidth?)
+                +localities(point, references) : ndarray
+                +marginal(dim) : DegeneratedKernel
+                .. not normalized in d > 1 ..
+            }
+            class "GaussianKernel · EpanechnikovKernel\nTriangularKernel · UniformKernel" as BasicKernels
+            abstract class Kernel {
+                .. integrates to 1 (for KDE) ..
+            }
+            class NormalizedGaussianKernel
+            class CyclicKernel {
+                +kernel : DegeneratedKernel
+                +periods
+            }
+            class CategoricalKernel {
+                +kernel : DegeneratedKernel
+                +levels / lambdas
+                .. Aitchison–Aitken ..
+            }
+        }
+
+        package "marginalizing/" {
+            class BinLimits {
+                +limits : list[ndarray]
+                +{static} from_bins / from_nbins
+                +{static} from_silverman / from_silverman_bins
+            }
+            class MarginalLocality {
+                +bin_limits / smoothness
+                +dimension_independence / limits
+                +{static} from_bins / from_nbins
+                +{static} from_bin_limits / from_distance
+            }
+            enum DimensionIndependence {
+                ADDITION
+                MULTIPLICATION
+            }
+            enum Limits {
+                ZERO
+                LAST
+                EXTENDED
+            }
+        }
+    }
+
+    package "distributing/" {
+        abstract class Distribution {
+            +mean() / variance() / median() / mode()
+            +percentiles(p)
+            +pdf(x) / cdf(x) / pdfs(xs) / cdfs(xs)
+            +sample(n, rng) / max_pdf()
+        }
+        package "parametrizing/" {
+            class "GaussianDistribution · UniformDistribution\nExponentialDistribution" as Parametric {
+                +{static} from_samples(samples)
+            }
+        }
+        package "sampling/" {
+            class HistogramDistribution {
+                +samples / locality
+            }
+            class KDEDistribution {
+                +samples / kernel
+            }
+            class WeightedHistogramDistribution {
+                +weights / max_weight()
+            }
+            class WeightedKDEDistribution {
+                +weights / max_weight()
+            }
+        }
+    }
+
+    package "randoming/" {
+        class RandomGenerator {
+            +__init__(seed = 42 | None)
+            +seed / numpy
+            +set_seed / reset / derive_seed
+            +rand / randint / integers / shuffle / permutation / choose / choice / samples
+            +gaussian / uniform / exponential / truncated_normal
+        }
+        class "default_random: set_seed / get_default_rng / resolve_rng" as DefaultRandom <<module>>
+    }
+}
+
+HyperPlane --> Grid
+
+Locality <|-- UniformLocality
+Locality <|-- DeltaLocality
+Locality <|-- DegeneratedKernel
+Locality <|-- MarginalLocality
+DegeneratedKernel <|-- BasicKernels
+DegeneratedKernel <|-- Kernel
+BasicKernels <|-- NormalizedGaussianKernel : Gaussian
+Kernel <|-- NormalizedGaussianKernel
+DegeneratedKernel <|-- CyclicKernel
+DegeneratedKernel <|-- CategoricalKernel
+CyclicKernel o-- DegeneratedKernel : wraps
+CategoricalKernel o-- DegeneratedKernel : wraps
+DegeneratedKernel --> Bandwidth
+Bandwidth ..> SilvermanFn
+
+MarginalLocality --> BinLimits
+MarginalLocality --> DimensionIndependence
+MarginalLocality --> Limits
+BinLimits ..> SilvermanFn
+
+Distribution <|-- Parametric
+Distribution <|-- HistogramDistribution
+Distribution <|-- KDEDistribution
+HistogramDistribution <|-- WeightedHistogramDistribution
+KDEDistribution <|-- WeightedKDEDistribution
+HistogramDistribution --> MarginalLocality : bins
+KDEDistribution --> DegeneratedKernel : kernel
+Distribution ..> DefaultRandom : sample(n, rng)
+DefaultRandom --> RandomGenerator
+
+note bottom of DegeneratedKernel
+  locality = K(‖H^-1/2 (p1 - p2)‖) · |H|^-1/2
+  CyclicKernel and CategoricalKernel are decorators:
+  they wrap any kernel and can be stacked.
+end note
+
+@enduml

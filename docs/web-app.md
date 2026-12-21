@@ -1,6 +1,6 @@
 # Web app
 
-**<https://jparisu.github.io/fgx/>**
+**<https://jparisu.github.io/fgx/experiments/>**
 
 The web app runs fgx in your browser, with nothing to install.
 Pick a bundled dataset or upload a CSV file, choose the target, the features,
@@ -65,21 +65,21 @@ Every option, its default and its effect is the same as in the
 ## Run it on your computer
 
 The page is static, so any web server can host it. From the repository root,
-build the fgx wheel into `web/wheels`, write the manifest that names it, and
-serve the `web` folder:
+build the fgx wheel into `apps/experiments/wheels`, write the manifest that names it, and
+serve the `apps/experiments` folder (`make experiments` does all of this):
 
 ```bash
 python -m pip install build
-rm -f web/wheels/*.whl
-python -m build --wheel --outdir web/wheels
-python -c "import json, pathlib; w = next(pathlib.Path('web/wheels').glob('fgx-*.whl')); pathlib.Path('web/wheels/manifest.json').write_text(json.dumps({'wheel': w.name}) + '\n')"
-python -m http.server 8000 --directory web
+rm -f apps/experiments/wheels/*.whl
+python -m build --wheel --outdir apps/experiments/wheels
+python -c "import json, pathlib; w = next(pathlib.Path('apps/experiments/wheels').glob('fgx-*.whl')); pathlib.Path('apps/experiments/wheels/manifest.json').write_text(json.dumps({'wheel': w.name}) + '\n')"
+python -m http.server 8000 --directory apps/experiments
 ```
 
 Then open <http://localhost:8000>. Opening `index.html` as a file does not work:
 browsers only run the app's worker from a server. The page still downloads
 Pyodide from jsDelivr. After changing the Python code, rebuild the wheel and the
-manifest and reload the page without the cache. `web/README.md` covers the
+manifest and reload the page without the cache. `apps/experiments/README.md` covers the
 tests and the deployment.
 
 ## How it works

@@ -1,0 +1,142 @@
+@startuml visualizing_overview
+' fgx.visualizing — module design overview.
+' Generic drawing layer: knows nothing about explanations.
+' Every drawable renders on matplotlib and on plotly.
+
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+hide empty members
+
+title fgx.visualizing — backend-agnostic drawing
+
+package "fgx.visualizing  (src/fgx/visualizing/)" #FFF6E5 {
+
+    package "coloring/" {
+        class Color {
+            +{static} from_name / from_hex / from_rgb(a) / from_palette
+            +to_hex / to_rgb / to_rgba / to_rgba255
+            +blend / lighten / set_opacity
+        }
+        class ColorRegistry <<GenericSingleton instance>>
+    }
+
+    package "elementing/  (primitives)" {
+        package "canvasing/" {
+            abstract class Canvas {
+                +{abstract} save(path)
+                +{abstract} show()
+            }
+            class MatplotlibCanvas {
+                +ax
+            }
+            class PlotlyCanvas {
+                +fig
+            }
+        }
+        package "basing/" {
+            abstract class DataPlotter {
+                +{abstract} render_matplotlib(canvas, params?)
+                +{abstract} render_plotly(canvas, params?)
+            }
+            abstract class DataPlotterParameter {
+                +attributes() / aliases()
+                +{static} from_dict(d)
+                +update / merge_defaults
+                +to_matplotlib() / to_plotly()
+                .. every attribute defaults to None ..
+            }
+        }
+        class "lining/  Line · SegmentedLine · LineBundle\nWeightedOpacityLine · WeightedWidthLine" as Lining
+        class "pointing/  Point · Scatter · ErrorBar" as Pointing
+        class "spanning/  Area · AreaUnderCurve\nAreaBetweenCurve · StackedArea" as Spanning
+        class "histograming/  Histogram · StackedHistogram" as Histograming
+        class "boxing/  BoxPlot · ViolinPlot" as Boxing
+        class "grouping/  Collection · Empty" as Grouping
+        class "*Parameter  (one per element)" as ElementParams
+    }
+
+    package "plotting/  (composites from math data)" {
+        class "LinePlot · MultiLinePlot · LineCloudPlot\nWeightedLinePlot · FilledLinePlot · BandPlot\nScatterPlot · RugPlot · DistributionPlot\nGroupedDistributionPlot" as Plots {
+            from_hyperplane / from_distribution / from_matrix …
+        }
+    }
+
+    package "composing/  (figure grids)" {
+        class GridShape <<frozen dataclass>> {
+            rows, cols, distribution_row,
+            row_heights, shared_x, shared_y,
+            figsize, col_labels, row_labels
+        }
+        abstract class FigureBuilder {
+            +{abstract} build(shape) : PanelGrid
+        }
+        class MatplotlibFigureBuilder
+        class PlotlyFigureBuilder
+        class PanelGrid {
+            +cell(row, col) : Canvas
+            +distribution_cell(col) : Canvas
+            +canvas() : Canvas
+            +save(path) / show()
+        }
+    }
+
+    package "surfacing/  (3D)" {
+        class SurfaceFigureBuilder {
+            +build(backend, figsize) : Canvas
+            +set_labels(canvas, …) / set_title(canvas, …)
+        }
+        class "RidgeArea · WallArea · Line3D · Scatter3D" as Elements3D
+        class RidgelinePlot
+    }
+}
+
+package "fgx.mathing" #FFF6E5 {
+    class "HyperPlane · Distribution · RandomGenerator" as MathInputs
+}
+package "fgx.utilizing" #F3EEF8 {
+    class GenericSingleton
+}
+
+Canvas <|-- MatplotlibCanvas
+Canvas <|-- PlotlyCanvas
+
+DataPlotter --> DataPlotterParameter : style
+DataPlotterParameter <|-- ElementParams
+DataPlotterParameter --> Color
+DataPlotter <|-- Lining
+DataPlotter <|-- Pointing
+DataPlotter <|-- Spanning
+DataPlotter <|-- Histograming
+DataPlotter <|-- Boxing
+DataPlotter <|-- Grouping
+DataPlotter ..> Canvas : draws on
+
+DataPlotter <|-- Plots
+Plots *-- Lining
+Plots *-- Spanning
+Plots *-- Pointing
+Plots ..> MathInputs : from_* constructors
+
+FigureBuilder <|-- MatplotlibFigureBuilder
+FigureBuilder <|-- PlotlyFigureBuilder
+FigureBuilder ..> GridShape : reads
+FigureBuilder ..> PanelGrid : creates
+PanelGrid o-- Canvas : one per cell
+
+DataPlotter <|-- Elements3D
+DataPlotter <|-- RidgelinePlot
+RidgelinePlot *-- Elements3D
+SurfaceFigureBuilder ..> Canvas : creates one 3D scene
+
+ColorRegistry ..> GenericSingleton : instance of
+Color ..> ColorRegistry : from_name lookup
+
+note bottom of DataPlotter
+  Element = fixed data + optional Parameter.
+  Call-site params override stored params;
+  unset (None) attributes fall back to
+  backend defaults.
+end note
+
+@enduml

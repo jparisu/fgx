@@ -26,6 +26,7 @@ import matplotlib  # noqa: E402
 matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt  # noqa: E402
+import numpy as np  # noqa: E402
 
 from fgx.coring import ExplanationContext  # noqa: E402
 from fgx.coring.configuring import ConfigurationContext  # noqa: E402
@@ -46,6 +47,20 @@ DOCS = ROOT / "docs"
 IMAGES = DOCS / "images"
 DPI = 100
 _IMAGE_LINK = re.compile(r"!\[[^\]]*\]\((?P<target>[^)\s]+\.(?:png|svg|jpg|gif))\)")
+# The model inputs of the paper's bike-sharing figures (Molnar's features).
+_PAPER_BIKE_SHARING_FEATURES = [
+    "season",
+    "yr",
+    "mnth",
+    "holiday",
+    "weekday",
+    "workday",
+    "weather",
+    "temp",
+    "hum",
+    "windspeed",
+    "days_since_2011",
+]
 
 
 def _bike_sharing_context() -> ExplanationContext:
@@ -70,14 +85,32 @@ def _toy_context(scenario: str = "correlation") -> ExplanationContext:
     )
 
 
-def index_bike_sharing() -> ExplanationGridPlot:
-    """Home page: PDP and l-PDP with bands on the bike-sharing data."""
+def example_bike_sharing() -> ExplanationGridPlot:
+    """README and home pages: the paper's bike-sharing figure with an m-PDP row.
+
+    The paper's features, test split and month grid, with the default random
+    forest instead of the paper's hyperparameter search.
+    """
+    builder = SklearnModelBuilder.from_preset("random_forest", "regression", rng=0)
+    dataset = BikeSharingDatasetAsset(features=_PAPER_BIKE_SHARING_FEATURES)
+    pipeline = DatasetPipeline(dataset, builder, test_size=1 / 3, rng=0).fit()
+    month = NumericalFeatureConfiguration("mnth", np.arange(1, 13, dtype=float), period=12)
+    context = ExplanationContext(ConfigurationContext(pipeline.base_configuration("test"), [month]))
+    with_points = {"show_points": True}
     return ExplanationGridPlot(
-        _bike_sharing_context(),
+        context,
         ["temp", "hum", "mnth"],
-        techniques=["PDP", "l-PDP-std"],
-        cyclic_features={"mnth": 12},
-        distribution_reliability=True,
+        techniques=[("PDP", with_points), ("m-PDP", with_points), ("l-PDP-std", with_points)],
+        distribution_pdf=True,
+        feature_bins={"mnth": 12},
+        grid_size=120,
+        shared_y="all",
+        legend_cell=None,
+        width=12.0,
+        height=8.8,
+        axis_font_size=13,
+        axis_labels={"l-PDP-std": "l-PDP ± std"},
+        feature_ticks={"mnth": {2: "Feb", 5: "May", 8: "Aug", 11: "Nov"}},
     )
 
 
@@ -154,7 +187,7 @@ def plotting_synthetic() -> ExplanationGridPlot:
 
 
 FIGURES: dict[str, Callable[[], ExplanationGridPlot]] = {
-    "index_bike_sharing": index_bike_sharing,
+    "example_bike_sharing": example_bike_sharing,
     "quickstart_regression": quickstart_regression,
     "quickstart_classification": quickstart_classification,
     "techniques": techniques,

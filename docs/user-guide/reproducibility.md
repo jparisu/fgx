@@ -87,6 +87,6 @@ Use it in your own functions to follow the same convention.
 
 ## The paper's figures
 
-The notebook `tests/manual/lpdp_paper_experiments.ipynb` draws every figure of the paper
+The notebook `resources/lpdp_paper_experiments.ipynb` draws every figure of the paper
 from one seed: its point clouds, splits, folds and models.
 [Reproducing the paper](../paper.md) shows how to run it.

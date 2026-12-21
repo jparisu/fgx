@@ -1,0 +1,113 @@
+@startuml coring
+skinparam packageStyle rectangle
+hide empty members
+
+package "fgx.coring" {
+
+    class ExplanationContext {
+        +generate(locality: str) : FGXplanation
+    }
+
+    class ConfigurationContext {
+        +features_to_study() : list[str]
+        +non_study_features() : list[str]
+        +reference_dataframe() : DataFrame
+        +virtual_dataframe() : DataFrame
+        +get_grid() : Grid
+        +get_grid_predictions() : HyperPlane
+    }
+
+    class LocalityContext {
+        +register(name, locality)
+        +reference_points() : ndarray
+        +grid_points() : ndarray
+        +weights(name, point) : HyperPlane
+        +diagonal_weights(name, grid) : HyperPlane
+    }
+
+    class PredictionContext {
+        +predictions() : HyperPlane
+    }
+
+    class FGXplanation {
+        +predictions : HyperPlane
+        +localities : HyperPlane
+        +for_point(n) : FGXplanation
+        +for_class(c) : FGXplanation
+        +distributions(type) : HyperPlane
+        +normalization_factor() : HyperPlane
+    }
+}
+
+package "fgx.coring.configuring" {
+
+    abstract class BaseConfiguration {
+        +features() : list[str]
+        +classes() : list[str]
+        +predict(X) : dict[str, ndarray]
+        +get_real_predictions() : dict[str, ndarray]
+    }
+
+    class ClassificationBaseConfiguration
+    class RegressionBaseConfiguration
+
+    abstract class FeatureConfiguration {
+        +study_feature : str
+        +feature_values : ndarray
+        +encode(values) : ndarray
+        +{static} from_default(...) : FeatureConfiguration
+    }
+
+    class CategoricalFeatureConfiguration {
+        +smoothing : float
+        +n_categories : int
+    }
+    class NumericalFeatureConfiguration {
+        +period : float | None
+    }
+}
+
+package "fgx.mathing" {
+    class Grid
+    class HyperPlane
+    class GenericRegistry
+    abstract class Locality
+    class NormalizedGaussianKernel
+    class CyclicKernel
+    class CategoricalKernel
+    class MarginalLocality
+    class UniformLocality
+}
+
+' Composition
+ExplanationContext *-- ConfigurationContext
+ExplanationContext *-- LocalityContext
+ExplanationContext *-- PredictionContext
+ExplanationContext ..> FGXplanation : creates
+
+ConfigurationContext *-- BaseConfiguration
+ConfigurationContext *-- "0..*" FeatureConfiguration
+
+' Inheritance
+BaseConfiguration <|-- ClassificationBaseConfiguration
+BaseConfiguration <|-- RegressionBaseConfiguration
+FeatureConfiguration <|-- CategoricalFeatureConfiguration
+FeatureConfiguration <|-- NumericalFeatureConfiguration
+
+' Dependencies
+PredictionContext --> ConfigurationContext : uses
+LocalityContext --> ConfigurationContext : uses
+LocalityContext *-- GenericRegistry
+
+FGXplanation --> HyperPlane : predictions
+FGXplanation --> HyperPlane : localities
+ConfigurationContext --> Grid : get_grid()
+ConfigurationContext --> HyperPlane : get_grid_predictions()
+
+LocalityContext ..> NormalizedGaussianKernel : built-in "kernel" over S
+LocalityContext ..> CyclicKernel : periodic features
+LocalityContext ..> CategoricalKernel : categorical features
+LocalityContext ..> MarginalLocality : built-in "marginal"
+LocalityContext ..> UniformLocality : built-in "uniform"
+
+@enduml

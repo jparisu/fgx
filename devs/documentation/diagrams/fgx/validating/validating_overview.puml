@@ -1,0 +1,98 @@
+@startuml validating_overview
+' fgx.validating — module design overview.
+' Measures how well a locality-weighted statistic over the virtual grid
+' reproduces the model's own prediction at held-out rows, against mean
+' and nearest-neighbour baselines.
+
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+hide empty members
+
+title fgx.validating — accuracy studies of localities
+
+package "fgx.validating  (src/fgx/validating/)" #EAF2FB {
+
+    class ValidationConfiguration <<frozen dataclass>> {
+        base_configuration : BaseConfiguration
+        locality : Locality | Callable[[BaseConfiguration], Locality]
+        feature_configurations : list[FeatureConfiguration]
+        k : int  (-1 = leave-one-out)
+        statistic : mean | median | mode
+        nn_k_values : tuple[int, ...]
+        nn_distance : euclidean
+    }
+
+    class ValidationSuite <<frozen dataclass>> {
+        +{static} from_product(base_configurations,
+          localities, feature_configurations, ks, statistics)
+        +__iter__() / __len__()
+    }
+
+    class ValidationRunner {
+        +run(suite | configuration,
+          save_path?, verbose?) : list[Report]
+    }
+
+    package "reporting/" {
+        class Report {
+            +n_points() / add_point(...)
+            +explanation_values() / actual_values()
+            +errors() / mean_baseline_errors() / nn_baseline_errors()
+            +save(path) / {static} load(path)
+        }
+        class RegressionReport {
+            +mae / rmse / r2 / mean_error
+            +mean_baseline_* / nn_baseline_*
+        }
+        class ClassificationReport {
+            +accuracy / f1_score / precision / recall
+            +confusion_matrix
+            +mean_baseline_accuracy / nn_baseline_accuracy
+        }
+    }
+
+    package "resulting/" {
+        class ReportSet {
+            +reports()
+            +filter(locality, features, k, statistic) : ReportSet
+            +query(metric, groupby) : DataFrame
+            +{static} from_runner_output(reports)
+        }
+    }
+}
+
+package "fgx.coring" #EAF7EA {
+    class "ConfigurationContext · PredictionContext · LocalityContext" as CoringCtx
+    abstract class BaseConfiguration
+    abstract class FeatureConfiguration
+}
+package "fgx.mathing" #FFF6E5 {
+    abstract class Locality
+    class HyperPlane
+}
+
+ValidationSuite o-- "1..*" ValidationConfiguration
+ValidationRunner ..> ValidationSuite : iterates
+ValidationRunner ..> CoringCtx : per fold
+ValidationRunner ..> Report : builds
+Report <|-- RegressionReport
+Report <|-- ClassificationReport
+ReportSet o-- "*" Report
+
+ValidationConfiguration --> BaseConfiguration
+ValidationConfiguration --> FeatureConfiguration
+ValidationConfiguration --> Locality
+CoringCtx ..> HyperPlane
+
+note bottom of ValidationRunner
+  Per configuration: split rows into k folds,
+  build a fold BaseConfiguration, predict on the
+  virtual grid, weight held-out points with the
+  locality, reduce with the statistic and compare
+  with the model's prediction at that row (not the
+  dataset target). With save_path, each report
+  is saved as configuration_<index>.npz.
+end note
+
+@enduml

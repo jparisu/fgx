@@ -1,0 +1,112 @@
+@startuml fgx_modules
+' Module schematic of the fgx library.
+' Arrows read "depends on" and come from the real import graph of src/fgx.
+' The graph has no cycles: upper layers only import lower layers.
+
+skinparam packageStyle rectangle
+skinparam componentStyle rectangle
+skinparam shadowing false
+hide stereotype
+
+title fgx — module schematic
+
+package "apps/  (runnables)" as APPS #F5F5F5 {
+    [rebuild_bike_sharing.py\n<i>rebuilds the bike-sharing file</i>] as REBUILD
+    [experiments/\n<i>web app (Pyodide)</i>] as WEBAPP
+}
+
+package "Entry points  —  one call does it all" as L4 #FDF1EC {
+    package "fgx.commanding\nsrc/fgx/commanding/" as COMMANDING {
+        [fgx plot · fgx datasets · fgx trim-borders] as CMD_ROOT
+    }
+    package "fgx.applying\nsrc/fgx/applying/" as APPLYING {
+        [run_application\nApplicationConfiguration\nApplicationResult] as APP_ROOT
+        [json_api\n<i>JSON entry points of the web app</i>] as APP_JSON
+    }
+}
+
+package "Facades  —  what end users call" as L3 #EAF2FB {
+    package "fgx.explaining\nsrc/fgx/explaining/" as EXPLAINING {
+        [ExplanationGridPlot\nFeatureDistributionBox] as EXP_ROOT
+        [binding/\n<i>rows/cols ↔ technique, feature, dataset</i>] as EXP_BIND
+        [techniquing/\n<i>PDP, l-PDP, m-PDP, class techniques</i>] as EXP_TECH
+        [surfacing/\n<i>3D prediction-distribution plot</i>] as EXP_SURF
+    }
+    package "fgx.validating\nsrc/fgx/validating/" as VALIDATING {
+        [ValidationConfiguration\nValidationSuite\nValidationRunner] as VAL_ROOT
+        [reporting/\n<i>per-run error reports</i>] as VAL_REP
+        [resulting/\n<i>report collections + queries</i>] as VAL_RES
+    }
+}
+
+package "Domain  —  explanation model" as L2 #EAF7EA {
+    package "fgx.coring\nsrc/fgx/coring/" as CORING {
+        [ExplanationContext\nPredictionContext\nLocalityContext\nFGXplanation] as COR_ROOT
+        [configuring/\n<i>virtual dataset + grid</i>\nbasing/  featuring/] as COR_CONF
+        [summarizing/\n<i>PDP / ICE / band / reliability</i>] as COR_SUM
+    }
+    package "fgx.datasetting\nsrc/fgx/datasetting/" as DATASETTING {
+        [DatasetAsset\nDatasetPipeline] as DS_ROOT
+        [classifying/  regressing/\n<i>bundled + toy datasets</i>] as DS_ASSETS
+        [modeling/\n<i>sklearn / closed-form models</i>] as DS_MODEL
+    }
+}
+
+package "Generic layers  —  maths and drawing" as L1 #FFF6E5 {
+    package "fgx.visualizing\nsrc/fgx/visualizing/" as VISUALIZING {
+        [coloring/] as VIS_COL
+        [elementing/\n<i>backend-agnostic primitives</i>] as VIS_ELEM
+        [plotting/\n<i>composite plots</i>] as VIS_PLOT
+        [composing/\n<i>figure grids</i>] as VIS_COMP
+        [surfacing/\n<i>3D primitives</i>] as VIS_SURF
+    }
+    package "fgx.mathing\nsrc/fgx/mathing/" as MATHING {
+        [dataholding/\n<i>Grid, HyperPlane</i>] as M_DATA
+        [localiting/\n<i>Locality, kerneling/, marginalizing/</i>] as M_LOC
+        [distributing/\n<i>parametrizing/, sampling/</i>] as M_DIST
+        [randoming/\n<i>RandomGenerator</i>] as M_RAND
+    }
+}
+
+package "Foundation" as L0 #F3EEF8 {
+    package "fgx.utilizing\nsrc/fgx/utilizing/" as UTILIZING {
+        [structuring/\n<i>GenericRegistry, GenericSingleton</i>] as U_STRUCT
+        [imaging/\n<i>trim_white_borders</i>] as U_IMG
+    }
+}
+
+' Module-level dependencies, from the import graph of src/fgx.
+COMMANDING --> APPLYING
+COMMANDING --> CORING
+COMMANDING --> DATASETTING
+COMMANDING --> UTILIZING
+APPLYING --> EXPLAINING
+APPLYING --> DATASETTING
+APPLYING --> CORING
+APPLYING --> MATHING
+EXPLAINING --> CORING
+EXPLAINING --> VISUALIZING
+EXPLAINING --> MATHING
+EXPLAINING --> UTILIZING
+VALIDATING --> CORING
+VALIDATING --> MATHING
+DATASETTING --> CORING
+DATASETTING --> MATHING
+CORING --> MATHING
+CORING --> UTILIZING
+VISUALIZING --> MATHING
+VISUALIZING --> UTILIZING
+
+' Applications
+WEBAPP ..> APP_JSON
+
+legend bottom left
+  | Layer | Role |
+  | Entry points | One call runs everything: the command line and the web app's runner. |
+  | Facades | Public entry points: plots (explaining) and accuracy studies (validating). |
+  | Domain | Explanation model: virtual dataset, predictions, locality weights. |
+  | Generic | Math and drawing primitives, reusable outside explanations. |
+  | Foundation | Registries, singletons, small helpers. |
+endlegend
+
+@enduml

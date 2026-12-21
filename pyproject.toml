@@ -56,7 +56,8 @@ Documentation = "https://fgx.readthedocs.io"
 Repository = "https://github.com/jparisu/fgx"
 Issues = "https://github.com/jparisu/fgx/issues"
 Changelog = "https://github.com/jparisu/fgx/blob/main/CHANGELOG.md"
-"Web app" = "https://jparisu.github.io/fgx/"
+"Web app" = "https://jparisu.github.io/fgx/experiments/"
+"Developer pages" = "https://jparisu.github.io/fgx/devs/"
 
 
 [project.scripts]
@@ -125,7 +126,8 @@ include = [
   "/docs",
   "/apps",
   "/web",
-  "/resources",
+  "/devs/documentation",
+  "/examples",
   "/README.md",
   "/CHANGELOG.md",
   "/LICENSE",
@@ -139,8 +141,14 @@ include = [
   "/Makefile",
 ]
 # The web app wheel is a build output (make web, pages.yml). tests/manual holds
-# notebooks and reference PNGs for visual checks only; no automated test uses them.
-exclude = ["/web/wheels/*.whl", "/tests/manual"]
+# notebooks for visual checks only. resources/ (left out above) holds the paper
+# notebook and its figures; the test that reads them skips without them.
+exclude = [
+  "/apps/experiments/wheels/*.whl",
+  "/devs/documentation/data",
+  "/devs/documentation/diagrams/**/*.svg",
+  "/tests/manual",
+]
 
 [tool.ruff]
 line-length = 100

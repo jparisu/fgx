@@ -33,7 +33,11 @@ The `make` targets run the tools of `.venv`; `make help` lists them.
 | `make docs-check` | Run every code example of the documentation. |
 | `make docs-figures` | Regenerate the figures of the documentation in `docs/images/`. |
 | `make build` | Build the sdist and the wheel into `dist/`. |
-| `make web` | Build a fresh wheel and serve the web app at `http://127.0.0.1:8000`. |
+| `make experiments` | Build a fresh wheel and serve the web app at `http://127.0.0.1:8000`. |
+| `make examples` | Run every example of `examples/` and compute the figures of the developer pages; fails if one breaks. |
+| `make devdocs` | Generate the data of the developer pages and serve them at `http://127.0.0.1:8000`. |
+| `make diagrams` | Render the PlantUML diagrams of the developer pages (downloads PlantUML once; needs Java and Graphviz). |
+| `make web` | Build the whole site (landing page, web app, developer pages) and serve it at `http://127.0.0.1:8000`. |
 | `make web-test` | Run the unit tests of the web app (needs Node.js 22). |
 | `make clean` | Remove build, test, coverage and documentation outputs. |
 
@@ -50,20 +54,23 @@ The `make` targets run the tools of `.venv`; `make help` lists them.
 Every pull request gets previews for review:
 
 - **Documentation:** Read the Docs builds the docs of the pull request; its check links to them.
-- **Web app:** the same preview serves the web app, built from the pull request, at `/app/`.
+- **Web app and developer pages:** the same preview serves the site of `web/`, built from the pull request,
+  at `/app/`: the web app at `/app/experiments/`, the developer pages at `/app/devs/`.
 - **Artifacts:** the CI workflow uploads the wheel and the sdist (`dist`) and the built docs (`docs-site`);
-  the "Web app" workflow uploads the app (`web-app`) and lists the preview links in its run summary.
+  the "Web app" workflow uploads the site (`web-app`) and lists the preview links in its run summary.
 
 ## Project layout
 
 | Path | Content |
 |------|---------|
 | `src/fgx/` | Library code. |
-| `tests/` | Unit tests mirror `src/`; `tests/integration/` holds cross-module tests; `tests/manual/` holds notebooks for visual checks and the paper notebook. |
+| `tests/` | Unit tests mirror `src/`; `tests/integration/` holds cross-module tests; `tests/manual/` holds notebooks for visual checks. |
+| `examples/` | Runnable examples that mirror `src/`, and the data of the interactive figures of the developer pages; CI runs them all. |
 | `docs/` | User documentation (MkDocs, hosted on Read the Docs). |
-| `apps/` | Runnable scripts, such as the validation suite in `apps/run_validation.py`. |
-| `web/` | Static web app (GitHub Pages) that runs fgx in the browser with Pyodide. |
-| `resources/` | Small user helpers and examples. |
+| `apps/` | Runnables: the web app in `apps/experiments/` (static page that runs fgx in the browser with Pyodide), and `apps/rebuild_bike_sharing.py`, which rebuilds the bundled bike-sharing file. |
+| `devs/documentation/` | Developer pages: generated from the code, with the class and sequence diagrams (PlantUML) in `diagrams/`. |
+| `web/` | Landing page of the GitHub Pages site; it links the web app and the developer pages. |
+| `resources/` | The paper notebook, its figures and its pinned environment. |
 
 ## Code conventions
 

@@ -14,7 +14,7 @@ Besides the classic partial dependence plot (PDP) and ICE curves, it implements 
 realistic data points. It works with correlated features,
 shows how spread out the predictions are, and marks the regions that have little data.
 
-![PDP, l-PDP and m-PDP for three features of the bike-sharing data](docs/images/quickstart_regression.png)
+![PDP, m-PDP and l-PDP for three features of the bike-sharing data](docs/images/example_bike_sharing.png)
 
 ## Install
 
@@ -56,7 +56,7 @@ or the one `class_selector` picks. The row label names it.
 **Command line:** `fgx plot --dataset penguins` trains, explains and saves the figure in one command
 (`--csv FILE --target COLUMN` for your own data); `fgx datasets` lists the bundled datasets.
 
-**Reproduce the paper:** the notebook `tests/manual/lpdp_paper_experiments.ipynb`
+**Reproduce the paper:** the notebook `resources/lpdp_paper_experiments.ipynb`
 draws the eleven figures of the paper.
 
 ## Highlights
@@ -67,13 +67,14 @@ draws the eleven figures of the paper.
 - **Feature types:** numerical, categorical (text included) and cyclic features such as months.
 - **Reproducible:** every random step takes a seed; `fgx.set_seed(0)` fixes the defaults.
 - **Two backends:** static matplotlib figures, or interactive plotly figures with `fgx[plotly]`.
-- **No install needed to try it:** the [web app](https://jparisu.github.io/fgx/) runs fgx in your browser,
+- **No install needed to try it:** the [web app](https://jparisu.github.io/fgx/experiments/) runs fgx in your browser,
   on a bundled dataset or your own CSV file.
 
 ## Links
 
 - Documentation: <https://fgx.readthedocs.io>
-- Web app: <https://jparisu.github.io/fgx/>
+- Web app: <https://jparisu.github.io/fgx/experiments/>
+- How fgx is built (developer pages): <https://jparisu.github.io/fgx/devs/>
 - Method and paper equations: <https://fgx.readthedocs.io/en/latest/method/>
 - Command line: <https://fgx.readthedocs.io/en/latest/cli/>
 - Reproducing the paper: <https://fgx.readthedocs.io/en/latest/paper/>

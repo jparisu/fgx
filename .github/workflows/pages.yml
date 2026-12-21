@@ -1,8 +1,10 @@
 name: Web app
 
-# Builds the fgx wheel, puts it next to the static app in web/ and publishes
-# web/ to GitHub Pages (https://jparisu.github.io/fgx/).
-# On a pull request it only builds: the app is uploaded as the "web-app"
+# Builds the site and publishes it to GitHub Pages (https://jparisu.github.io/fgx/):
+# the landing page (web/), the web app at /experiments/ (apps/experiments/, with a fresh
+# fgx wheel) and the developer pages at /devs/ (devs/documentation/, with their data and
+# diagrams, generated from the source). web/build_site.py puts the three together.
+# On a pull request it only builds: the site is uploaded as the "web-app"
 # artifact, and Read the Docs serves it in the documentation preview, at /app/
 # (see .readthedocs.yaml).
 
@@ -27,8 +29,11 @@ env:
 
 jobs:
   build:
-    name: Build the web app
+    name: Build the site
     runs-on: ubuntu-latest
+    env:
+      # PlantUML draws the diagrams of the developer pages (the Makefile pins the same version).
+      PLANTUML_VERSION: "1.2024.7"
     permissions:
       contents: read
       pages: read
@@ -40,14 +45,20 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
       - name: Test the web app
-        working-directory: web
+        working-directory: apps/experiments
         run: node --test "tests/*.test.mjs"
+      - name: Check the scripts of the developer pages
+        run: for f in devs/documentation/js/*.js devs/documentation/slides/*.js; do node --check "$f"; done
       - name: Build the fgx wheel
         run: |
           python -m pip install build
           python -m build --wheel --outdir dist
-      - name: Copy the wheel into web/wheels and write the manifest
+      - name: Copy the wheel into apps/experiments/wheels and write the manifest
         run: |
           shopt -s nullglob
           wheels=(dist/fgx-*.whl)
@@ -56,22 +67,37 @@ jobs:
             exit 1
           fi
           wheel="$(basename "${wheels[0]}")"
-          cp "${wheels[0]}" web/wheels/
+          cp "${wheels[0]}" apps/experiments/wheels/
           python -c 'import json, sys; open(sys.argv[2], "w").write(json.dumps({"wheel": sys.argv[1]}) + "\n")' \
-            "$wheel" web/wheels/manifest.json
-          cat web/wheels/manifest.json
+            "$wheel" apps/experiments/wheels/manifest.json
+          cat apps/experiments/wheels/manifest.json
+      - name: Run the examples and compute the figures of the developer pages
+        run: |
+          python -m pip install "$(ls dist/fgx-*.whl)[plotly]"
+          python examples/build.py
+      - name: Generate the data of the developer pages
+        run: python devs/documentation/tools/build_imports.py
+      - name: Render the diagrams of the developer pages
+        run: |
+          sudo apt-get update && sudo apt-get install -y graphviz
+          jar="$RUNNER_TEMP/plantuml.jar"
+          curl -fsSL -o "$jar" \
+            "https://repo1.maven.org/maven2/net/sourceforge/plantuml/plantuml/${PLANTUML_VERSION}/plantuml-${PLANTUML_VERSION}.jar"
+          PLANTUML_JAR="$jar" python devs/documentation/tools/render_diagrams.py
+      - name: Put the site together
+        run: python web/build_site.py --out _site
       - uses: actions/configure-pages@v5
         if: github.event_name != 'pull_request'
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request'
         with:
-          path: web
-      - name: Upload the web app for review
+          path: _site
+      - name: Upload the site for review
         if: github.event_name == 'pull_request'
         uses: actions/upload-artifact@v4
         with:
           name: web-app
-          path: web/
+          path: _site/
       - name: Write the review links
         if: github.event_name == 'pull_request'
         env:
@@ -82,10 +108,11 @@ jobs:
             echo "### Review links"
             echo
             echo "- Documentation preview: ${preview}"
-            echo "- Web app preview: ${preview}app/"
+            echo "- Web app preview: ${preview}app/experiments/"
+            echo "- Developer pages preview: ${preview}app/devs/"
             echo
             echo "Read the Docs builds both from this pull request; its check on the pull request"
-            echo "links to the build. The \`web-app\` artifact of this run holds the same app:"
+            echo "links to the build. The \`web-app\` artifact of this run holds the same site:"
             echo "unzip it and run \`python -m http.server 8000 --directory <folder>\`,"
             echo "then open http://localhost:8000. The CI workflow uploads the wheel and the"
             echo "sdist (\`dist\`) and the built documentation (\`docs-site\`)."

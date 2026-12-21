@@ -209,11 +209,9 @@ __marimo__/
 ############
 # Generated experiment outputs
 
-apps/notebooks/results/
-validation_reports/
 *.npz
 # Figures of the paper notebook run from the repository root; anchored so the
-# tracked tests/manual/paper_figures/ stays in the repository.
+# tracked resources/paper_figures/ stays in the repository.
 /paper_figures/
 
 ############
@@ -233,13 +231,21 @@ backup/
 
 #################
 # Internal files (kept locally, not published). Anchored to the root, so the
-# paper notebook and figures in tests/manual/ are published.
-/devs/
+# paper notebook and figures in tests/manual/ are published. In devs/, only the
+# developer documentation (pages and diagrams) is published; design notes (.dsg),
+# task ledgers (.tsk) and reviews stay local.
+/devs/*
+!/devs/documentation/
 /paper/
 AGENTS.md
 
 #################
-# Web app: the wheel and its manifest are generated (make web, pages.yml)
-!web/wheels/
-web/wheels/*
-!web/wheels/.gitkeep
+# Web app: the wheel and its manifest are generated (make web-wheel, pages.yml)
+!apps/experiments/wheels/
+apps/experiments/wheels/*
+!apps/experiments/wheels/.gitkeep
+# Developer pages: data and diagram SVGs are generated (make devdocs-data, make diagrams, pages.yml)
+/devs/documentation/data/
+/devs/documentation/diagrams/**/*.svg
+# Site put together by web/build_site.py (pages.yml)
+/_site/

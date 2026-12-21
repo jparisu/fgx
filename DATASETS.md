@@ -56,7 +56,7 @@ synthetic datasets are generated in memory.
   `cnt_2d_bfr` (the count of two days earlier); and no rows for 2011-01-01
   and 2011-01-02 (they have no count two days earlier) and 2011-03-10. To
   rebuild the file from the UCI original, run
-  `python resources/rebuild_bike_sharing.py day.csv --output bike_sharing.csv`
+  `python apps/rebuild_bike_sharing.py day.csv --output bike_sharing.csv`
   from the repository root.
 - **License:** the UCI dataset is licensed under CC BY 4.0
   (<https://creativecommons.org/licenses/by/4.0/>), which requires credit, a

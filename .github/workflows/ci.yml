@@ -119,20 +119,22 @@ jobs:
           path: site/
       - name: Run every code example in the docs
         run: python docs/scripts/check_snippets.py
+      - name: Run every example of examples/ and compute its figures
+        run: python examples/build.py --out "$RUNNER_TEMP/examples.js"
 
   web:
     name: Web app tests
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: web
+        working-directory: apps/experiments
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
       - name: Check syntax
-        run: for f in js/*.js js/*.mjs tests/*.mjs; do node --check "$f"; done
+        run: for f in js/*.js js/*.mjs tests/*.mjs ../../devs/documentation/js/*.js ../../devs/documentation/slides/*.js; do node --check "$f"; done
       - name: Run unit tests
         run: node --test "tests/*.test.mjs"
 

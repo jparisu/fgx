@@ -1,4 +1,4 @@
-"""Integration tests: the paper notebook ``tests/manual/lpdp_paper_experiments.ipynb``.
+"""Integration tests: the paper notebook ``resources/lpdp_paper_experiments.ipynb``.
 
 The notebook draws the eleven figures of the paper. These tests check its
 layout (an imports cell, a constants cell, then one cell per dataset and one
@@ -23,10 +23,10 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pytest
 
-_MANUAL = Path(__file__).resolve().parents[1] / "manual"
-_NOTEBOOK = _MANUAL / "lpdp_paper_experiments.ipynb"
-_FIGURES = _MANUAL / "paper_figures"
-_REQUIREMENTS = _MANUAL / "paper_requirements.txt"
+_RESOURCES = Path(__file__).resolve().parents[2] / "resources"
+_NOTEBOOK = _RESOURCES / "lpdp_paper_experiments.ipynb"
+_FIGURES = _RESOURCES / "paper_figures"
+_REQUIREMENTS = _RESOURCES / "paper_requirements.txt"
 
 FIGURE_NAMES = (
     "uniform_pdp",

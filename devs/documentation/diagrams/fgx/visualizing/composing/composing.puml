@@ -1,0 +1,54 @@
+@startuml composing
+
+skinparam classAttributeIconSize 0
+
+package "fgx.visualizing.elementing.canvasing" {
+    abstract class Canvas
+    class MatplotlibCanvas
+    class PlotlyCanvas
+    Canvas <|-- MatplotlibCanvas
+    Canvas <|-- PlotlyCanvas
+}
+
+package "fgx.visualizing.composing" {
+
+    class GridShape {
+        + rows : int
+        + cols : int
+        + distribution_row : bool
+        + row_heights : sequence
+        + shared_x : bool
+    }
+
+    class PanelGrid {
+        + cell(row, col) : Canvas
+        + distribution_cell(col) : Canvas?
+        + canvas() : Canvas
+    }
+
+    abstract class FigureBuilder {
+        + build(shape: GridShape) : PanelGrid
+    }
+
+    class MatplotlibFigureBuilder
+    class PlotlyFigureBuilder
+
+    FigureBuilder <|-- MatplotlibFigureBuilder
+    FigureBuilder <|-- PlotlyFigureBuilder
+    FigureBuilder ..> GridShape : consumes
+    FigureBuilder ..> PanelGrid : produces
+    PanelGrid o--> Canvas : cells
+}
+
+note bottom of PlotlyFigureBuilder
+  make_subplots master figure.
+  Each cell = staging PlotlyCanvas;
+  traces merged into master at (row,col).
+end note
+
+note bottom of MatplotlibFigureBuilder
+  GridSpec; each cell is a real Axes
+  wrapped in MatplotlibCanvas directly.
+end note
+
+@enduml

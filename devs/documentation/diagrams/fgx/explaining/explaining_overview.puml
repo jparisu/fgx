@@ -1,0 +1,159 @@
+@startuml explaining_overview
+' fgx.explaining — module design overview.
+' Companion to explaining.puml. That older diagram shows only four
+' techniques deriving straight from Technique; the code adds the
+' ExpectationTechnique layer and seven more techniques.
+
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+hide empty members
+
+title fgx.explaining — explanation figures (domain meets visualizing)
+
+package "fgx.explaining  (src/fgx/explaining/)" #EAF2FB {
+
+    class ExplanationGridPlot {
+        +__init__(source, features, techniques,
+          rows, cols, distribution…, backend,
+          localities, registry, …)
+        +render() : ExplanationGridPlot
+        +panel() : PanelGrid
+        +save(path)
+        +show()
+    }
+
+    class FeatureDistributionBox {
+        +default_params() : dict
+        +render(values, canvas, backend, feature_kind, params)
+        .. histogram + rug + optional KDE / K line ..
+    }
+
+    package "binding/" {
+        abstract class PlotDimension {
+            +kind() : str
+            +entries() / size() / label()
+        }
+        class TechniqueDimension
+        class FeatureDimension
+        class DatasetDimension
+        class GridBinding {
+            +rows() / cols()
+            +coordinate(row, col) : Coordinate
+            +row_labels() / col_labels()
+        }
+        class Coordinate <<frozen dataclass>> {
+            technique
+            feature
+            dataset
+        }
+    }
+
+    package "techniquing/" {
+        abstract class Technique {
+            +{abstract} locality_name() : str | None
+            +{abstract} default_params() : dict
+            +{abstract} render(request, canvas, backend, params)
+        }
+        class ExpectationTechnique {
+            ICE lines + mean curve + band
+        }
+        class PDPTechnique <<PDP · uniform>>
+        class LocalPDPTechnique <<l-PDP · kernel>>
+        class LocalStdTechnique <<l-PDP-std>>
+        class MarginalPDPTechnique <<m-PDP · marginal>>
+        class ComparisonTechnique <<all>>
+        class RawDataTechnique <<raw>>
+        class ClassDensityTechnique <<class-dist>>
+        class ClassDistributionTechnique <<class-violin · class-box>>
+        class StackedClassificationTechnique <<PDP-class · l-PDP-class>>
+
+        class TechniqueRegistry <<module instance>> {
+            build_default_registry()
+        }
+        class RenderRequest <<dataclass, _shared.py>> {
+            summary, source, raw_x, raw_y,
+            classes, raw_probabilities, feature_kind
+        }
+        class SummarySource <<_shared.py>> {
+            +summary(locality, class)
+            +classes()
+        }
+    }
+
+    package "surfacing/" {
+        class FeatureDistributionSurfacePlot {
+            +__init__(source, feature, technique, backend, …)
+            +render() / canvas() / save(path) / show()
+        }
+        class FeatureDistributionSurface {
+            +default_params() : dict
+            +render(explanation, summary, raw_x, raw_y, canvas, backend)
+            .. per-value weighted KDE ridges ..
+        }
+    }
+}
+
+package "fgx.coring" #EAF7EA {
+    class ExplanationContext
+    class ExplanationSummary
+}
+package "fgx.visualizing" #FFF6E5 {
+    class "MatplotlibFigureBuilder · PlotlyFigureBuilder" as Builders
+    class PanelGrid
+    class "plotting/*  (LinePlot, BandPlot, LineCloudPlot, …)" as Plots
+    class "surfacing/*  (SurfaceFigureBuilder, RidgelinePlot, …)" as Surf3D
+}
+package "fgx.utilizing" #F3EEF8 {
+    class GenericRegistry
+}
+
+PlotDimension <|-- TechniqueDimension
+PlotDimension <|-- FeatureDimension
+PlotDimension <|-- DatasetDimension
+GridBinding o-- "row + col" PlotDimension
+GridBinding ..> Coordinate : resolves
+
+Technique <|-- ExpectationTechnique
+ExpectationTechnique <|-- PDPTechnique
+ExpectationTechnique <|-- LocalPDPTechnique
+LocalPDPTechnique <|-- LocalStdTechnique
+ExpectationTechnique <|-- MarginalPDPTechnique
+Technique <|-- ComparisonTechnique
+Technique <|-- RawDataTechnique
+Technique <|-- ClassDensityTechnique
+Technique <|-- ClassDistributionTechnique
+Technique <|-- StackedClassificationTechnique
+TechniqueRegistry ..> GenericRegistry : instance of
+TechniqueRegistry o-- Technique
+Technique ..> RenderRequest : receives
+RenderRequest --> SummarySource
+RenderRequest --> ExplanationSummary
+Technique ..> Plots : draws with
+
+ExplanationGridPlot --> ExplanationContext : source (one or many datasets)
+ExplanationGridPlot --> GridBinding
+ExplanationGridPlot --> TechniqueRegistry
+ExplanationGridPlot --> FeatureDistributionBox
+ExplanationGridPlot --> Builders
+Builders ..> PanelGrid : build()
+ExplanationGridPlot ..> SummarySource : one per cell
+FeatureDistributionBox ..> Plots
+
+FeatureDistributionSurfacePlot --> ExplanationContext
+FeatureDistributionSurfacePlot --> FeatureDistributionSurface
+FeatureDistributionSurface ..> ExplanationSummary
+FeatureDistributionSurface ..> Surf3D
+
+note right of ExplanationGridPlot
+  <b>Render flow</b>
+  1. Bind rows/cols to technique, feature or dataset.
+  2. Build a PanelGrid (+ optional distribution row).
+  3. Per cell: derive a single-feature ExplanationContext,
+     generate the FGXplanation for the technique's
+     locality, wrap it in ExplanationSummary,
+     call Technique.render().
+  Caches per (dataset, feature, locality).
+end note
+
+@enduml
