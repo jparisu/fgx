@@ -21,8 +21,8 @@ dataset = fgx.BikeSharingDatasetAsset()
 builder = fgx.SklearnModelBuilder.from_preset("random_forest", "regression", rng=0)
 pipeline = fgx.DatasetPipeline(dataset, builder, test_size=1 / 3, rng=0).fit()
 
-context = fgx.ExplanationContext(fgx.ConfigurationContext(pipeline.base_configuration()))
-plot = fgx.ExplanationGridPlot(context, ["temp", "hum", "mnth"], cyclic_features={"mnth": 12})
+base = pipeline.base_configuration()
+plot = fgx.ExplanationGridPlot.from_default(base, ["temp", "hum", "mnth"], cyclic_features={"mnth": 12})
 plot.save("bike_sharing.png")
 ```
 
@@ -37,7 +37,7 @@ What each step does:
    and scores it (`pipeline.test_score()` is the R² on the held-out rows).
 4. `base_configuration()` pairs the fitted model with the held-out rows:
    the explanations average over those rows.
-5. `ConfigurationContext` and `ExplanationContext` hold the model and the data.
+5. `ExplanationConfiguration` and `ExplanationContext` hold the model and the data.
    The plot calls the model once per feature, on every ICE point,
    and every technique reuses those predictions.
 6. `ExplanationGridPlot` draws one column per feature and one row per technique.
@@ -59,9 +59,9 @@ dataset = fgx.PenguinsDatasetAsset()
 builder = fgx.SklearnModelBuilder.from_preset("random_forest", "classification", rng=0)
 pipeline = fgx.DatasetPipeline(dataset, builder, test_size=0.5, rng=0).fit()
 
-context = fgx.ExplanationContext(fgx.ConfigurationContext(pipeline.base_configuration()))
+base = pipeline.base_configuration()
 features = ["bill_length_mm", "flipper_length_mm", "island"]
-plot = fgx.ExplanationGridPlot(context, features, techniques=["PDP-class", "l-PDP-class"])
+plot = fgx.ExplanationGridPlot.from_default(base, features, techniques=["PDP-class", "l-PDP-class"])
 plot.save("penguins.png")
 ```
 
@@ -95,8 +95,7 @@ data = pd.DataFrame({"x1": x1, "x2": x2})
 model = GradientBoostingRegressor(random_state=0).fit(data, np.sin(x1) + x2)
 
 base = fgx.RegressionBaseConfiguration(model.predict, data)
-context = fgx.ExplanationContext(fgx.ConfigurationContext(base))
-fgx.ExplanationGridPlot(context, ["x1", "x2"]).save("my_model.png")
+fgx.ExplanationGridPlot.from_default(base, ["x1", "x2"]).save("my_model.png")
 ```
 
 A DataFrame built from a NumPy array, `pd.DataFrame(X)`, has the columns `0`, `1`, ...;
@@ -118,8 +117,7 @@ model = LogisticRegression().fit(data, labels)
 
 base = fgx.ClassificationBaseConfiguration(model.predict_proba, data)
 print(base.classes())  # ['no', 'yes']
-context = fgx.ExplanationContext(fgx.ConfigurationContext(base))
-plot = fgx.ExplanationGridPlot(context, ["x1", "x2"], techniques=["PDP-class", "l-PDP-class"])
+plot = fgx.ExplanationGridPlot.from_default(base, ["x1", "x2"], techniques=["PDP-class", "l-PDP-class"])
 plot.save("my_classifier.png")
 ```
 

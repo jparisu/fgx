@@ -7,13 +7,12 @@ import pandas as pd
 import pytest
 
 from fgx.coring import ExplanationContext
-from fgx.coring.configuring import ConfigurationContext
+from fgx.coring.configuring import ExplanationConfiguration
 from fgx.coring.configuring.basing import RegressionBaseConfiguration
 from fgx.coring.configuring.featuring import (
     CategoricalFeatureConfiguration,
     NumericalFeatureConfiguration,
 )
-from fgx.coring.summarizing import FeatureKind
 from fgx.explaining import _shared
 from fgx.explaining.techniquing import build_default_registry
 from fgx.mathing.localiting import UniformLocality
@@ -146,12 +145,6 @@ def test_resolve_localities_rejects(localities: object, error: type[Exception]) 
         _shared.resolve_localities(localities)  # type: ignore[arg-type]
 
 
-def test_locality_dimension() -> None:
-    assert _shared.locality_dimension(GaussianKernel(Bandwidth.from_diagonal([1.0, 2.0]))) == 2
-    assert _shared.locality_dimension(MarginalLocality([np.arange(4.0)])) == 1
-    assert _shared.locality_dimension(UniformLocality()) is None
-
-
 def test_resolve_panel_labels_and_column_titles() -> None:
     assert _shared.resolve_panel_labels(True) is True
     assert _shared.resolve_panel_labels(False) is False
@@ -213,13 +206,6 @@ def test_is_categorical_column(column: pd.Series, categorical: bool) -> None:
     assert _shared.is_categorical_column(column) is categorical
 
 
-def test_infer_feature_kind() -> None:
-    assert _shared.infer_feature_kind(np.array([0.0, 1.0])) is FeatureKind.NUMERICAL
-    assert _shared.infer_feature_kind(np.array([1, 2])) is FeatureKind.NUMERICAL
-    assert _shared.infer_feature_kind(np.array(["a"])) is FeatureKind.CATEGORICAL
-    assert _shared.infer_feature_kind(np.array([True])) is FeatureKind.CATEGORICAL
-
-
 def test_observed_categories() -> None:
     assert _shared.observed_categories(["b", "a", "b"]) == ["a", "b"]
     assert _shared.observed_categories(np.array([3.0, 1.0, 3.0])) == [1.0, 3.0]
@@ -262,10 +248,12 @@ def _context(features: list[str] | None = None) -> ExplanationContext:
         model=lambda frame: frame["x"].to_numpy(float), dataset=dataset
     )
     configurations = [
-        NumericalFeatureConfiguration.from_default(dataset, feature, n_points=5)
+        CategoricalFeatureConfiguration.from_default(dataset, feature)
+        if feature == "g"
+        else NumericalFeatureConfiguration.from_default(dataset, feature, n_points=5)
         for feature in features or []
     ]
-    return ExplanationContext(ConfigurationContext(base, configurations))
+    return ExplanationContext(ExplanationConfiguration(base, configurations))
 
 
 def test_normalize_techniques() -> None:
@@ -326,26 +314,42 @@ def test_feature_column_rejects_missing_and_duplicated_columns() -> None:
         _shared.feature_column(pd.DataFrame([[1.0, 2.0]], columns=["x", "x"]), "x")
 
 
-def test_normalize_source() -> None:
-    context = _context()
-    assert _shared.normalize_source(context) == ({"dataset": context}, None)
-    assert _shared.normalize_source({"train": context}) == ({"train": context}, None)
-    explanation = _context(["x"]).generate("uniform")
-    assert _shared.normalize_source({"PDP": explanation}) == (
-        {"dataset": None},
-        {"PDP": explanation},
-    )
+def test_normalize_contexts_by_dataset_and_feature() -> None:
+    x, g = _context(["x"]), _context(["g"])
+    assert _shared.normalize_contexts(x) == ({"dataset": {"x": x}}, ["x"])
+    assert _shared.normalize_contexts([g, x]) == ({"dataset": {"g": g, "x": x}}, ["g", "x"])
+    other = _context(["x"])
+    contexts, features = _shared.normalize_contexts({"a": x, "b": [other]})
+    assert contexts == {"a": {"x": x}, "b": {"x": other}}
+    assert features == ["x"]
+
+
+def test_normalize_contexts_orders_features_by_the_first_dataset_edge_case() -> None:
+    x, g = _context(["x"]), _context(["g"])
+    _, features = _shared.normalize_contexts({"a": [g, x], "b": [x, g]})
+    assert features == ["g", "x"]
+
+
+def test_normalize_contexts_rejects_invalid_sources() -> None:
     with pytest.raises(ValueError, match="empty"):
-        _shared.normalize_source({})
-    with pytest.raises(TypeError, match="values"):
-        _shared.normalize_source({"a": context, "b": explanation})
-    with pytest.raises(TypeError, match="source"):
-        _shared.normalize_source([context])  # type: ignore[arg-type]
+        _shared.normalize_contexts({})
+    with pytest.raises(ValueError, match="no context"):
+        _shared.normalize_contexts([])
+    with pytest.raises(TypeError, match="ExplanationContext"):
+        _shared.normalize_contexts(_context(["x"]).generate("uniform"))
+    with pytest.raises(TypeError, match="ExplanationContext"):
+        _shared.normalize_contexts({"a": ["x"]})
+    with pytest.raises(ValueError, match="exactly one feature"):
+        _shared.normalize_contexts(_context())
+    with pytest.raises(ValueError, match="twice"):
+        _shared.normalize_contexts([_context(["x"]), _context(["x"])])
+    with pytest.raises(ValueError, match="same features"):
+        _shared.normalize_contexts({"a": _context(["x"]), "b": _context(["g"])})
 
 
 def test_dataframe_of() -> None:
     context = _context()
-    base = context.configuration_context.base_configuration
+    base = context.configuration.base_configuration
     assert _shared.dataframe_of(base) is base.dataset
     array_base = RegressionBaseConfiguration(model=lambda x: x, dataset=np.arange(3.0))
     frame = _shared.dataframe_of(array_base)
@@ -353,54 +357,16 @@ def test_dataframe_of() -> None:
 
 
 def test_build_feature_configuration() -> None:
-    frame = _context().configuration_context.reference_dataframe()
-    numerical = _shared.build_feature_configuration(frame, "x", False, n_points=4, period=1.0)
+    frame = _context().configuration.reference_dataframe()
+    numerical = _shared.build_feature_configuration(frame, "x", False, n_points=4)
     assert isinstance(numerical, NumericalFeatureConfiguration)
-    assert len(numerical.feature_values) == 4 and numerical.period == 1.0
-    categorical = _shared.build_feature_configuration(frame, "g", True, smoothing=0.5)
+    assert len(numerical.feature_values) == 4
+    categorical = _shared.build_feature_configuration(frame, "g", True)
     assert isinstance(categorical, CategoricalFeatureConfiguration)
-    assert categorical.smoothing == 0.5
-    default = _shared.build_feature_configuration(frame, "g", True)
-    assert isinstance(default, CategoricalFeatureConfiguration)
+    default = _shared.build_feature_configuration(frame, "x", False)
+    assert len(default.feature_values) == 100
     with pytest.raises(ValueError, match="not numeric"):
         _shared.build_feature_configuration(frame, "g", False)
-
-
-def test_configured_feature_and_studies_only() -> None:
-    single = _context(["x"])
-    assert (
-        _shared.configured_feature(single, "x")
-        is (single.configuration_context.feature_configurations[0])
-    )
-    assert _shared.configured_feature(single, "g") is None
-    assert _shared.studies_only(single, "x") is True
-    assert _shared.studies_only(_context(), "x") is False
-
-
-def test_copy_with_localities_shares_predictions_and_keeps_source() -> None:
-    source = _context(["x"])
-    custom = GaussianKernel(Bandwidth.from_value(2.0))
-    source.locality_context.registry.register("wide", custom, aliases=["w"])
-    override = UniformLocality()
-
-    copy = _shared.copy_with_localities(source, {"kernel": override})
-
-    assert copy.prediction_context is source.prediction_context
-    assert copy.configuration_context is source.configuration_context
-    assert copy.locality_context.registry.get("w") is custom
-    assert copy.locality_context.registry.get("kernel") is override
-    assert source.locality_context.registry.get("kernel") is not override
-
-
-def test_replace_localities() -> None:
-    context = _context(["x"])
-    flat = UniformLocality()
-    _shared.replace_localities(context, {"kernel": flat, "new": flat})
-    assert context.locality_context.registry.get("kernel") is flat
-    assert context.locality_context.registry.get("new") is flat
-    _shared.replace_localities(context, {})
-    with pytest.raises(TypeError):
-        _shared.replace_localities(context, {"bad": 1.0})  # type: ignore[dict-item]
 
 
 def test_finite_max() -> None:
@@ -447,16 +413,6 @@ def test_validate_technique_params_names_the_unknown_and_valid_params() -> None:
 def test_validate_technique_params_rejects_params_that_are_not_a_mapping() -> None:
     with pytest.raises(TypeError, match="must be a dict"):
         _shared.validate_technique_params({"PDP": ["show_ice"]}, build_default_registry())  # type: ignore[dict-item]
-
-
-def test_validate_features() -> None:
-    context = _context(["x"])
-    _shared.validate_features(["x", "g"], {"d": context}, None)
-    _shared.validate_features(["x"], {"d": None}, {"PDP": context.generate("uniform")})
-    with pytest.raises(ValueError, match="not in dataset 'd'"):
-        _shared.validate_features(["y"], {"d": context}, None)
-    with pytest.raises(ValueError, match="explanation grid"):
-        _shared.validate_features(["g"], {"d": None}, {"PDP": context.generate("uniform")})
 
 
 # ---------------------------------------------------------------------------
@@ -643,21 +599,3 @@ def test_validate_bandwidth_factor_rejects_invalid_values(
 ) -> None:
     with pytest.raises(error, match="bandwidth_factor"):
         _shared.validate_bandwidth_factor(factor)
-
-
-def test_build_feature_configuration_passes_the_kernel_options() -> None:
-    frame = _context().configuration_context.reference_dataframe()
-    numerical = _shared.build_feature_configuration(
-        frame, "x", False, n_points=4, kernel="epanechnikov", bandwidth_factor=2.0
-    )
-    assert isinstance(numerical, NumericalFeatureConfiguration)
-    assert numerical.kernel == "epanechnikov"
-    assert numerical.bandwidth_factor == 2.0
-    default = _shared.build_feature_configuration(frame, "x", False, n_points=4)
-    assert isinstance(default, NumericalFeatureConfiguration)
-    assert (default.kernel, default.bandwidth_factor) == ("gaussian", 1.0)
-    # A categorical feature has no numerical kernel: the options do not apply.
-    categorical = _shared.build_feature_configuration(frame, "g", True, kernel="uniform")
-    assert isinstance(categorical, CategoricalFeatureConfiguration)
-    with pytest.raises(ValueError, match="kernel"):
-        _shared.build_feature_configuration(frame, "x", False, kernel="cosine")

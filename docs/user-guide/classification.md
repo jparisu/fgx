@@ -59,10 +59,10 @@ import fgx
 dataset = fgx.PenguinsDatasetAsset()
 builder = fgx.SklearnModelBuilder.from_preset("random_forest", "classification", rng=0)
 pipeline = fgx.DatasetPipeline(dataset, builder, test_size=0.5, rng=0).fit()
-context = fgx.ExplanationContext(fgx.ConfigurationContext(pipeline.base_configuration()))
+base = pipeline.base_configuration()
 
-plot = fgx.ExplanationGridPlot(
-    context,
+plot = fgx.ExplanationGridPlot.from_default(
+    base,
     ["bill_length_mm", "flipper_length_mm", "island"],
     techniques=["class-dist", "PDP-class", "l-PDP-class"],
     shared_y=False,
@@ -93,10 +93,10 @@ import fgx
 dataset = fgx.PenguinsDatasetAsset()
 builder = fgx.SklearnModelBuilder.from_preset("random_forest", "classification", rng=0)
 pipeline = fgx.DatasetPipeline(dataset, builder, test_size=0.5, rng=0).fit()
-context = fgx.ExplanationContext(fgx.ConfigurationContext(pipeline.base_configuration()))
+base = pipeline.base_configuration()
 
-plot = fgx.ExplanationGridPlot(
-    context,
+plot = fgx.ExplanationGridPlot.from_default(
+    base,
     ["bill_length_mm", "flipper_length_mm"],
     techniques=[("l-PDP-class", {"scale_by_reliability": True})],
 )
@@ -116,10 +116,10 @@ import fgx
 dataset = fgx.PenguinsDatasetAsset()
 builder = fgx.SklearnModelBuilder.from_preset("random_forest", "classification", rng=0)
 pipeline = fgx.DatasetPipeline(dataset, builder, test_size=0.5, rng=0).fit()
-context = fgx.ExplanationContext(fgx.ConfigurationContext(pipeline.base_configuration()))
+base = pipeline.base_configuration()
 
-plot = fgx.ExplanationGridPlot(
-    context,
+plot = fgx.ExplanationGridPlot.from_default(
+    base,
     ["bill_length_mm", "island"],
     techniques=["PDP", "l-PDP-std"],
     class_selector="Gentoo",
@@ -140,10 +140,10 @@ import fgx
 
 asset = fgx.SyntheticClassificationDatasetAsset("correlation", rng=0)
 pipeline = fgx.DatasetPipeline(asset, asset.model_builder()).fit()
-context = fgx.ExplanationContext(fgx.ConfigurationContext(pipeline.base_configuration()))
+base = pipeline.base_configuration()
 
-plot = fgx.ExplanationGridPlot(
-    context,
+plot = fgx.ExplanationGridPlot.from_default(
+    base,
     "x1",
     techniques=["raw", "PDP-class", ("l-PDP-class", {"show_boundary_std": True})],
 )
@@ -174,10 +174,10 @@ import fgx
 dataset = fgx.PenguinsDatasetAsset()
 builder = fgx.SklearnModelBuilder.from_preset("random_forest", "classification", rng=0)
 pipeline = fgx.DatasetPipeline(dataset, builder, test_size=0.5, rng=0).fit()
-context = fgx.ExplanationContext(fgx.ConfigurationContext(pipeline.base_configuration()))
+base = pipeline.base_configuration()
 
-plot = fgx.ExplanationGridPlot(
-    context,
+plot = fgx.ExplanationGridPlot.from_default(
+    base,
     "island",
     techniques=["PDP-class", "l-PDP-class"],
     categorical_smoothing=1 / 6,   # the paper's value for island

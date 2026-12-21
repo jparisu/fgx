@@ -213,7 +213,7 @@ def _ridge_distributions(explanation: FGXplanation, indices: np.ndarray) -> list
     selected = Grid({feature_key: grid[feature_key][indices], dataset_key: grid[dataset_key]})
     restricted = FGXplanation(
         predictions=HyperPlane(selected, explanation.predictions._values[indices]),
-        localities=HyperPlane(selected, explanation.localities._values[indices]),
+        weights=HyperPlane(selected, explanation.weights._values[indices]),
     )
     return list(restricted.distributions("weighted_kde")._values)
 

@@ -12,30 +12,16 @@ title fgx.coring — explanation model
 package "fgx.coring  (src/fgx/coring/)" #EAF7EA {
 
     class ExplanationContext {
-        +configuration_context
-        +locality_context
-        +prediction_context
-        +generate(locality: str) : FGXplanation
-    }
-
-    class PredictionContext {
+        +configuration
         +predictions() : HyperPlane
-        .. caches the model call ..
-    }
-
-    class LocalityContext {
-        +registry : GenericRegistry[Locality]
-        +register(name, locality)
-        +reference_points() : ndarray (N, |S|)
-        +grid_points() : ndarray
-        +weights(name, point) : HyperPlane
-        +diagonal_weights(name, grid) : HyperPlane
-        .. built-ins over S: "uniform", "kernel", "marginal" ..
+        +weights(locality: str) : HyperPlane
+        +generate(locality: str) : FGXplanation
+        .. computes each once ..
     }
 
     class FGXplanation {
         +predictions : HyperPlane
-        +localities : HyperPlane
+        +weights : HyperPlane
         +for_point(n) : FGXplanation
         +for_class(c) : FGXplanation
         +normalization_factor() : HyperPlane
@@ -43,11 +29,15 @@ package "fgx.coring  (src/fgx/coring/)" #EAF7EA {
     }
 
     package "configuring/" {
-        class ConfigurationContext {
+        class ExplanationConfiguration {
             +base_configuration
             +feature_configurations
+            +locality_configurations
+            +locality(name) : LocalityConfiguration
             +features_to_study() : list[str]
             +non_study_features() : list[str]
+            +reference_points() : ndarray (N, |S|)
+            +grid_points() : ndarray
             +reference_dataframe() : DataFrame
             +virtual_dataframe() : DataFrame  (cached)
             +get_grid() : Grid
@@ -79,13 +69,24 @@ package "fgx.coring  (src/fgx/coring/)" #EAF7EA {
                 +{static} from_default(...)
             }
             class NumericalFeatureConfiguration {
-                +period : float | None
                 from_default: linspace(min, max, 100)
-                (or n_points / n_bins / locality)
+                (or n_points / n_bins)
             }
             class CategoricalFeatureConfiguration {
-                +smoothing : float  (Aitchison-Aitken lambda)
+                +n_categories : int
                 from_default: sorted unique values
+            }
+        }
+
+        package "localiting/" {
+            class LocalityConfiguration {
+                +study_features : tuple[str, ...]
+                +locality : Locality
+                from_uniform / from_marginal / from_kernel
+                from_covariance / from_product
+            }
+            class "default_localities()" as DefaultLocalities << function >> {
+                "uniform", "marginal", "kernel"
             }
         }
     }
@@ -112,27 +113,20 @@ package "fgx.mathing" #FFF6E5 {
     class Grid
     class HyperPlane
     abstract class Locality
-    class "UniformLocality · NormalizedGaussianKernel (+Cyclic/Categorical) · MarginalLocality" as BuiltinLocalities
+    class "UniformLocality · NormalizedGaussianKernel (+Cyclic/Categorical) · MarginalLocality · ProductLocality" as BuiltinLocalities
     class "WeightedHistogram · WeightedKDE" as WeightedDists
 }
-package "fgx.utilizing" #F3EEF8 {
-    class GenericRegistry
-}
-
-ExplanationContext *-- ConfigurationContext
-ExplanationContext *-- PredictionContext
-ExplanationContext *-- LocalityContext
+ExplanationContext *-- ExplanationConfiguration
 ExplanationContext ..> FGXplanation : creates
+ExplanationContext --> ExplanationConfiguration : get_grid_predictions(),\nlocalities and studied points
 
-PredictionContext --> ConfigurationContext : get_grid_predictions()
-LocalityContext --> ConfigurationContext : studied columns + grid
-LocalityContext *-- GenericRegistry
-GenericRegistry o-- Locality
-LocalityContext ..> BuiltinLocalities : registers defaults
-
-ConfigurationContext *-- BaseConfiguration
-ConfigurationContext *-- "0..*" FeatureConfiguration
-ConfigurationContext ..> Grid : axes = studied features + dataset_index
+ExplanationConfiguration *-- BaseConfiguration
+ExplanationConfiguration *-- "0..*" FeatureConfiguration
+ExplanationConfiguration *-- "0..*" LocalityConfiguration : by name
+ExplanationConfiguration ..> DefaultLocalities : when none are given
+ExplanationConfiguration ..> Grid : axes = studied features + dataset_index
+LocalityConfiguration o-- Locality
+DefaultLocalities ..> BuiltinLocalities : builds
 BaseConfiguration <|-- RegressionBaseConfiguration
 BaseConfiguration <|-- ClassificationBaseConfiguration
 FeatureConfiguration <|-- NumericalFeatureConfiguration
@@ -146,7 +140,7 @@ ExplanationSummary --> FGXplanation : aggregates one study feature
 ExplanationSummary --> FeatureKind
 ExplanationSummary ..> SeriesValues : returns
 
-note right of ConfigurationContext
+note right of ExplanationConfiguration
   <b>Virtual dataset</b>
   One full copy of the reference dataset per
   combination of studied-feature values.
@@ -157,7 +151,7 @@ end note
 
 note bottom of FGXplanation
   Each prediction cell is a dict
-  {class_name: value}. Locality cell (g, i) =
+  {class_name: value}. Weight cell (g, i) =
   locality(x_S^(i), x_S^g) on the studied features.
   PDP = uniform, l-PDP = kernel, m-PDP = marginal.
   K_{x_S} = 0 gives NaN in the summary.

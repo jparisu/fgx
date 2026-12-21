@@ -9,10 +9,11 @@ Python script that repeats the run:
 - :func:`read_table` reads an uploaded CSV or TSV file and
   :func:`profile_table` / :func:`profile_dataset` describe its columns;
 - :func:`application_options` lists the datasets, models, techniques and
-  default settings;
+  default settings, and :data:`KERNELS` the kernels by name;
 - :mod:`fgx.applying.json_api` wraps them in JSON for the web app.
 """
 
+from fgx.applying._shared import KERNELS
 from fgx.applying.application_options import application_options
 from fgx.applying.application_running import run_application
 from fgx.applying.ApplicationConfiguration import ApplicationConfiguration
@@ -23,6 +24,7 @@ from fgx.applying.table_reading import MAX_TABLE_BYTES, read_table
 __all__ = [
     "ApplicationConfiguration",
     "ApplicationResult",
+    "KERNELS",
     "MAX_TABLE_BYTES",
     "application_options",
     "profile_dataset",

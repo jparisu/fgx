@@ -4,6 +4,12 @@ The l-PDP weights each row of the data by a kernel:
 how close the row's own value \(\mathbf{x}_S^{(i)}\) is to the value being explained \(\mathbf{x}_S\).
 The kernel and its bandwidth decide how local the explanation is.
 
+Kernels are localities, and localities are part of the configuration of an explanation:
+an [`ExplanationConfiguration`][fgx.coring.configuring.ExplanationConfiguration.ExplanationConfiguration]
+holds the model and data, the studied features, and its localities by name.
+Without localities it gets three defaults:
+`"uniform"` (PDP), `"marginal"` (m-PDP) and `"kernel"` (l-PDP).
+
 ## The default kernel
 
 For numerical features, fgx uses the Gaussian kernel of the paper,
@@ -16,7 +22,8 @@ K_{\mathbf{H}}(\mathbf{x}, \mathbf{x}') =
 \exp\left(-\tfrac{1}{2} (\mathbf{x} - \mathbf{x}')^\top \mathbf{H}^{-1} (\mathbf{x} - \mathbf{x}')\right)
 \]
 
-The bandwidth matrix \(\mathbf{H}\) is diagonal, with Silverman's rule of thumb on each feature:
+The bandwidth matrix \(\mathbf{H}\) is diagonal, so the kernel is a product of one kernel per feature,
+with Silverman's rule of thumb on each feature:
 
 \[
 h_j = \left(\frac{4}{(|S| + 2)\, N}\right)^{\frac{1}{|S| + 4}} \sigma_j,
@@ -29,7 +36,7 @@ For one feature, \(h = \left(\frac{4}{3N}\right)^{1/5} \sigma \approx 1.06\, \si
 
 The bandwidth is computed on the rows being explained:
 with `DatasetPipeline`, the held-out rows by default.
-Read it from the context:
+Read it from the configuration:
 
 ```python
 import fgx
@@ -41,8 +48,8 @@ pipeline = fgx.DatasetPipeline(dataset, builder, test_size=1 / 3, rng=0).fit()
 base = pipeline.base_configuration()
 temp = fgx.NumericalFeatureConfiguration.from_default(base.dataset, "temp")
 
-context = fgx.ExplanationContext(fgx.ConfigurationContext(base, [temp]))
-kernel = context.locality_context.registry.get("kernel")
+configuration = fgx.ExplanationConfiguration(base, [temp])
+kernel = configuration.locality("kernel").locality
 print(type(kernel).__name__, kernel.bandwidth.widths)  # NormalizedGaussianKernel [3.0633349]
 print(silverman_bandwidth(base.dataset[["temp"]].to_numpy()))  # [3.0633349]
 ```
@@ -62,31 +69,36 @@ from fgx.datasetting.synthetic_scenarios import toy_regression_model
 data = fgx.SyntheticRegressionDatasetAsset("correlation", rng=0).feature_dataframe()
 base = fgx.RegressionBaseConfiguration(toy_regression_model, data)
 
+x1 = fgx.NumericalFeatureConfiguration.from_default(data, "x1")
 contexts = {}
 for label, factor in (("h / 4", 0.25), ("h (Silverman)", 1.0), ("4 h", 4.0)):
-    x1 = fgx.NumericalFeatureConfiguration.from_default(data, "x1", bandwidth_factor=factor)
-    contexts[label] = fgx.ExplanationContext(fgx.ConfigurationContext(base, [x1]))
+    localities = fgx.default_localities(data, [x1], bandwidth_factor=factor)
+    configuration = fgx.ExplanationConfiguration(base, [x1], localities)
+    contexts[label] = fgx.ExplanationContext(configuration)
 
 plot = fgx.ExplanationGridPlot(
-    contexts, "x1", techniques=["l-PDP-std"], cols="dataset", column_titles=list(contexts)
+    contexts, techniques=["l-PDP-std"], cols="dataset", column_titles=list(contexts)
 )
 plot.save("bandwidths.png")
 ```
 
 ![l-PDP of the correlated toy data with a quarter, one and four times the Silverman width](../images/kernels_bandwidth.png)
 
+Each context here explains `x1` with its own localities, and the plot draws one column per context.
 To change the bandwidth of every feature of a plot at once,
-pass the factor to the plot instead: `ExplanationGridPlot(context, features, bandwidth_factor=2.0)`.
-It applies to the numerical features that the context does not configure;
-a configured feature keeps the factor of its configuration.
+pass the factor to the default builder instead:
+`ExplanationGridPlot.from_default(base, features, bandwidth_factor=2.0)`.
 
 ## Other kernels
 
-`kernel` picks the base kernel of l-PDP:
-`"gaussian"` (the paper's, the default), `"epanechnikov"`, `"triangular"` or `"uniform"`.
-Like `bandwidth_factor`, it is an option of `ExplanationGridPlot`, for every numerical feature
-that the context does not configure,
-and of `NumericalFeatureConfiguration` (and its `from_default`), for one feature:
+`kernel` picks the kernel of l-PDP: a kernel class.
+The paper's [`NormalizedGaussianKernel`][fgx.mathing.localiting.kerneling.NormalizedGaussianKernel.NormalizedGaussianKernel]
+is the default; the library also has the bounded
+[`EpanechnikovKernel`][fgx.mathing.localiting.kerneling.EpanechnikovKernel.EpanechnikovKernel],
+[`TriangularKernel`][fgx.mathing.localiting.kerneling.TriangularKernel.TriangularKernel] and
+[`UniformKernel`][fgx.mathing.localiting.kerneling.UniformKernel.UniformKernel].
+Like `bandwidth_factor`, it is an option of `ExplanationGridPlot.from_default` for every numerical feature,
+and of `default_localities` and `LocalityConfiguration.from_kernel` for one configuration:
 
 ```python
 import numpy as np
@@ -98,16 +110,47 @@ data = fgx.SyntheticRegressionDatasetAsset("correlation", rng=0).feature_datafra
 base = fgx.RegressionBaseConfiguration(toy_regression_model, data)
 
 # Every feature of the plot
-context = fgx.ExplanationContext(fgx.ConfigurationContext(base))
-plot = fgx.ExplanationGridPlot(
-    context, ["x1", "x2"], techniques=["l-PDP"], kernel="epanechnikov", bandwidth_factor=2.24
+plot = fgx.ExplanationGridPlot.from_default(
+    base, ["x1", "x2"], techniques=["l-PDP"], kernel=fgx.EpanechnikovKernel, bandwidth_factor=2.24
 )
 plot.save("epanechnikov.png")
 
-# One feature, through its configuration
-x1 = fgx.NumericalFeatureConfiguration("x1", np.linspace(-3.0, 3.0, 61), kernel="uniform")
-context = fgx.ExplanationContext(fgx.ConfigurationContext(base, [x1]))
-fgx.ExplanationGridPlot(context, "x1", techniques=["l-PDP"]).save("uniform.png")
+# One explanation, through its localities
+x1 = fgx.NumericalFeatureConfiguration("x1", np.linspace(-3.0, 3.0, 61))
+localities = fgx.default_localities(data, [x1], kernel=fgx.UniformKernel)
+context = fgx.ExplanationContext(fgx.ExplanationConfiguration(base, [x1], localities))
+fgx.ExplanationGridPlot(context, techniques=["l-PDP"]).save("uniform.png")
+```
+
+Your own kernel works the same way: subclass
+[`Kernel`][fgx.mathing.localiting.kerneling.Kernel.Kernel] (or `DegeneratedKernel`)
+and pass the class. fgx builds it with the Silverman bandwidth of each feature:
+
+```python
+import numpy as np
+
+import fgx
+from fgx.datasetting.synthetic_scenarios import toy_regression_model
+from fgx.mathing.localiting.kerneling import Kernel
+
+
+class LaplaceKernel(Kernel):
+    """exp(-d) / 2: heavier tails than the Gaussian."""
+
+    def _apply(self, distance: float) -> float:
+        return float(np.exp(-distance) / 2.0)
+
+    def _max_locality(self) -> float:
+        return 0.5
+
+    def _density_normalization(self, dimension: int) -> float:
+        return 1.0
+
+
+data = fgx.SyntheticRegressionDatasetAsset("correlation", rng=0).feature_dataframe()
+base = fgx.RegressionBaseConfiguration(toy_regression_model, data)
+plot = fgx.ExplanationGridPlot.from_default(base, "x1", techniques=["l-PDP"], kernel=LaplaceKernel)
+plot.save("laplace.png")
 ```
 
 A cyclic feature wraps the chosen kernel around its period.
@@ -129,7 +172,7 @@ A larger `bandwidth_factor` closes it.
 
 ## Custom localities in a grid plot
 
-`ExplanationGridPlot(..., localities=...)` replaces the built-in localities by name:
+`ExplanationGridPlot.from_default(..., localities=...)` replaces the default localities by name:
 `"kernel"` (l-PDP), `"marginal"` (m-PDP) and `"uniform"` (PDP).
 Each cell explains a single feature, so every locality must be one-dimensional.
 
@@ -141,12 +184,12 @@ import fgx
 dataset = fgx.BikeSharingDatasetAsset()
 builder = fgx.SklearnModelBuilder.from_preset("random_forest", "regression", rng=0)
 pipeline = fgx.DatasetPipeline(dataset, builder, test_size=1 / 3, rng=0).fit()
-context = fgx.ExplanationContext(fgx.ConfigurationContext(pipeline.base_configuration()))
+base = pipeline.base_configuration()
 
 temp_kernel = fgx.NormalizedGaussianKernel(fgx.Bandwidth.from_widths(np.array([5.0])))
 hum_kernel = fgx.EpanechnikovKernel(fgx.Bandwidth.from_widths(np.array([8.0])))
 localities = {"temp": {"kernel": temp_kernel}, "hum": {"kernel": hum_kernel}}
-plot = fgx.ExplanationGridPlot(context, ["temp", "hum", "windspeed"], localities=localities)
+plot = fgx.ExplanationGridPlot.from_default(base, ["temp", "hum", "windspeed"], localities=localities)
 plot.save("custom_kernels.png")
 ```
 
@@ -168,8 +211,9 @@ for example the same feature in several datasets (`cols="dataset"`).
 ## Cyclic and categorical kernels
 
 Two wrappers adapt any kernel to other feature types.
-`ExplanationGridPlot` builds them for you from `cyclic_features` and
-`categorical_features` (see [Feature types](feature-types.md));
+`LocalityConfiguration.from_kernel` builds them for you from `periods` and the categorical features,
+and so do `default_localities` and `ExplanationGridPlot.from_default` (from `cyclic_features` and
+`categorical_features`, see [Feature types](feature-types.md));
 build them yourself to change the inner kernel.
 
 [`CyclicKernel`][fgx.mathing.localiting.kerneling.CyclicKernel.CyclicKernel] measures distance
@@ -207,10 +251,53 @@ The codes are the positions of the categories in the feature configuration
 In a multi-dimensional kernel, `None` marks the dimensions that are not cyclic or not categorical:
 `CyclicKernel(kernel, periods=[None, 12])`.
 
+## Several features
+
+An explanation may study several features at once: it answers
+"what does the model predict for rows close to \((x_1, x_2)\)?".
+Every locality then compares points of all the studied features, in their order.
+The default `"kernel"` is the product of one kernel per feature,
+each with its Silverman width (\(|S|\) counts the numerical features).
+A cyclic feature gets its cyclic kernel and a categorical feature its Aitchison-Aitken factor,
+so any mix of features works.
+
+To let the kernel follow correlated features, give it the full covariance with
+[`LocalityConfiguration.from_covariance`][fgx.coring.configuring.localiting.LocalityConfiguration.LocalityConfiguration.from_covariance]:
+\(\mathbf{H} = s^2 \, \Sigma\), with \(\Sigma\) the sample covariance and \(s\) Silverman's factor,
+so its diagonal is the default widths.
+Only numerical features have a covariance:
+[`from_product`][fgx.coring.configuring.localiting.LocalityConfiguration.LocalityConfiguration.from_product]
+multiplies it with the localities of the other features.
+
+```python
+import fgx
+
+dataset = fgx.BikeSharingDatasetAsset()
+builder = fgx.SklearnModelBuilder.from_preset("random_forest", "regression", rng=0)
+pipeline = fgx.DatasetPipeline(dataset, builder, test_size=1 / 3, rng=0).fit()
+base = pipeline.base_configuration()
+data = base.dataset
+
+temp = fgx.NumericalFeatureConfiguration.from_default(data, "temp", n_points=20)
+hum = fgx.NumericalFeatureConfiguration.from_default(data, "hum", n_points=20)
+season = fgx.CategoricalFeatureConfiguration.from_default(data, "season")
+features = [temp, hum, season]
+
+localities = fgx.default_localities(data, features)
+joint = fgx.LocalityConfiguration.from_covariance(data, [temp, hum])
+seasons = fgx.LocalityConfiguration.from_kernel(data, [season], smoothing=0.0)
+localities["joint"] = fgx.LocalityConfiguration.from_product([joint, seasons])
+
+context = fgx.ExplanationContext(fgx.ExplanationConfiguration(base, features, localities))
+explanation = context.generate("joint")
+print(explanation.predictions.shape())  # 20 temp x 20 hum x 4 seasons x rows
+```
+
 ## Localities in the core API
 
-Without plots, register any locality on an `ExplanationContext` and generate with its name.
-The locality must span the features the context studies:
+A locality configuration is one locality and the names of the features it compares, in order.
+Build one from any [`Locality`][fgx.mathing.localiting.Locality.Locality]
+and put it in the localities of the configuration, under any name:
 
 ```python
 import numpy as np
@@ -221,16 +308,21 @@ from fgx.datasetting.synthetic_scenarios import toy_regression_model
 data = fgx.SyntheticRegressionDatasetAsset("correlation", rng=0).feature_dataframe()
 base = fgx.RegressionBaseConfiguration(toy_regression_model, data)
 x1 = fgx.NumericalFeatureConfiguration("x1", np.linspace(-3.0, 3.0, 7))
-context = fgx.ExplanationContext(fgx.ConfigurationContext(base, [x1]))
-context.locality_context.register(
-    "very wide", fgx.NormalizedGaussianKernel(fgx.Bandwidth.from_widths(np.array([100.0])))
-)
+
+localities = fgx.default_localities(data, [x1])
+wide = fgx.NormalizedGaussianKernel(fgx.Bandwidth.from_widths(np.array([100.0])))
+localities["very wide"] = fgx.LocalityConfiguration(["x1"], wide)
+context = fgx.ExplanationContext(fgx.ExplanationConfiguration(base, [x1], localities))
 
 wide = fgx.ExplanationSummary(context.generate("very wide"), "x1").pdp_curve().y
 pdp = fgx.ExplanationSummary(context.generate("uniform"), "x1").pdp_curve().y
 print(np.abs(wide - pdp).max() < 0.01)  # True: a very wide kernel gives the PDP
 ```
 
+The configuration checks that every locality compares its studied features, in the same order.
+A mapping of localities replaces the defaults: give only the ones you need.
+
 Any [`Locality`][fgx.mathing.localiting.Locality.Locality] subclass works,
 including your own: implement `locality(point1, point2)` and `max_locality()`.
-Override `localities(point, references)` with a vectorized version when speed matters.
+Override `localities(point, references)` with a vectorized version when speed matters,
+and `dimension` when the locality is built for a fixed number of features.

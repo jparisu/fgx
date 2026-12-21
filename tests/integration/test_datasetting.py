@@ -10,7 +10,7 @@ from sklearn.linear_model import LinearRegression
 
 import fgx
 from fgx.coring import ExplanationContext
-from fgx.coring.configuring import ConfigurationContext
+from fgx.coring.configuring import ExplanationConfiguration
 from fgx.coring.configuring.featuring import NumericalFeatureConfiguration
 from fgx.datasetting import (
     BikeSharingDatasetAsset,
@@ -22,7 +22,7 @@ from fgx.datasetting import (
 from fgx.datasetting.regressing import ToyRegressionDatasetAsset
 
 
-def test_datasetting_pipeline_to_configuration_context_workflow() -> None:
+def test_datasetting_pipeline_to_explanation_configuration_workflow() -> None:
     dataset_asset = ToyRegressionDatasetAsset(n=20, noise=0.1, rng=42)
     pipeline = DatasetPipeline(dataset_asset, SklearnModelBuilder(LinearRegression())).fit()
 
@@ -30,7 +30,7 @@ def test_datasetting_pipeline_to_configuration_context_workflow() -> None:
     first_feature = dataset_asset.columns()[0]
     feature_values = dataset_asset.feature_dataframe()[first_feature].to_numpy(dtype=float)
 
-    configuration_context = ConfigurationContext(
+    configuration_context = ExplanationConfiguration(
         base_configuration=base_configuration,
         feature_configurations=[
             NumericalFeatureConfiguration(
@@ -40,7 +40,7 @@ def test_datasetting_pipeline_to_configuration_context_workflow() -> None:
     )
     explanation = ExplanationContext(configuration_context).generate("uniform")
 
-    assert explanation.predictions.shape() == explanation.localities.shape()
+    assert explanation.predictions.shape() == explanation.weights.shape()
 
 
 def test_penguins_with_text_island_fit_random_forest_and_predict_proba() -> None:
@@ -62,7 +62,7 @@ def test_penguins_with_text_island_fit_random_forest_and_predict_proba() -> None
 
     # The explained model receives the raw columns of the virtual (ICE) rows.
     grid = np.linspace(35.0, 55.0, 5)
-    context = ConfigurationContext(
+    context = ExplanationConfiguration(
         base_configuration=configuration,
         feature_configurations=[NumericalFeatureConfiguration("bill_length_mm", grid)],
     )
@@ -83,7 +83,7 @@ def test_bike_sharing_fits_with_library_defaults() -> None:
     predictions = configuration.predict(configuration.dataset)["target"]
     assert predictions.shape == (243,)
 
-    context = ConfigurationContext(
+    context = ExplanationConfiguration(
         base_configuration=configuration,
         feature_configurations=[NumericalFeatureConfiguration("temp", np.linspace(0, 30, 4))],
     )

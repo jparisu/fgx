@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from fgx.coring.configuring import ConfigurationContext
+from fgx.coring.configuring import ExplanationConfiguration
 from fgx.coring.configuring.basing import (
     ClassificationBaseConfiguration,
     RegressionBaseConfiguration,
@@ -65,13 +65,13 @@ def test_validation_runner_resolves_locality_factory_per_fold() -> None:
     assert seen_train_sizes == [3, 3, 3, 3]
 
 
-def test_validation_runner_rebuilds_configuration_context_for_each_fold(
+def test_validation_runner_rebuilds_the_explanation_configuration_for_each_fold(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    constructed_contexts: list[ConfigurationContext] = []
-    original_context = ConfigurationContext
+    constructed_contexts: list[ExplanationConfiguration] = []
+    original_context = ExplanationConfiguration
 
-    class TrackingConfigurationContext(ConfigurationContext):
+    class TrackingExplanationConfiguration(ExplanationConfiguration):
         def __init__(self, *args: Any, **kwargs: Any) -> None:
             super().__init__(*args, **kwargs)
             constructed_contexts.append(self)
@@ -79,8 +79,8 @@ def test_validation_runner_rebuilds_configuration_context_for_each_fold(
     runner_module = importlib.import_module("fgx.validating.ValidationRunner")
     monkeypatch.setattr(
         runner_module,
-        "ConfigurationContext",
-        TrackingConfigurationContext,
+        "ExplanationConfiguration",
+        TrackingExplanationConfiguration,
         raising=False,
     )
 
@@ -89,7 +89,7 @@ def test_validation_runner_rebuilds_configuration_context_for_each_fold(
 
     assert len(constructed_contexts) == 4
     assert len({id(context) for context in constructed_contexts}) == 4
-    assert original_context is not TrackingConfigurationContext
+    assert original_context is not TrackingExplanationConfiguration
 
 
 def test_report_errors_matches_explanation_minus_actual_elementwise() -> None:

@@ -6,6 +6,32 @@ with a shorter distribution row at the bottom.
 Nothing is computed until the figure is first needed:
 `save`, `to_bytes`, `show`, `figure` or `render`.
 
+Every cell explains one feature, so the plot takes one
+[`ExplanationContext`][fgx.coring.ExplanationContext.ExplanationContext] per feature,
+each studying only that feature:
+
+```python
+import fgx
+from fgx.datasetting.synthetic_scenarios import toy_regression_model
+
+data = fgx.SyntheticRegressionDatasetAsset("correlation", rng=0).feature_dataframe()
+base = fgx.RegressionBaseConfiguration(toy_regression_model, data)
+
+contexts = []
+for name in ("x1", "x2"):
+    feature = fgx.NumericalFeatureConfiguration.from_default(data, name)
+    contexts.append(fgx.ExplanationContext(fgx.ExplanationConfiguration(base, [feature])))
+
+fgx.ExplanationGridPlot(contexts, techniques=["PDP", "l-PDP"]).save("contexts.png")
+```
+
+The contexts keep what they computed, so a context explained before is not computed again.
+[`ExplanationGridPlot.from_default`][fgx.explaining.ExplanationGridPlot.ExplanationGridPlot.from_default]
+builds the contexts for you from the model and data and the feature names,
+with the defaults and the options of the next sections;
+the other arguments are the same as the constructor's.
+The examples of this guide use it.
+
 ## Rows and columns
 
 A grid has three dimensions: techniques, features and datasets.
@@ -14,21 +40,21 @@ the third dimension must have a single value.
 The default is techniques in rows and features in columns.
 
 Swap them with `rows="feature", cols="technique"`.
-To compare datasets, pass a mapping of label to context and put the datasets in the columns.
+To compare datasets, pass a mapping of label to model and data
+(or, to the constructor, of label to contexts) and put the datasets in the columns.
 This example draws the four synthetic datasets of the paper:
 
 ```python
 import fgx
 from fgx.datasetting.synthetic_scenarios import SCENARIOS, toy_regression_model
 
-contexts = {}
+bases = {}
 for scenario in SCENARIOS:  # uniform, non_uniform_x2, non_uniform_x1, correlation
     data = fgx.SyntheticRegressionDatasetAsset(scenario, rng=0).feature_dataframe()
-    base = fgx.RegressionBaseConfiguration(toy_regression_model, data)
-    contexts[scenario] = fgx.ExplanationContext(fgx.ConfigurationContext(base))
+    bases[scenario] = fgx.RegressionBaseConfiguration(toy_regression_model, data)
 
-plot = fgx.ExplanationGridPlot(
-    contexts,
+plot = fgx.ExplanationGridPlot.from_default(
+    bases,
     "x1",
     techniques=["raw", "PDP", "l-PDP-std"],
     cols="dataset",
@@ -49,7 +75,8 @@ and follows the trend of the correlated data.
 
 ## What each cell explains
 
-These options change the explanations rather than their look.
+These options of `from_default` change the explanations rather than their look
+(with the constructor, the contexts fix them).
 Each one is described on its own page.
 
 | Option | Effect | Page |
@@ -108,9 +135,8 @@ from fgx.datasetting.synthetic_scenarios import toy_regression_model
 
 data = fgx.SyntheticRegressionDatasetAsset("correlation", rng=0).feature_dataframe()
 base = fgx.RegressionBaseConfiguration(toy_regression_model, data)
-context = fgx.ExplanationContext(fgx.ConfigurationContext(base))
 
-plot = fgx.ExplanationGridPlot(context, ["x1", "x2"], backend="plotly")
+plot = fgx.ExplanationGridPlot.from_default(base, ["x1", "x2"], backend="plotly")
 plot.save("interactive.html")
 ```
 
@@ -134,8 +160,7 @@ from fgx.datasetting.synthetic_scenarios import toy_regression_model
 
 data = fgx.SyntheticRegressionDatasetAsset("correlation", rng=0).feature_dataframe()
 base = fgx.RegressionBaseConfiguration(toy_regression_model, data)
-context = fgx.ExplanationContext(fgx.ConfigurationContext(base))
-plot = fgx.ExplanationGridPlot(context, "x1")
+plot = fgx.ExplanationGridPlot.from_default(base, "x1")
 
 png = plot.to_bytes("png", dpi=200)
 svg = plot.to_bytes("svg")
@@ -150,8 +175,7 @@ from fgx.datasetting.synthetic_scenarios import toy_regression_model
 
 data = fgx.SyntheticRegressionDatasetAsset("correlation", rng=0).feature_dataframe()
 base = fgx.RegressionBaseConfiguration(toy_regression_model, data)
-context = fgx.ExplanationContext(fgx.ConfigurationContext(base))
-plot = fgx.ExplanationGridPlot(context, "x1")
+plot = fgx.ExplanationGridPlot.from_default(base, "x1")
 
 figure = plot.figure
 figure.suptitle("g(x1, x2) = sin(x1) + x2 on correlated data")
@@ -169,10 +193,9 @@ from fgx.datasetting.synthetic_scenarios import toy_regression_model
 
 data = fgx.SyntheticRegressionDatasetAsset("correlation", rng=0).feature_dataframe()
 base = fgx.RegressionBaseConfiguration(toy_regression_model, data)
-context = fgx.ExplanationContext(fgx.ConfigurationContext(base))
 
 for feature in ["x1", "x2"]:
-    plot = fgx.ExplanationGridPlot(context, feature)
+    plot = fgx.ExplanationGridPlot.from_default(base, feature)
     plot.save(f"{feature}.png")
     plot.close()
 ```

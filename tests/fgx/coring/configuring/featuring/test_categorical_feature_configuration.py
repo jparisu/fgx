@@ -7,54 +7,28 @@ import pytest
 from fgx.coring.configuring.featuring import CategoricalFeatureConfiguration
 
 # ---------------------------------------------------------------------------
-# constructor, smoothing and n_categories
+# constructor and n_categories
 # ---------------------------------------------------------------------------
 
 
-def test_constructor_default_smoothing_is_one_tenth() -> None:
+def test_constructor_counts_the_categories() -> None:
     configuration = CategoricalFeatureConfiguration("color", np.array(["red", "blue"]))
 
-    assert configuration.smoothing == 0.1
     assert configuration.n_categories == 2
-
-
-def test_constructor_accepts_the_uniform_smoothing_upper_bound() -> None:
-    configuration = CategoricalFeatureConfiguration(
-        "island", np.array(["A", "B", "C"]), smoothing=2.0 / 3.0
-    )
-
-    assert configuration.smoothing == pytest.approx(2.0 / 3.0)
-    assert configuration.n_categories == 3
+    assert configuration.feature_values.tolist() == ["red", "blue"]
 
 
 def test_constructor_accepts_numerically_encoded_categories() -> None:
-    configuration = CategoricalFeatureConfiguration("code", np.array([0, 1, 2]), smoothing=0.0)
+    configuration = CategoricalFeatureConfiguration("code", np.array([0, 1, 2]))
 
-    assert configuration.smoothing == 0.0
+    assert configuration.n_categories == 3
     assert configuration.feature_values.tolist() == [0, 1, 2]
 
 
-def test_single_category_accepts_any_smoothing_in_unit_interval_edge_case() -> None:
-    configuration = CategoricalFeatureConfiguration("flag", np.array(["yes"]), smoothing=0.5)
+def test_single_category_edge_case() -> None:
+    configuration = CategoricalFeatureConfiguration("flag", np.array(["yes"]))
 
-    assert configuration.smoothing == 0.5
     assert configuration.n_categories == 1
-
-
-@pytest.mark.parametrize("smoothing", [-0.1, 0.7, np.nan, np.inf])
-def test_constructor_rejects_out_of_range_smoothing(smoothing: float) -> None:
-    with pytest.raises(ValueError, match="smoothing"):
-        CategoricalFeatureConfiguration("island", np.array(["A", "B", "C"]), smoothing=smoothing)
-
-
-@pytest.mark.parametrize("smoothing", [True, "0.1", None])
-def test_constructor_rejects_non_real_smoothing(smoothing: object) -> None:
-    with pytest.raises(TypeError, match="smoothing"):
-        CategoricalFeatureConfiguration(
-            "island",
-            np.array(["A", "B"]),
-            smoothing=smoothing,  # type: ignore[arg-type]
-        )
 
 
 def test_constructor_rejects_duplicated_categories() -> None:
@@ -124,18 +98,17 @@ def test_from_default_returns_sorted_unique_categories() -> None:
 
     assert configuration.study_feature == "color"
     assert configuration.feature_values.tolist() == ["blue", "green", "red"]
-    assert configuration.smoothing == 0.1
+    assert configuration.n_categories == 3
 
 
 def test_from_default_supports_numeric_codes_and_category_dtype() -> None:
     codes = pd.DataFrame({"island": [2.0, 0.0, 1.0, 0.0]})
     categories = pd.DataFrame({"island": pd.Categorical(["Dream", "Biscoe", "Dream"])})
 
-    numeric = CategoricalFeatureConfiguration.from_default(codes, "island", smoothing=0.0)
+    numeric = CategoricalFeatureConfiguration.from_default(codes, "island")
     categorical = CategoricalFeatureConfiguration.from_default(categories, "island")
 
     assert numeric.feature_values.tolist() == [0.0, 1.0, 2.0]
-    assert numeric.smoothing == 0.0
     assert categorical.feature_values.tolist() == ["Biscoe", "Dream"]
 
 
@@ -169,13 +142,6 @@ def test_from_default_rejects_nan_values() -> None:
         CategoricalFeatureConfiguration.from_default(dataset, "color")
 
 
-def test_from_default_rejects_out_of_range_smoothing() -> None:
-    dataset = pd.DataFrame({"color": ["red", "blue"]})
-
-    with pytest.raises(ValueError, match="smoothing"):
-        CategoricalFeatureConfiguration.from_default(dataset, "color", smoothing=0.6)
-
-
 # ---------------------------------------------------------------------------
 # non-string column labels, such as DataFrame(array)
 # ---------------------------------------------------------------------------
@@ -196,7 +162,6 @@ def test_from_default_accepts_the_integer_label_and_names_it_by_its_string() -> 
     configuration = CategoricalFeatureConfiguration.from_default(
         _integer_labelled_frame(),
         1,  # type: ignore[arg-type]
-        smoothing=0.0,
     )
 
     assert configuration.study_feature == "1"

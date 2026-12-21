@@ -29,9 +29,13 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
 from fgx.coring import ExplanationContext  # noqa: E402
-from fgx.coring.configuring import ConfigurationContext  # noqa: E402
-from fgx.coring.configuring.basing import RegressionBaseConfiguration  # noqa: E402
+from fgx.coring.configuring import ExplanationConfiguration  # noqa: E402
+from fgx.coring.configuring.basing import (  # noqa: E402
+    BaseConfiguration,
+    RegressionBaseConfiguration,
+)
 from fgx.coring.configuring.featuring import NumericalFeatureConfiguration  # noqa: E402
+from fgx.coring.configuring.localiting import default_localities  # noqa: E402
 from fgx.datasetting import (  # noqa: E402
     BikeSharingDatasetAsset,
     DatasetPipeline,
@@ -63,26 +67,24 @@ _PAPER_BIKE_SHARING_FEATURES = [
 ]
 
 
-def _bike_sharing_context() -> ExplanationContext:
-    """Return the context of the bike-sharing examples (random forest, seed 0)."""
+def _bike_sharing_base() -> BaseConfiguration:
+    """Return the model and rows of the bike-sharing examples (random forest, seed 0)."""
     builder = SklearnModelBuilder.from_preset("random_forest", "regression", rng=0)
     pipeline = DatasetPipeline(BikeSharingDatasetAsset(), builder, test_size=1 / 3, rng=0).fit()
-    return ExplanationContext(ConfigurationContext(pipeline.base_configuration()))
+    return pipeline.base_configuration()
 
 
-def _penguins_context() -> ExplanationContext:
-    """Return the context of the penguins examples (random forest, seed 0)."""
+def _penguins_base() -> BaseConfiguration:
+    """Return the model and rows of the penguins examples (random forest, seed 0)."""
     builder = SklearnModelBuilder.from_preset("random_forest", "classification", rng=0)
     pipeline = DatasetPipeline(PenguinsDatasetAsset(), builder, test_size=0.5, rng=0).fit()
-    return ExplanationContext(ConfigurationContext(pipeline.base_configuration()))
+    return pipeline.base_configuration()
 
 
-def _toy_context(scenario: str = "correlation") -> ExplanationContext:
-    """Return the context of the toy model on one synthetic dataset (seed 0)."""
+def _toy_base(scenario: str = "correlation") -> BaseConfiguration:
+    """Return the toy model on one synthetic dataset (seed 0)."""
     data = SyntheticRegressionDatasetAsset(scenario, rng=0).feature_dataframe()
-    return ExplanationContext(
-        ConfigurationContext(RegressionBaseConfiguration(toy_regression_model, data))
-    )
+    return RegressionBaseConfiguration(toy_regression_model, data)
 
 
 def example_bike_sharing() -> ExplanationGridPlot:
@@ -94,12 +96,12 @@ def example_bike_sharing() -> ExplanationGridPlot:
     builder = SklearnModelBuilder.from_preset("random_forest", "regression", rng=0)
     dataset = BikeSharingDatasetAsset(features=_PAPER_BIKE_SHARING_FEATURES)
     pipeline = DatasetPipeline(dataset, builder, test_size=1 / 3, rng=0).fit()
-    month = NumericalFeatureConfiguration("mnth", np.arange(1, 13, dtype=float), period=12)
-    context = ExplanationContext(ConfigurationContext(pipeline.base_configuration("test"), [month]))
+    month = NumericalFeatureConfiguration("mnth", np.arange(1, 13, dtype=float))
     with_points = {"show_points": True}
-    return ExplanationGridPlot(
-        context,
-        ["temp", "hum", "mnth"],
+    return ExplanationGridPlot.from_default(
+        pipeline.base_configuration("test"),
+        ["temp", "hum", month],
+        cyclic_features={"mnth": 12},
         techniques=[("PDP", with_points), ("m-PDP", with_points), ("l-PDP-std", with_points)],
         distribution_pdf=True,
         feature_bins={"mnth": 12},
@@ -116,31 +118,36 @@ def example_bike_sharing() -> ExplanationGridPlot:
 
 def quickstart_regression() -> ExplanationGridPlot:
     """Quickstart: the default grid on the bike-sharing data."""
-    return ExplanationGridPlot(
-        _bike_sharing_context(), ["temp", "hum", "mnth"], cyclic_features={"mnth": 12}
+    return ExplanationGridPlot.from_default(
+        _bike_sharing_base(), ["temp", "hum", "mnth"], cyclic_features={"mnth": 12}
     )
 
 
 def quickstart_classification() -> ExplanationGridPlot:
     """Quickstart: stacked class probabilities on the penguins data."""
     features = ["bill_length_mm", "flipper_length_mm", "island"]
-    return ExplanationGridPlot(
-        _penguins_context(), features, techniques=["PDP-class", "l-PDP-class"]
+    return ExplanationGridPlot.from_default(
+        _penguins_base(), features, techniques=["PDP-class", "l-PDP-class"]
     )
 
 
 def techniques() -> ExplanationGridPlot:
     """Techniques: every regression technique on the correlated toy data."""
     techniques = ["raw", "PDP", "m-PDP", "l-PDP-std", "all"]
-    return ExplanationGridPlot(
-        _toy_context(), "x1", techniques, rows="feature", cols="technique", column_titles=techniques
+    return ExplanationGridPlot.from_default(
+        _toy_base(),
+        "x1",
+        techniques=techniques,
+        rows="feature",
+        cols="technique",
+        column_titles=techniques,
     )
 
 
 def feature_types_categorical() -> ExplanationGridPlot:
     """Feature types: text and integer-coded categories of the bike-sharing data."""
-    return ExplanationGridPlot(
-        _bike_sharing_context(),
+    return ExplanationGridPlot.from_default(
+        _bike_sharing_base(),
         ["season", "yr"],
         techniques=["PDP", "l-PDP"],
         categorical_features=["yr"],
@@ -151,19 +158,20 @@ def kernels_bandwidth() -> ExplanationGridPlot:
     """Kernels: l-PDP with a quarter, one and four times the Silverman width."""
     data = SyntheticRegressionDatasetAsset("correlation", rng=0).feature_dataframe()
     base = RegressionBaseConfiguration(toy_regression_model, data)
+    x1 = NumericalFeatureConfiguration.from_default(data, "x1")
     contexts = {}
     for label, factor in (("h / 4", 0.25), ("h (Silverman)", 1.0), ("4 h", 4.0)):
-        x1 = NumericalFeatureConfiguration.from_default(data, "x1", bandwidth_factor=factor)
-        contexts[label] = ExplanationContext(ConfigurationContext(base, [x1]))
+        localities = default_localities(data, [x1], bandwidth_factor=factor)
+        contexts[label] = ExplanationContext(ExplanationConfiguration(base, [x1], localities))
     return ExplanationGridPlot(
-        contexts, "x1", techniques=["l-PDP-std"], cols="dataset", column_titles=list(contexts)
+        contexts, techniques=["l-PDP-std"], cols="dataset", column_titles=list(contexts)
     )
 
 
 def classification_penguins() -> ExplanationGridPlot:
     """Classification: class densities, PDP-class and l-PDP-class on the penguins data."""
-    return ExplanationGridPlot(
-        _penguins_context(),
+    return ExplanationGridPlot.from_default(
+        _penguins_base(),
         ["bill_length_mm", "flipper_length_mm", "island"],
         techniques=["class-dist", "PDP-class", "l-PDP-class"],
         shared_y=False,
@@ -172,9 +180,9 @@ def classification_penguins() -> ExplanationGridPlot:
 
 def plotting_synthetic() -> ExplanationGridPlot:
     """Plotting: the four synthetic datasets of the paper in columns."""
-    contexts = {scenario: _toy_context(scenario) for scenario in SCENARIOS}
-    return ExplanationGridPlot(
-        contexts,
+    bases = {scenario: _toy_base(scenario) for scenario in SCENARIOS}
+    return ExplanationGridPlot.from_default(
+        bases,
         "x1",
         techniques=["raw", "PDP", "l-PDP-std"],
         cols="dataset",

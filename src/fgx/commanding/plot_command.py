@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from fgx.applying import (
+    KERNELS,
     ApplicationConfiguration,
     ApplicationResult,
     read_table,
@@ -23,7 +24,6 @@ from fgx.commanding._shared import (
     parameter,
     report_error,
 )
-from fgx.coring.configuring.featuring import NumericalFeatureConfiguration
 from fgx.datasetting import MODEL_PRESETS, dataset_names
 
 PROG = "fgx plot"
@@ -167,7 +167,7 @@ def _add_explanation_arguments(parser: argparse.ArgumentParser) -> None:
     )
     group.add_argument(
         "--kernel",
-        choices=NumericalFeatureConfiguration.KERNELS,
+        choices=tuple(KERNELS),
         help="l-PDP kernel (default: gaussian)",
     )
     group.add_argument(

@@ -57,6 +57,7 @@ package "fgx.explaining.techniquing" {
 
 package "fgx.explaining" {
     class ExplanationGridPlot {
+        + {static} from_default(base, features, …) : ExplanationGridPlot
         + save(path)
         + show()
     }
@@ -67,7 +68,7 @@ ExplanationGridPlot --> GridBinding : uses
 ExplanationGridPlot --> TechniqueRegistry : resolves names
 ExplanationGridPlot --> FigureBuilder : builds grid
 ExplanationGridPlot --> PanelGrid : renders into
-ExplanationGridPlot --> ExplanationContext : generates
+ExplanationGridPlot --> "1..*" ExplanationContext : one per feature and dataset
 ExplanationGridPlot ..> FGXplanation : consumes
 ExplanationGridPlot --> ExplanationSummary : per cell
 ExplanationGridPlot --> FeatureDistributionBox : per column

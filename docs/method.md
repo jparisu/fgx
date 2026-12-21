@@ -26,7 +26,7 @@ In fgx, \(\mathcal{D}\) is the dataset of the base configuration
 ([`RegressionBaseConfiguration`][fgx.coring.configuring.basing.RegressionBaseConfiguration.RegressionBaseConfiguration]
 or [`ClassificationBaseConfiguration`][fgx.coring.configuring.basing.ClassificationBaseConfiguration.ClassificationBaseConfiguration]),
 \(S\) is the list of feature configurations of the
-[`ConfigurationContext`][fgx.coring.configuring.ConfigurationContext.ConfigurationContext],
+[`ExplanationConfiguration`][fgx.coring.configuring.ExplanationConfiguration.ExplanationConfiguration],
 and each feature configuration holds the grid of \(\mathbf{x}_S\) values.
 
 ## Eq. (1): the response distribution
@@ -65,11 +65,11 @@ and averages over the rows of the data:
 \]
 
 **Implemented in**
-[`ConfigurationContext`][fgx.coring.configuring.ConfigurationContext.ConfigurationContext]
+[`ExplanationConfiguration`][fgx.coring.configuring.ExplanationConfiguration.ExplanationConfiguration]
 builds the virtual rows \((\mathbf{x}_S, \mathbf{x}_C^{(i)})\) for every grid value and row
-([`virtual_dataframe`][fgx.coring.configuring.ConfigurationContext.ConfigurationContext.virtual_dataframe])
+([`virtual_dataframe`][fgx.coring.configuring.ExplanationConfiguration.ExplanationConfiguration.virtual_dataframe])
 and predicts them
-([`get_grid_predictions`][fgx.coring.configuring.ConfigurationContext.ConfigurationContext.get_grid_predictions]).
+([`get_grid_predictions`][fgx.coring.configuring.ExplanationConfiguration.ExplanationConfiguration.get_grid_predictions]).
 [`UniformLocality`][fgx.mathing.localiting.UniformLocality.UniformLocality], registered as `"uniform"`,
 gives every row the weight 1, and
 [`ExplanationSummary.pdp_curve`][fgx.coring.summarizing.ExplanationSummary.ExplanationSummary.pdp_curve]
@@ -194,11 +194,13 @@ p(\mathbf{x}_C \mid \mathbf{x}_S) \approx
 \]
 
 **Implemented in**
-[`LocalityContext.diagonal_weights`][fgx.coring.LocalityContext.LocalityContext.diagonal_weights]
+[`ExplanationContext.weights`][fgx.coring.ExplanationContext.ExplanationContext.weights]
 evaluates the kernel on the studied features only:
 the virtual row \((\mathbf{x}_S, \mathbf{x}_C^{(i)})\) always carries the row's own \(\mathbf{x}_C^{(i)}\),
 which is the \(\delta\) on \(C\).
-With several studied features, the kernel is a diagonal Gaussian, a product of one kernel per feature.
+With several studied features, the default kernel
+([`LocalityConfiguration.from_kernel`][fgx.coring.configuring.localiting.LocalityConfiguration.LocalityConfiguration.from_kernel])
+is a product of one kernel per feature: for the Gaussian, a diagonal Gaussian.
 
 **Verified by**
 
@@ -287,7 +289,8 @@ h = \left(\frac{4}{3N}\right)^{\frac{1}{5}} \sigma \approx 1.06\, \sigma N^{-\fr
 **Implemented in**
 [`silverman_bandwidth`][fgx.mathing.localiting.silverman_bandwidth.silverman_bandwidth] and
 [`Bandwidth.from_silverman`][fgx.mathing.localiting.kerneling.Bandwidth.Bandwidth.from_silverman],
-used by [`LocalityContext`][fgx.coring.LocalityContext.LocalityContext] to build the `"kernel"` locality.
+used by [`LocalityConfiguration.from_kernel`][fgx.coring.configuring.localiting.LocalityConfiguration.LocalityConfiguration.from_kernel]
+to build the default `"kernel"` locality.
 
 **Verified by**
 
@@ -387,9 +390,9 @@ The paper uses it for the month of the bike-sharing data, so that December and J
 
 **Implemented in**
 [`CyclicKernel`][fgx.mathing.localiting.kerneling.CyclicKernel.CyclicKernel],
-built for features with a
-[`period`][fgx.coring.configuring.featuring.NumericalFeatureConfiguration.NumericalFeatureConfiguration.period]
-(`cyclic_features` in `ExplanationGridPlot`).
+built by [`LocalityConfiguration.from_kernel`][fgx.coring.configuring.localiting.LocalityConfiguration.LocalityConfiguration.from_kernel]
+for the features with a period in `periods`
+(`cyclic_features` in `ExplanationGridPlot.from_default`).
 
 **Verified by**
 
@@ -416,11 +419,11 @@ The paper uses \(\lambda = 1/6\) for the island of the penguins, a ratio of 10 b
 
 **Implemented in**
 [`CategoricalKernel`][fgx.mathing.localiting.kerneling.CategoricalKernel.CategoricalKernel],
-built for each
+built by [`LocalityConfiguration.from_kernel`][fgx.coring.configuring.localiting.LocalityConfiguration.LocalityConfiguration.from_kernel]
+for each
 [`CategoricalFeatureConfiguration`][fgx.coring.configuring.featuring.CategoricalFeatureConfiguration.CategoricalFeatureConfiguration]
-with its
-[`smoothing`][fgx.coring.configuring.featuring.CategoricalFeatureConfiguration.CategoricalFeatureConfiguration.smoothing]
-(`categorical_smoothing` in `ExplanationGridPlot`).
+with its `smoothing`
+(`categorical_smoothing` in `ExplanationGridPlot.from_default`).
 
 **Verified by**
 
@@ -470,15 +473,18 @@ PDP and l-PDP share all the code except the weights.
 - **Default \(\lambda\).** 0.1. The paper's penguins example states \(1/6\).
 - **\(\gamma\).** The number of categories of the feature configuration: the observed ones by default.
 - **Cyclic bandwidth.** The Silverman width of the raw values, as for a linear feature.
-- **Mixed studied features.** With numerical and categorical features together, the kernel is the Gaussian
-  over the numerical ones times one Aitchison-Aitken factor per categorical one;
+- **Several studied features.** The default kernel is the product of one kernel per feature:
+  the Gaussian (or the chosen kernel) of each numerical feature times one Aitchison-Aitken factor per categorical one;
   \(|S|\) in Silverman's rule counts only the numerical ones.
+  A full covariance bandwidth is an option (`LocalityConfiguration.from_covariance`,
+  see [Kernels](user-guide/kernels.md#several-features)).
 - **No support.** Where \(\mathcal{K}_{\mathbf{x}_S} = 0\), l-PDP, m-PDP and the bands are undefined:
   fgx returns NaN, `FGXplanation.distributions` returns `None`, and the plots leave a gap.
   The Gaussian kernel is never 0, but it underflows to 0 when every row is more than about 38 bandwidths away,
   for example where an outlier stretches the grid; an l-PDP there would rest on almost no data.
-- **Other kernels.** The Epanechnikov, triangular and uniform kernels and a factor on the Silverman width
-  are options (`kernel`, `bandwidth_factor`; see [Kernels](user-guide/kernels.md#other-kernels)).
+- **Other kernels.** The Epanechnikov, triangular and uniform kernels, any kernel class of your own,
+  and a factor on the Silverman width are options
+  (`kernel`, `bandwidth_factor`; see [Kernels](user-guide/kernels.md#other-kernels)).
   The defaults are the paper's Gaussian and Silverman's width.
 - **Normalization factor in the distribution row.** `distribution_reliability=True` draws
   \(\mathcal{K}_{\mathbf{x}_S}\) in the units of the histogram, the expected count of a bin.

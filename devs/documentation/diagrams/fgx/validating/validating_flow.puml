@@ -2,7 +2,7 @@
 title ValidationRunner.run — one ValidationConfiguration
 
 participant ValidationRunner
-participant "ConfigurationContext\n(per fold)" as CC
+participant "ExplanationConfiguration\n(per fold)" as CC
 participant "BaseConfiguration\n(train fold)" as BC
 participant Locality
 participant Report
@@ -11,7 +11,7 @@ ValidationRunner -> ValidationRunner : split dataset into k folds\n(k=-1 → LOO
 
 loop for each fold (train_indices, test_indices)
 
-    ValidationRunner -> CC : new(BaseConfiguration(train_subset),\nFeatureConfigurations(features_to_study))
+    ValidationRunner -> CC : new(BaseConfiguration(train_subset),\nFeatureConfigurations(features_to_study),\nno localities)
     ValidationRunner -> CC : virtual_dataframe()
     ValidationRunner -> BC : predict(virtual rows) → predictions by class
     ValidationRunner -> ValidationRunner : normalize training rows once\n(nearest-neighbor baseline)

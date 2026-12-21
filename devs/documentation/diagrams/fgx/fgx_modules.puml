@@ -41,8 +41,8 @@ package "Facades  —  what end users call" as L3 #EAF2FB {
 
 package "Domain  —  explanation model" as L2 #EAF7EA {
     package "fgx.coring\nsrc/fgx/coring/" as CORING {
-        [ExplanationContext\nPredictionContext\nLocalityContext\nFGXplanation] as COR_ROOT
-        [configuring/\n<i>virtual dataset + grid</i>\nbasing/  featuring/] as COR_CONF
+        [ExplanationContext\nFGXplanation] as COR_ROOT
+        [configuring/\n<i>virtual dataset + grid</i>\nbasing/  featuring/  localiting/] as COR_CONF
         [summarizing/\n<i>PDP / ICE / band / reliability</i>] as COR_SUM
     }
     package "fgx.datasetting\nsrc/fgx/datasetting/" as DATASETTING {

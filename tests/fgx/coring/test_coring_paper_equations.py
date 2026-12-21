@@ -24,7 +24,7 @@ import pandas as pd
 import pytest
 
 from fgx.coring import ExplanationContext
-from fgx.coring.configuring import ConfigurationContext
+from fgx.coring.configuring import ExplanationConfiguration
 from fgx.coring.configuring.basing import (
     ClassificationBaseConfiguration,
     RegressionBaseConfiguration,
@@ -33,6 +33,7 @@ from fgx.coring.configuring.featuring import (
     CategoricalFeatureConfiguration,
     NumericalFeatureConfiguration,
 )
+from fgx.coring.configuring.localiting import LocalityConfiguration, default_localities
 from fgx.coring.summarizing import ExplanationSummary
 from fgx.mathing.localiting.kerneling import (
     Bandwidth,
@@ -62,11 +63,27 @@ def _summary(
     configuration: NumericalFeatureConfiguration | CategoricalFeatureConfiguration,
     locality: str,
     model=_g,  # type: ignore[no-untyped-def]
+    **options: object,
 ) -> ExplanationSummary:
+    """Return the summary of one locality; ``options`` go to ``default_localities``."""
+    localities = default_localities(dataset, [configuration], **options)  # type: ignore[arg-type]
     context = ExplanationContext(
-        ConfigurationContext(RegressionBaseConfiguration(model, dataset), [configuration])
+        ExplanationConfiguration(
+            RegressionBaseConfiguration(model, dataset), [configuration], localities
+        )
     )
     return ExplanationSummary(context.generate(locality), configuration.study_feature)
+
+
+def _context_with(
+    dataset: pd.DataFrame, feature: NumericalFeatureConfiguration, name: str, locality: object
+) -> ExplanationContext:
+    """Return a context with the default localities plus ``locality`` under ``name``."""
+    localities = default_localities(dataset, [feature])
+    localities[name] = LocalityConfiguration([feature.study_feature], locality)  # type: ignore[arg-type]
+    return ExplanationContext(
+        ExplanationConfiguration(RegressionBaseConfiguration(_g, dataset), [feature], localities)
+    )
 
 
 def _ice_matrix(model, dataset: pd.DataFrame, feature: str, grid: np.ndarray) -> np.ndarray:  # type: ignore[no-untyped-def]
@@ -146,7 +163,7 @@ def test_lpdp_two_features_uses_the_joint_silverman_bandwidth() -> None:
     g1 = np.linspace(-2.0, 2.0, 5)
     g2 = np.linspace(-3.0, 3.0, 4)
     context = ExplanationContext(
-        ConfigurationContext(
+        ExplanationConfiguration(
             RegressionBaseConfiguration(_g, dataset),
             [NumericalFeatureConfiguration("x1", g1), NumericalFeatureConfiguration("x2", g2)],
         )
@@ -159,7 +176,7 @@ def test_lpdp_two_features_uses_the_joint_silverman_bandwidth() -> None:
     weights = _gaussian_weights(points, data, _silverman(data, 2))
     ice = np.sin(points[:, :1]) + points[:, 1:] + 0.0 * data[:, 0]
     expected = np.sum(ice * weights, axis=1) / np.sum(weights, axis=1)
-    localities = np.asarray(explanation.localities._values, dtype=float).reshape(-1, 80)
+    localities = np.asarray(explanation.weights._values, dtype=float).reshape(-1, 80)
     predictions = np.asarray(explanation.for_class("target").predictions._values).reshape(-1, 80)
     np.testing.assert_allclose(localities, weights, rtol=1e-12)
     np.testing.assert_allclose(
@@ -189,13 +206,11 @@ def test_weighted_std_band_matches_the_reference() -> None:
 
 def test_pdp_is_lpdp_with_an_infinitely_wide_kernel() -> None:
     dataset = _toy_dataset()
-    configuration = ConfigurationContext(
-        RegressionBaseConfiguration(_g, dataset),
-        [NumericalFeatureConfiguration("x1", np.linspace(-np.pi, np.pi, 30))],
-    )
-    context = ExplanationContext(configuration)
-    context.locality_context.register(
-        "wide", NormalizedGaussianKernel(Bandwidth.from_widths(np.array([1e6])))
+    context = _context_with(
+        dataset,
+        NumericalFeatureConfiguration("x1", np.linspace(-np.pi, np.pi, 30)),
+        "wide",
+        NormalizedGaussianKernel(Bandwidth.from_widths(np.array([1e6]))),
     )
 
     wide = ExplanationSummary(context.generate("wide"), "x1").pdp_curve().y
@@ -227,14 +242,11 @@ def test_lpdp_is_nan_where_no_instance_has_a_positive_weight() -> None:
     rng = RandomGenerator(3).numpy
     x1 = np.concatenate([rng.uniform(-3.0, -1.0, 50), rng.uniform(1.0, 3.0, 50)])
     dataset = pd.DataFrame({"x1": x1, "x2": rng.normal(0.0, 1.0, 100)})
-    context = ExplanationContext(
-        ConfigurationContext(
-            RegressionBaseConfiguration(_g, dataset),
-            [NumericalFeatureConfiguration("x1", np.array([-2.0, 0.0, 2.0]))],
-        )
-    )
-    context.locality_context.register(
-        "compact", EpanechnikovKernel(Bandwidth.from_widths(np.array([0.5])))
+    context = _context_with(
+        dataset,
+        NumericalFeatureConfiguration("x1", np.array([-2.0, 0.0, 2.0])),
+        "compact",
+        EpanechnikovKernel(Bandwidth.from_widths(np.array([0.5]))),
     )
 
     summary = ExplanationSummary(context.generate("compact"), "x1")
@@ -305,7 +317,7 @@ def test_classification_lpdp_eq8_sums_to_one_and_matches_reference(model) -> Non
     grid = np.linspace(-np.pi, np.pi, 30)
     base = ClassificationBaseConfiguration(model, dataset)
     explanation = ExplanationContext(
-        ConfigurationContext(base, [NumericalFeatureConfiguration("x1", grid)])
+        ExplanationConfiguration(base, [NumericalFeatureConfiguration("x1", grid)])
     ).generate("kernel")
     x1 = dataset["x1"].to_numpy()
     weights = _gaussian_weights(grid, x1, _silverman(x1.reshape(-1, 1), 1))
@@ -327,7 +339,9 @@ def test_binary_classification_std_is_the_same_for_both_classes() -> None:
     dataset = _toy_dataset()
     base = ClassificationBaseConfiguration(_binary_model, dataset)
     explanation = ExplanationContext(
-        ConfigurationContext(base, [NumericalFeatureConfiguration("x1", np.linspace(-3, 3, 20))])
+        ExplanationConfiguration(
+            base, [NumericalFeatureConfiguration("x1", np.linspace(-3, 3, 20))]
+        )
     ).generate("kernel")
 
     widths = []
@@ -357,9 +371,9 @@ def _island_model(frame: pd.DataFrame) -> np.ndarray:
 
 def test_categorical_lpdp_with_zero_smoothing_is_the_conditional_mean() -> None:
     dataset = _island_dataset()
-    configuration = CategoricalFeatureConfiguration.from_default(dataset, "island", smoothing=0.0)
+    configuration = CategoricalFeatureConfiguration.from_default(dataset, "island")
 
-    summary = _summary(dataset, configuration, "kernel", _island_model)
+    summary = _summary(dataset, configuration, "kernel", _island_model, smoothing=0.0)
 
     categories = configuration.feature_values
     ice = _ice_matrix(_island_model, dataset, "island", categories)
@@ -372,11 +386,9 @@ def test_categorical_lpdp_with_zero_smoothing_is_the_conditional_mean() -> None:
 
 def test_categorical_lpdp_with_uniform_smoothing_is_the_pdp() -> None:
     dataset = _island_dataset()
-    configuration = CategoricalFeatureConfiguration.from_default(
-        dataset, "island", smoothing=2.0 / 3.0
-    )
+    configuration = CategoricalFeatureConfiguration.from_default(dataset, "island")
 
-    kernel = _summary(dataset, configuration, "kernel", _island_model)
+    kernel = _summary(dataset, configuration, "kernel", _island_model, smoothing=2.0 / 3.0)
     uniform = _summary(dataset, configuration, "uniform", _island_model)
 
     np.testing.assert_allclose(kernel.pdp_curve().y, uniform.pdp_curve().y, rtol=1e-12)
@@ -385,11 +397,9 @@ def test_categorical_lpdp_with_uniform_smoothing_is_the_pdp() -> None:
 def test_categorical_kernel_eq10_weights_same_and_other_categories() -> None:
     dataset = _island_dataset()
     smoothing = 1.0 / 6.0
-    configuration = CategoricalFeatureConfiguration.from_default(
-        dataset, "island", smoothing=smoothing
-    )
+    configuration = CategoricalFeatureConfiguration.from_default(dataset, "island")
 
-    summary = _summary(dataset, configuration, "kernel", _island_model)
+    summary = _summary(dataset, configuration, "kernel", _island_model, smoothing=smoothing)
 
     island = dataset["island"].to_numpy()
     same = 1.0 - smoothing
@@ -420,8 +430,8 @@ def test_cyclic_month_kernel_uses_the_shortest_distance_modulo_the_period() -> N
         return np.cos(angle) * frame["temp"].to_numpy(float)
 
     grid = np.arange(1.0, 13.0)
-    configuration = NumericalFeatureConfiguration("month", grid, period=12)
-    summary = _summary(dataset, configuration, "kernel", model)
+    configuration = NumericalFeatureConfiguration("month", grid)
+    summary = _summary(dataset, configuration, "kernel", model, periods={"month": 12})
 
     difference = np.abs(grid[:, None] - month[None, :]) % 12.0
     wrapped = np.minimum(difference, 12.0 - difference)
@@ -433,9 +443,9 @@ def test_cyclic_month_kernel_uses_the_shortest_distance_modulo_the_period() -> N
     )
     np.testing.assert_allclose(summary.normalization_factor(), weights.sum(axis=1), rtol=1e-12)
 
-    kernel = ExplanationContext(
-        ConfigurationContext(RegressionBaseConfiguration(model, dataset), [configuration])
-    ).locality_context.registry.get("kernel")
+    kernel = LocalityConfiguration.from_kernel(
+        dataset, [configuration], periods={"month": 12}
+    ).locality
     december_january = kernel.locality(np.array([12.0]), np.array([1.0]))
     january_february = kernel.locality(np.array([1.0]), np.array([2.0]))
     assert december_january == pytest.approx(january_february, rel=1e-14)

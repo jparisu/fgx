@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 
 from fgx.coring import ExplanationContext
-from fgx.coring.configuring import ConfigurationContext
+from fgx.coring.configuring import ExplanationConfiguration
 from fgx.coring.configuring.basing import RegressionBaseConfiguration
 from fgx.coring.configuring.featuring import NumericalFeatureConfiguration
 from fgx.coring.configuring.PredictionHyperPlane import PredictionHyperPlane
@@ -17,7 +17,7 @@ from fgx.mathing.distributing import Distribution
 def _classification_explanation() -> FGXplanation:
     grid = Grid({"feature": np.array([0.0, 1.0]), "dataset_index": np.array([0, 1, 2])})
     predictions_values = np.empty(grid.shape(), dtype=object)
-    localities_values = np.empty(grid.shape(), dtype=float)
+    weight_values = np.empty(grid.shape(), dtype=float)
 
     for feature_index in range(2):
         for dataset_index in range(3):
@@ -25,27 +25,27 @@ def _classification_explanation() -> FGXplanation:
                 "negative": float(feature_index + dataset_index),
                 "positive": float(feature_index + dataset_index + 10),
             }
-            localities_values[feature_index, dataset_index] = 1.0 / (dataset_index + 1)
+            weight_values[feature_index, dataset_index] = 1.0 / (dataset_index + 1)
 
     predictions = HyperPlane(grid, predictions_values)
-    localities = HyperPlane(grid, localities_values)
-    return FGXplanation(predictions=predictions, localities=localities)
+    weights = HyperPlane(grid, weight_values)
+    return FGXplanation(predictions=predictions, weights=weights)
 
 
-def test_predictions_and_localities_must_share_the_same_grid() -> None:
+def test_predictions_and_weights_must_share_the_same_grid() -> None:
     shared_grid = Grid({"feature": np.array([0.0, 1.0]), "dataset_index": np.array([0, 1])})
     other_grid = Grid({"feature": np.array([0.0, 1.0]), "dataset_index": np.array([0, 1])})
     predictions = HyperPlane(shared_grid, np.empty(shared_grid.shape(), dtype=object))
-    localities = HyperPlane(other_grid, np.ones(other_grid.shape()))
+    weights = HyperPlane(other_grid, np.ones(other_grid.shape()))
 
     with pytest.raises(ValueError):
-        FGXplanation(predictions=predictions, localities=localities)
+        FGXplanation(predictions=predictions, weights=weights)
 
 
-def test_predictions_and_localities_share_the_same_grid() -> None:
+def test_predictions_and_weights_share_the_same_grid() -> None:
     explanation = _classification_explanation()
 
-    assert explanation.predictions.grid() is explanation.localities.grid()
+    assert explanation.predictions.grid() is explanation.weights.grid()
 
 
 def test_for_point_drops_the_last_dimension() -> None:
@@ -54,7 +54,7 @@ def test_for_point_drops_the_last_dimension() -> None:
     point_explanation = explanation.for_point(1)
 
     assert point_explanation.predictions.shape() == (2,)
-    assert point_explanation.localities.shape() == (2,)
+    assert point_explanation.weights.shape() == (2,)
 
 
 def test_for_class_returns_predictions_for_the_requested_label() -> None:
@@ -64,14 +64,14 @@ def test_for_class_returns_predictions_for_the_requested_label() -> None:
 
     assert class_explanation.predictions.shape() == explanation.predictions.shape()
     assert class_explanation.predictions[1, 2] == 13.0
-    assert class_explanation.localities.grid() is class_explanation.predictions.grid()
+    assert class_explanation.weights.grid() is class_explanation.predictions.grid()
 
 
 def test_distributions_returns_distribution_instances() -> None:
     grid = Grid({"feature": np.array([0.0, 1.0]), "dataset_index": np.array([0, 1, 2])})
     predictions = HyperPlane(grid, np.array([[0.0, 1.0, 2.0], [2.0, 3.0, 4.0]], dtype=float))
-    localities = HyperPlane(grid, np.array([[1.0, 0.5, 0.25], [1.0, 0.5, 0.25]], dtype=float))
-    explanation = FGXplanation(predictions=predictions, localities=localities)
+    weights = HyperPlane(grid, np.array([[1.0, 0.5, 0.25], [1.0, 0.5, 0.25]], dtype=float))
+    explanation = FGXplanation(predictions=predictions, weights=weights)
 
     distributions = explanation.distributions("weighted_kde")
 
@@ -85,8 +85,8 @@ def test_histogram_distribution_is_not_degenerate_single_bin() -> None:
     # density reflects where the predictions cluster instead of being flat.
     grid = Grid({"feature": np.array([0.0]), "dataset_index": np.arange(6)})
     predictions = HyperPlane(grid, np.array([[0.0, 0.0, 0.0, 0.0, 10.0, 10.0]], dtype=float))
-    localities = HyperPlane(grid, np.ones(grid.shape(), dtype=float))
-    explanation = FGXplanation(predictions=predictions, localities=localities)
+    weights = HyperPlane(grid, np.ones(grid.shape(), dtype=float))
+    explanation = FGXplanation(predictions=predictions, weights=weights)
 
     distribution = explanation.distributions("histogram")[0]
 
@@ -106,7 +106,7 @@ def test_for_point_keeps_the_instance_ice_curve_and_weights() -> None:
     point = explanation.for_point(2)
 
     assert point.predictions[1] == {"negative": 3.0, "positive": 13.0}
-    assert point.localities[1] == pytest.approx(1.0 / 3.0)
+    assert point.weights[1] == pytest.approx(1.0 / 3.0)
 
 
 def test_for_point_accepts_negative_positions_edge_case() -> None:
@@ -182,7 +182,7 @@ def test_for_class_rejects_unknown_class_names() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_normalization_factor_sums_localities_over_instances() -> None:
+def test_normalization_factor_sums_weights_over_instances() -> None:
     factor = _classification_explanation().normalization_factor()
 
     assert factor.grid().keys() == ("feature",)
@@ -191,15 +191,13 @@ def test_normalization_factor_sums_localities_over_instances() -> None:
 
 def test_normalization_factor_keeps_multi_feature_axes() -> None:
     grid = Grid({"a": np.arange(2), "b": np.arange(3), "dataset_index": np.arange(4)})
-    localities = np.arange(24, dtype=float).reshape(2, 3, 4)
-    explanation = FGXplanation(
-        HyperPlane(grid, np.zeros(grid.shape())), HyperPlane(grid, localities)
-    )
+    weights = np.arange(24, dtype=float).reshape(2, 3, 4)
+    explanation = FGXplanation(HyperPlane(grid, np.zeros(grid.shape())), HyperPlane(grid, weights))
 
     factor = explanation.normalization_factor()
 
     assert factor.shape() == (2, 3)
-    np.testing.assert_allclose(factor._values, localities.sum(axis=-1))
+    np.testing.assert_allclose(factor._values, weights.sum(axis=-1))
 
 
 def test_normalization_factor_is_zero_without_weights_edge_case() -> None:
@@ -295,7 +293,7 @@ def test_distributions_of_classification_are_none_without_weight_edge_case() -> 
     explanation = _classification_explanation()
     explanation = FGXplanation(
         explanation.predictions,
-        HyperPlane(explanation.localities.grid(), np.array([[0.0, 0.0, 0.0], [1.0, 1.0, 1.0]])),
+        HyperPlane(explanation.weights.grid(), np.array([[0.0, 0.0, 0.0], [1.0, 1.0, 1.0]])),
     )
 
     distributions = explanation.distributions("kde")
@@ -334,7 +332,7 @@ def _bimodal_context() -> ExplanationContext:
     data = pd.DataFrame({"x": x, "z": rng.normal(size=200)})
     base = RegressionBaseConfiguration(lambda X: X["x"].to_numpy() + X["z"].to_numpy(), data)
     feature = NumericalFeatureConfiguration.from_default(data, "x", n_points=40)
-    return ExplanationContext(ConfigurationContext(base, [feature]))
+    return ExplanationContext(ExplanationConfiguration(base, [feature]))
 
 
 def _plane_explanation(class_values: dict[str, np.ndarray]) -> FGXplanation:
@@ -352,7 +350,7 @@ def test_for_class_of_class_arrays_matches_the_cell_dictionaries() -> None:
     explanation = _plane_explanation(_probabilities())
     from_cells = FGXplanation(
         HyperPlane(explanation.predictions.grid(), explanation.predictions._values.copy()),
-        explanation.localities,
+        explanation.weights,
     )
 
     for c in ("negative", "positive", 0, 1, -1):

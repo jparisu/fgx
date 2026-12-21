@@ -19,6 +19,7 @@ from fgx.applying._shared import (
     CATEGORICAL_ONLY_TECHNIQUES,
     DEFAULT_TABLE_NAME,
     KERNEL_TECHNIQUES,
+    KERNELS,
     MAX_CLASSES,
     MAX_EXPLAINED_CATEGORIES,
     MEDIA_TYPES,
@@ -42,14 +43,14 @@ from fgx.applying._shared import (
 from fgx.applying.ApplicationConfiguration import ApplicationConfiguration
 from fgx.applying.ApplicationResult import ApplicationResult
 from fgx.coring import ExplanationContext
-from fgx.coring.configuring import ConfigurationContext
+from fgx.coring.configuring import ExplanationConfiguration
 from fgx.coring.configuring.basing import (
     BaseConfiguration,
     ClassificationBaseConfiguration,
     RegressionBaseConfiguration,
 )
 from fgx.coring.configuring.featuring import NumericalFeatureConfiguration
-from fgx.coring.LocalityContext import LocalityContext
+from fgx.coring.configuring.localiting import LocalityConfiguration
 from fgx.datasetting import (
     ClassificationDatasetAsset,
     DatasetAsset,
@@ -718,12 +719,11 @@ def _draw(plan: RunPlan, base: BaseConfiguration, notes: list[str]) -> bytes:
     """Return the encoded figure; matplotlib figures opened here are closed."""
     import matplotlib.pyplot as plt
 
-    context = ExplanationContext(ConfigurationContext(base))
     open_figures = set(plt.get_fignums())
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         try:
-            plot = ExplanationGridPlot(context, list(plan.features), **plot_options(plan))
+            plot = ExplanationGridPlot.from_default(base, list(plan.features), **plot_options(plan))
             image = plot.to_bytes(plan.format, **export_options(plan))
         finally:
             for number in set(plt.get_fignums()) - open_figures:
@@ -747,15 +747,19 @@ def _lpdp_gap_notes(plan: RunPlan, base: BaseConfiguration) -> list[str]:
         if feature in plan.table.categorical_columns:
             continue
         configuration = NumericalFeatureConfiguration.from_default(
-            data,
-            feature,
-            n_points=plan.grid_size,
-            period=plan.explained_cyclic.get(feature),
-            kernel=plan.kernel,
-            bandwidth_factor=plan.bandwidth_factor,
+            data, feature, n_points=plan.grid_size
         )
-        locality = LocalityContext(ConfigurationContext(base, [configuration]))
-        totals = locality.diagonal_weights("kernel").reduce("dataset_index", "sum")
+        period = plan.explained_cyclic.get(feature)
+        kernel = LocalityConfiguration.from_kernel(
+            data,
+            [configuration],
+            kernel=KERNELS[plan.kernel],
+            bandwidth_factor=plan.bandwidth_factor,
+            periods=None if period is None else {feature: period},
+        )
+        explanation = ExplanationConfiguration(base, [configuration], {"kernel": kernel})
+        weights = ExplanationContext(explanation).weights("kernel")
+        totals = weights.reduce("dataset_index", "sum")
         size = totals.shape()[0]
         gaps = sum(1 for index in range(size) if not float(totals[index]) > 0.0)
         if gaps:

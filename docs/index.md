@@ -26,7 +26,10 @@ With an infinitely wide kernel, l-PDP is the PDP.
 *PDP (top), m-PDP (second) and l-PDP with one and two standard deviations (third) of a random forest
 trained on the bike-sharing data, explained on its test rows (grey points).
 m-PDP averages only the rows whose value falls in the same bin.
-The bottom row is the distriThe code of the figure:
+The bottom row is the distribution of each feature, with its kernel density estimate.
+Month is cyclic, so December and January are neighbors.*
+
+The code of the figure:
 
 ```python
 import numpy as np
@@ -39,15 +42,14 @@ dataset = fgx.BikeSharingDatasetAsset(features=features)
 builder = fgx.SklearnModelBuilder.from_preset("random_forest", "regression", rng=0)
 pipeline = fgx.DatasetPipeline(dataset, builder, test_size=1 / 3, rng=0).fit()
 
-# Month is cyclic: December and January are one month apart.
-month = fgx.NumericalFeatureConfiguration("mnth", np.arange(1, 13, dtype=float), period=12)
+month = fgx.NumericalFeatureConfiguration("mnth", np.arange(1, 13, dtype=float))  # whole months
 base = pipeline.base_configuration("test")
-context = fgx.ExplanationContext(fgx.ConfigurationContext(base, [month]))
 
 points = {"show_points": True}
-plot = fgx.ExplanationGridPlot(
-    context,
-    ["temp", "hum", "mnth"],
+plot = fgx.ExplanationGridPlot.from_default(
+    base,
+    ["temp", "hum", month],
+    cyclic_features={"mnth": 12},  # December and January are one month apart
     techniques=[("PDP", points), ("m-PDP", points), ("l-PDP-std", points)],
     distribution_pdf=True,
     feature_bins={"mnth": 12},

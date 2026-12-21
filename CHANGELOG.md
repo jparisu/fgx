@@ -36,9 +36,20 @@ It contains breaking changes with respect to 0.5.0; they are listed below.
   pick their hyperparameters by 5-fold cross-validation on the training split (2/3 and 1/2) and are explained on
   the test split. `resources/paper_requirements.txt` pins the environment that drew the PNG files in
   `resources/paper_figures/`. See "Reproducing the paper" in the docs.
-- `ExplanationGridPlot`: `cyclic_features`, `categorical_features` with the observed categories,
-  `categorical_smoothing`, `grid_size`, `kernel`, `bandwidth_factor`, per-feature `localities`,
-  `panel_labels`, `column_titles`, `legend_cell`, `reliability_units`, `to_bytes()`, `figure` and `close()`.
+- Localities are part of the configuration of an explanation:
+  `ExplanationConfiguration(base, features, localities)` takes a mapping of name to `LocalityConfiguration`
+  (a `Locality` and the studied features it compares, in order) and, without one, builds the three defaults of
+  `default_localities` (`"uniform"`, `"marginal"`, `"kernel"`). `LocalityConfiguration` builds the usual ones:
+  `from_uniform`, `from_marginal`, `from_kernel` (any kernel class, a custom one included, with the Silverman width,
+  `bandwidth_factor`, cyclic `periods` and the categorical `smoothing`), `from_covariance` (one kernel with the full
+  covariance of numerical features) and `from_product`.
+- `ProductLocality`: the product of localities over blocks of the point, and `Locality.dimension`.
+- `ExplanationGridPlot.from_default(base, features, ...)` builds one explanation context per feature and dataset
+  with `cyclic_features`, `categorical_features` with the observed categories, `categorical_smoothing`,
+  `grid_size`, `kernel` (a kernel class), `bandwidth_factor` and per-feature `localities`;
+  `FeatureDistributionSurfacePlot.from_default(base, feature, ...)` does the same for one feature.
+- `ExplanationGridPlot`: `panel_labels`, `column_titles`, `legend_cell`, `reliability_units`, `to_bytes()`,
+  `figure` and `close()`.
   `reliability_units` (`"auto"`, `"count"` or `"relative"`) sets the units of the normalization-factor line;
   `close()` frees the matplotlib figure when saving many plots in a loop (also on `FeatureDistributionSurfacePlot`).
   `feature_limits`, `show_ticks=False`, `panel_label_font_size` and `shared_y="all"` (one y range for every
@@ -47,8 +58,8 @@ It contains breaking changes with respect to 0.5.0; they are listed below.
   custom techniques opt in with `Technique.draws_one_class()`.
 - DataFrames with non-text column labels, such as `pd.DataFrame(array)`, work everywhere: the columns are named
   `"0"`, `"1"`, ... and the integer labels are accepted too.
-- Feature types on the configurations: `NumericalFeatureConfiguration(period=...)` for cyclic features and
-  `CategoricalFeatureConfiguration(smoothing=...)` for the Aitchison-Aitken kernel. Text columns work end to end.
+- Cyclic features (a kernel on the shortest distance around the period) and categorical features
+  (the Aitchison-Aitken kernel). Text columns work end to end.
 - `ExplanationSummary.normalization_factor()`: the absolute normalization factor `K` of the paper.
 - Datasets: credits and licenses in every asset (`METADATA`, `DATASETS.md`), the paper's synthetic datasets
   (`SyntheticRegressionDatasetAsset`, `SyntheticClassificationDatasetAsset`), a dataset catalog
@@ -80,11 +91,27 @@ It contains breaking changes with respect to 0.5.0; they are listed below.
 
 Every change in this section is breaking with respect to 0.5.0.
 
+- `ConfigurationContext` is `ExplanationConfiguration`, and it holds the localities.
+  `ExplanationContext(configuration)` computes and keeps the predictions (`predictions()`) and the weights of each
+  locality (`weights(name)`); its attribute is `configuration`. `LocalityContext`, `PredictionContext` and
+  `register` are gone: localities are given in the configuration.
+- `FGXplanation(predictions, weights)`: the locality weights are `weights` (they were `localities`).
+- Feature configurations hold only the studied values: `period`, `kernel`, `bandwidth_factor` and `KERNELS` left
+  `NumericalFeatureConfiguration`, `smoothing` left `CategoricalFeatureConfiguration`, and
+  `NumericalFeatureConfiguration.from_default` lost `locality`. They are options of the localities.
+- `ExplanationGridPlot(contexts, ...)` takes one context per feature (a list, or `{label: contexts}` for several
+  datasets), each studying exactly that feature; the options that built contexts moved to `from_default`, and
+  pre-generated `FGXplanation` objects are no longer accepted. `FeatureDistributionSurfacePlot(context, ...)`
+  takes the context of its feature.
+- Kernel names (`"gaussian"`, `"epanechnikov"`, ...) are only used by the command line and the web app
+  (`fgx.applying.KERNELS`); the library takes kernel classes.
 - The l-PDP kernel is evaluated on the studied features only, as in the paper (`K_HS(x_S, x_S^(i))`).
   Custom localities must have one dimension per studied feature (one per plotted feature in `ExplanationGridPlot`),
   not one per dataset column.
 - The default kernel is the paper's normalized Gaussian with Silverman's bandwidth for `|S|` features;
   `silverman_bandwidth` and `Bandwidth.from_silverman` use the `|S|`-dependent rule.
+  With several studied features it is a product of one kernel per feature for every kernel:
+  the Epanechnikov, triangular and uniform kernels are no longer radial there (the Gaussian is unchanged).
 - l-PDP and m-PDP are `NaN` (a gap in the plot) where no instance supports a value, instead of the PDP value.
 - Numerical features use 100 evenly spaced grid values by default (it was about 10 Silverman bin midpoints),
   so m-PDP is visible and curves are smooth.
@@ -116,7 +143,7 @@ Every change in this section is breaking with respect to 0.5.0.
 
 - A constant column anywhere in the data no longer widens the l-PDP bandwidth of the other features
   or turns m-PDP into PDP.
-- Localities registered on the context passed to `ExplanationGridPlot` are no longer ignored.
+- The localities of the contexts passed to `ExplanationGridPlot` are no longer ignored.
 - l-ICE lines under a cyclic kernel no longer join separate segments.
 - Text columns no longer crash the explanation.
 - Locality weights are vectorized (no Python loop per grid point), and predictions are not recomputed per cell.

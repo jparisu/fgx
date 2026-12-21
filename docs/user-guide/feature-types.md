@@ -25,9 +25,10 @@ import fgx
 dataset = fgx.BikeSharingDatasetAsset()
 builder = fgx.SklearnModelBuilder.from_preset("random_forest", "regression", rng=0)
 pipeline = fgx.DatasetPipeline(dataset, builder, test_size=1 / 3, rng=0).fit()
-context = fgx.ExplanationContext(fgx.ConfigurationContext(pipeline.base_configuration()))
+base = pipeline.base_configuration()
 
-fgx.ExplanationGridPlot(context, ["temp", "windspeed"], grid_size=40).save("coarse_grid.png")
+plot = fgx.ExplanationGridPlot.from_default(base, ["temp", "windspeed"], grid_size=40)
+plot.save("coarse_grid.png")
 ```
 
 A larger grid gives smoother curves and calls the model more often:
@@ -48,10 +49,10 @@ import fgx
 dataset = fgx.BikeSharingDatasetAsset()
 builder = fgx.SklearnModelBuilder.from_preset("random_forest", "regression", rng=0)
 pipeline = fgx.DatasetPipeline(dataset, builder, test_size=1 / 3, rng=0).fit()
-context = fgx.ExplanationContext(fgx.ConfigurationContext(pipeline.base_configuration()))
+base = pipeline.base_configuration()
 
-plot = fgx.ExplanationGridPlot(
-    context,
+plot = fgx.ExplanationGridPlot.from_default(
+    base,
     ["season", "yr"],
     techniques=["PDP", "l-PDP"],
     categorical_features=["yr"],   # yr holds the years 2011 and 2012
@@ -96,10 +97,10 @@ import fgx
 dataset = fgx.BikeSharingDatasetAsset()
 builder = fgx.SklearnModelBuilder.from_preset("random_forest", "regression", rng=0)
 pipeline = fgx.DatasetPipeline(dataset, builder, test_size=1 / 3, rng=0).fit()
-context = fgx.ExplanationContext(fgx.ConfigurationContext(pipeline.base_configuration()))
+base = pipeline.base_configuration()
 
-plot = fgx.ExplanationGridPlot(
-    context,
+plot = fgx.ExplanationGridPlot.from_default(
+    base,
     ["season", "weather"],
     techniques=["PDP", "l-PDP"],
     categorical_smoothing={"season": 0.0, "weather": 0.3},
@@ -121,10 +122,10 @@ import fgx
 dataset = fgx.BikeSharingDatasetAsset()
 builder = fgx.SklearnModelBuilder.from_preset("random_forest", "regression", rng=0)
 pipeline = fgx.DatasetPipeline(dataset, builder, test_size=1 / 3, rng=0).fit()
-context = fgx.ExplanationContext(fgx.ConfigurationContext(pipeline.base_configuration()))
+base = pipeline.base_configuration()
 
-plot = fgx.ExplanationGridPlot(
-    context,
+plot = fgx.ExplanationGridPlot.from_default(
+    base,
     ["mnth", "weekday"],
     techniques=["l-PDP-std"],
     cyclic_features={"mnth": 12, "weekday": 7},
@@ -140,7 +141,7 @@ The grid stays the same as for a numerical feature.
 
 The bike-sharing asset declares its cyclic features in its metadata,
 so you can pass them on without typing the periods:
-`ExplanationGridPlot(..., cyclic_features=metadata.cyclic_features)`.
+`ExplanationGridPlot.from_default(..., cyclic_features=metadata.cyclic_features)`.
 
 ```python
 import fgx
@@ -152,9 +153,9 @@ print(metadata.categorical_features)   # ('season', 'holiday', 'workday', 'weath
 
 ## Full control with feature configurations
 
-The `ExplanationGridPlot` arguments above build feature configurations for you.
+The `ExplanationGridPlot.from_default` arguments above build the feature configurations for you.
 Build them yourself to choose the exact grid,
-and put them in the `ConfigurationContext`.
+and pass them in place of the feature names.
 The plot then uses them as they are.
 
 ```python
@@ -167,26 +168,37 @@ builder = fgx.SklearnModelBuilder.from_preset("random_forest", "regression", rng
 pipeline = fgx.DatasetPipeline(dataset, builder, test_size=1 / 3, rng=0).fit()
 base = pipeline.base_configuration()
 
-month = fgx.NumericalFeatureConfiguration("mnth", np.arange(1, 13), period=12)  # whole months
-season = fgx.CategoricalFeatureConfiguration.from_default(base.dataset, "season", smoothing=0.0)
+month = fgx.NumericalFeatureConfiguration("mnth", np.arange(1, 13))  # whole months
+season = fgx.CategoricalFeatureConfiguration.from_default(base.dataset, "season")
 temp = fgx.NumericalFeatureConfiguration.from_default(base.dataset, "temp", n_points=50)
 
-context = fgx.ExplanationContext(fgx.ConfigurationContext(base, [month, season, temp]))
-fgx.ExplanationGridPlot(context, ["mnth", "season", "temp"]).save("configured.png")
+plot = fgx.ExplanationGridPlot.from_default(
+    base,
+    [month, season, temp],
+    cyclic_features={"mnth": 12},
+    categorical_smoothing={"season": 0.0},
+)
+plot.save("configured.png")
 ```
 
-| Configuration | Grid | Options |
-|---------------|------|---------|
-| `NumericalFeatureConfiguration(feature, values)` | the values you give | `period` makes it cyclic; `kernel` and `bandwidth_factor` shape its l-PDP kernel ([Kernels](kernels.md#other-kernels)) |
-| `NumericalFeatureConfiguration.from_default(data, feature)` | `n_points` evenly spaced values (100), or the midpoints of `n_bins` bins | the same as above |
-| `CategoricalFeatureConfiguration(feature, categories, smoothing=0.1)` | the categories you give, in that order | `smoothing` is \(\lambda\) |
-| `CategoricalFeatureConfiguration.from_default(data, feature)` | the observed categories, sorted when they can be | `smoothing` |
+| Configuration | Grid |
+|---------------|------|
+| `NumericalFeatureConfiguration(feature, values)` | the values you give |
+| `NumericalFeatureConfiguration.from_default(data, feature)` | `n_points` evenly spaced values (100), or the midpoints of `n_bins` bins |
+| `CategoricalFeatureConfiguration(feature, categories)` | the categories you give, in that order |
+| `CategoricalFeatureConfiguration.from_default(data, feature)` | the observed categories, sorted when they can be |
 
-A context that studies several features at once computes their joint l-PDP.
-With the default Gaussian, its kernel is the product of one kernel per feature, and \(\mathcal{K}_{\mathbf{x}_S} \approx N\, p(\mathbf{x}_S)\);
-the bounded kernels use the joint scaled distance (a radial kernel), so their \(\mathcal{K}_{\mathbf{x}_S}\) is only proportional to the density.
-`ExplanationGridPlot` always draws one feature per cell,
-and uses the configuration of each feature on its own.
+A feature configuration only holds the grid.
+How close two values are (the kernel, the period of a cyclic feature, the smoothing \(\lambda\))
+is set by the localities of the explanation:
+`kernel`, `bandwidth_factor`, `cyclic_features` and `categorical_smoothing` of `from_default`,
+or `default_localities` and `LocalityConfiguration` for an `ExplanationConfiguration`
+(see [Kernels](kernels.md)).
+
+An `ExplanationContext` that studies several features at once computes their joint l-PDP.
+Its default kernel is the product of one kernel per feature, and \(\mathcal{K}_{\mathbf{x}_S} \approx N\, p(\mathbf{x}_S)\)
+([Kernels](kernels.md#several-features)).
+`ExplanationGridPlot` draws one feature per cell, so it takes one context per feature.
 
 ## Missing values
 

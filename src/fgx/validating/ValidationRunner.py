@@ -11,7 +11,7 @@ from numpy import ndarray
 from pandas import DataFrame
 from tqdm import tqdm
 
-from fgx.coring.configuring import ConfigurationContext
+from fgx.coring.configuring import ExplanationConfiguration
 from fgx.coring.configuring.basing import (
     BaseConfiguration,
     ClassificationBaseConfiguration,
@@ -28,7 +28,7 @@ class ValidationRunner:
     """Execute validation configurations and collect report objects.
 
     For each held-out row ``p`` the runner builds the virtual (ICE) dataset of
-    the training fold with :class:`ConfigurationContext`, predicts it with the
+    the training fold with :class:`ExplanationConfiguration`, predicts it with the
     model, and reduces those predictions with the locality weights
     ``locality(p, virtual_row)`` (weighted mean, median or mode). The result
     is compared with the model's own prediction at ``p``, next to a
@@ -55,7 +55,7 @@ class ValidationRunner:
     ) -> list[Report]:
         """Run validation for a suite or a single configuration.
 
-        The runner rebuilds the :class:`ConfigurationContext` from scratch for
+        The runner rebuilds the :class:`ExplanationConfiguration` from scratch for
         every fold and appends each test-point result to a report.
 
         Args:
@@ -133,11 +133,14 @@ def _run_fold(
     locality = _resolve_locality(configuration.locality, fold_base_configuration)
     class_names = fold_base_configuration.classes()
 
-    configuration_context = ConfigurationContext(
+    # The runner weighs whole rows with its own locality, so the configuration
+    # only builds the virtual dataset and needs no locality.
+    explanation_configuration = ExplanationConfiguration(
         base_configuration=fold_base_configuration,
         feature_configurations=configuration.feature_configurations,
+        locality_configurations={},
     )
-    virtual_dataframe = configuration_context.virtual_dataframe()
+    virtual_dataframe = explanation_configuration.virtual_dataframe()
     predictions = fold_base_configuration.predict(
         _model_input(virtual_dataframe, fold_base_configuration.dataset)
     )

@@ -3,7 +3,7 @@
 import matplotlib.pyplot as plt
 
 from fgx.coring import ExplanationContext
-from fgx.coring.configuring import ConfigurationContext
+from fgx.coring.configuring import ExplanationConfiguration
 from fgx.coring.configuring.basing import RegressionBaseConfiguration
 from fgx.coring.configuring.featuring import NumericalFeatureConfiguration
 from fgx.coring.summarizing import ExplanationSummary
@@ -15,7 +15,7 @@ from fgx.visualizing.elementing.canvasing import MatplotlibCanvas
 data = SyntheticRegressionDatasetAsset("correlation", n=300, rng=0).feature_dataframe()
 base = RegressionBaseConfiguration(toy_regression_model, data)
 x1 = NumericalFeatureConfiguration.from_default(data, "x1")
-context = ExplanationContext(ConfigurationContext(base, [x1]))
+context = ExplanationContext(ExplanationConfiguration(base, [x1]))
 
 technique = LocalStdTechnique()
 print("locality:", technique.locality_name())

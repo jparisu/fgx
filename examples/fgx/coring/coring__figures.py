@@ -7,9 +7,10 @@ from typing import Any
 import numpy as np
 
 from fgx.coring import ExplanationContext
-from fgx.coring.configuring import ConfigurationContext
+from fgx.coring.configuring import ExplanationConfiguration
 from fgx.coring.configuring.basing import RegressionBaseConfiguration
 from fgx.coring.configuring.featuring import NumericalFeatureConfiguration
+from fgx.coring.configuring.localiting import default_localities
 from fgx.coring.summarizing import ExplanationSummary
 from fgx.datasetting import SyntheticRegressionDatasetAsset
 from fgx.datasetting.synthetic_scenarios import SCENARIOS, toy_regression_model
@@ -28,10 +29,10 @@ def summary(
     base: RegressionBaseConfiguration, data: Any, factor: float, locality: str
 ) -> ExplanationSummary:
     """The summary of x1 for one locality and one bandwidth factor."""
-    x1 = NumericalFeatureConfiguration.from_default(
-        data, "x1", n_points=POINTS, bandwidth_factor=factor
-    )
-    explanation = ExplanationContext(ConfigurationContext(base, [x1])).generate(locality)
+    x1 = NumericalFeatureConfiguration.from_default(data, "x1", n_points=POINTS)
+    localities = default_localities(data, [x1], bandwidth_factor=factor)
+    configuration = ExplanationConfiguration(base, [x1], localities)
+    explanation = ExplanationContext(configuration).generate(locality)
     return ExplanationSummary(explanation, "x1")
 
 

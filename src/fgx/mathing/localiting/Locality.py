@@ -23,6 +23,21 @@ class Locality(ABC):
     closer under the implementation-specific notion of locality.
     """
 
+    @property
+    def dimension(self) -> int | None:
+        """Return the point dimension the locality is defined over.
+
+        This base implementation returns ``None``: the locality accepts points
+        of any dimension (as :class:`~fgx.mathing.localiting.UniformLocality`
+        does). Localities built for a fixed number of components, such as a
+        kernel with a ``d x d`` bandwidth, return that number.
+
+        Returns:
+            The number of components of a point, or ``None`` when any number
+            is accepted.
+        """
+        return None
+
     @abstractmethod
     def locality(self, point1: ndarray, point2: ndarray) -> float:
         """Return the locality value between ``point1`` and ``point2``.

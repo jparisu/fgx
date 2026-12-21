@@ -13,7 +13,7 @@ import pandas as pd  # noqa: E402
 import pytest  # noqa: E402
 
 from fgx.coring import ExplanationContext  # noqa: E402
-from fgx.coring.configuring import ConfigurationContext  # noqa: E402
+from fgx.coring.configuring import ExplanationConfiguration  # noqa: E402
 from fgx.coring.configuring.basing import (  # noqa: E402
     ClassificationBaseConfiguration,
     RegressionBaseConfiguration,
@@ -54,7 +54,7 @@ def _context() -> ExplanationContext:
     def model(frame: pd.DataFrame) -> np.ndarray:
         return np.sin(frame["x1"].to_numpy(float)) + 0.3 * frame["x2"].to_numpy(float)
 
-    configuration = ConfigurationContext(
+    configuration = ExplanationConfiguration(
         RegressionBaseConfiguration(model=model, dataset=dataset),
         [NumericalFeatureConfiguration.from_default(dataset, "x1", n_bins=10)],
     )
@@ -66,7 +66,6 @@ def test_reference_layout_round_trip(backend: str, tmp_path: Path) -> None:
     _require(backend)
     plot = ExplanationGridPlot(
         _context(),
-        features="x1",
         techniques=["raw", "PDP", "l-PDP"],
         backend=backend,
     )
@@ -81,9 +80,7 @@ def test_reference_layout_round_trip(backend: str, tmp_path: Path) -> None:
 @pytest.mark.plotly
 def test_plotly_grid_has_expected_structure() -> None:
     pytest.importorskip("plotly")
-    plot = ExplanationGridPlot(
-        _context(), features="x1", techniques=["PDP", "l-PDP"], backend="plotly"
-    ).render()
+    plot = ExplanationGridPlot(_context(), techniques=["PDP", "l-PDP"], backend="plotly").render()
     figure = plot.panel().canvas().fig()
     # PDP (ICE bundle + curve) + l-PDP (bundled l-ICE + mean) + distribution (hist + rug).
     assert len(figure.data) > 3
@@ -115,7 +112,7 @@ def _penguins_context() -> ExplanationContext:
     pipeline.fit(features, asset.target_series())
     # predict_proba of the fitted pipeline: class names come from its classes_.
     return ExplanationContext(
-        ConfigurationContext(ClassificationBaseConfiguration(pipeline.predict_proba, features))
+        ExplanationConfiguration(ClassificationBaseConfiguration(pipeline.predict_proba, features))
     )
 
 
@@ -123,8 +120,8 @@ def _penguins_context() -> ExplanationContext:
 def test_penguins_string_island_end_to_end(backend: str) -> None:
     _require(backend)
     context = _penguins_context()
-    plot = ExplanationGridPlot(
-        context,
+    plot = ExplanationGridPlot.from_default(
+        context.configuration.base_configuration,
         features=["bill_length_mm", "island"],
         techniques=[
             "raw",
@@ -142,9 +139,9 @@ def test_penguins_string_island_end_to_end(backend: str) -> None:
     configuration = plot._feature_configuration("dataset", "island")
     assert isinstance(configuration, CategoricalFeatureConfiguration)
     assert list(configuration.feature_values) == ["Biscoe", "Dream", "Torgersen"]
-    kernel = plot._feature_context("dataset", "island").locality_context.registry.get("kernel")
+    kernel = plot._feature_context("dataset", "island").configuration.locality("kernel").locality
     assert isinstance(kernel, CategoricalKernel)
-    classes = context.configuration_context.base_configuration.classes()
+    classes = context.configuration.base_configuration.classes()
     assert classes == ["Adelie", "Chinstrap", "Gentoo"]
 
     if backend == "matplotlib":
@@ -196,15 +193,15 @@ def _bikes_like_context() -> ExplanationContext:
         )
 
     return ExplanationContext(
-        ConfigurationContext(RegressionBaseConfiguration(model=model, dataset=dataset))
+        ExplanationConfiguration(RegressionBaseConfiguration(model=model, dataset=dataset))
     )
 
 
 @pytest.mark.parametrize("backend", BACKENDS)
 def test_bikes_like_cyclic_month(backend: str) -> None:
     _require(backend)
-    plot = ExplanationGridPlot(
-        _bikes_like_context(),
+    plot = ExplanationGridPlot.from_default(
+        _bikes_like_context().configuration.base_configuration,
         features=["temp", "hum", "mnth"],
         techniques=[("PDP", {"show_points": True}), "l-PDP", "m-PDP", "l-PDP-std"],
         cyclic_features={"mnth": 12},
@@ -214,7 +211,7 @@ def test_bikes_like_cyclic_month(backend: str) -> None:
         backend=backend,
     ).render()
 
-    kernel = plot._feature_context("dataset", "mnth").locality_context.registry.get("kernel")
+    kernel = plot._feature_context("dataset", "mnth").configuration.locality("kernel").locality
     assert isinstance(kernel, CyclicKernel) and kernel.periods == (12.0,)
     january = kernel.locality(np.array([1.0]), np.array([12.0]))
     assert january == pytest.approx(kernel.locality(np.array([1.0]), np.array([2.0])))
@@ -249,7 +246,7 @@ def _gap_context() -> ExplanationContext:
         return np.column_stack([probability, 1.0 - probability])
 
     return ExplanationContext(
-        ConfigurationContext(
+        ExplanationConfiguration(
             ClassificationBaseConfiguration(model=model, dataset=dataset, class_names=["a", "b"])
         )
     )
@@ -258,8 +255,8 @@ def _gap_context() -> ExplanationContext:
 @pytest.mark.parametrize("backend", BACKENDS)
 def test_nan_gaps_render_on_every_technique(backend: str) -> None:
     _require(backend)
-    plot = ExplanationGridPlot(
-        _gap_context(),
+    plot = ExplanationGridPlot.from_default(
+        _gap_context().configuration.base_configuration,
         features="x1",
         techniques=[
             "PDP",

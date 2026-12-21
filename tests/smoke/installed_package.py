@@ -80,8 +80,8 @@ def explain_png(name: str, problem_type: str, feature: str, techniques: list[str
         "random_forest", problem_type, rng=0, n_estimators=10
     )
     pipeline = fgx.DatasetPipeline(fgx.load_dataset(name), builder, test_size=0.3, rng=0).fit()
-    context = fgx.ExplanationContext(fgx.ConfigurationContext(pipeline.base_configuration()))
-    plot = fgx.ExplanationGridPlot(context, [feature], techniques=techniques)
+    base = pipeline.base_configuration()
+    plot = fgx.ExplanationGridPlot.from_default(base, [feature], techniques=techniques)
     return plot.to_bytes("png")
 
 

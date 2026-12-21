@@ -54,7 +54,7 @@ class DatasetPipeline:
 
     :meth:`base_configuration` then wraps the fitted model and one part of
     the data (by default the test part, as in the paper's experiments) for
-    :class:`~fgx.coring.configuring.ConfigurationContext`.
+    :class:`~fgx.coring.configuring.ExplanationConfiguration`.
 
     Args:
         dataset_asset: Dataset to fit.

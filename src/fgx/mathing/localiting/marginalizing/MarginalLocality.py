@@ -84,6 +84,11 @@ class MarginalLocality(Locality):
         return [limits.copy() for limits in self._bin_limits]
 
     @property
+    def dimension(self) -> int:
+        """Return the point dimension: one per array of breakpoints."""
+        return len(self._bin_limits)
+
+    @property
     def smoothness(self) -> float:
         """Return the configured smoothness value."""
         return self._smoothness

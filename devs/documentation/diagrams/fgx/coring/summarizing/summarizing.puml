@@ -6,7 +6,7 @@ package "fgx.coring" {
     class FGXplanation {
         + for_class(c) : FGXplanation
         + predictions : HyperPlane
-        + localities : HyperPlane
+        + weights : HyperPlane
     }
 }
 

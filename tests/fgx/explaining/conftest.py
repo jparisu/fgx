@@ -11,7 +11,7 @@ import pandas as pd  # noqa: E402
 import pytest  # noqa: E402
 
 from fgx.coring import ExplanationContext  # noqa: E402
-from fgx.coring.configuring import ConfigurationContext  # noqa: E402
+from fgx.coring.configuring import ExplanationConfiguration  # noqa: E402
 from fgx.coring.configuring.basing import (  # noqa: E402
     ClassificationBaseConfiguration,
     RegressionBaseConfiguration,
@@ -42,7 +42,7 @@ def regression_context() -> ExplanationContext:
     def model(frame: pd.DataFrame) -> np.ndarray:
         return np.sin(frame["x1"].to_numpy(float)) + 0.3 * frame["x2"].to_numpy(float)
 
-    configuration = ConfigurationContext(
+    configuration = ExplanationConfiguration(
         RegressionBaseConfiguration(model=model, dataset=dataset),
         [
             NumericalFeatureConfiguration.from_default(dataset, "x1", n_bins=8),
@@ -61,7 +61,7 @@ def classification_context() -> ExplanationContext:
         probability = 1.0 / (1.0 + np.exp(-(frame["x1"].to_numpy(float) - 3.0)))
         return np.column_stack([1.0 - probability, probability])
 
-    configuration = ConfigurationContext(
+    configuration = ExplanationConfiguration(
         ClassificationBaseConfiguration(model=model, dataset=dataset),
         [NumericalFeatureConfiguration.from_default(dataset, "x1", n_bins=8)],
     )
@@ -91,7 +91,7 @@ def string_classification_context() -> ExplanationContext:
         exp = np.exp(scores - scores.max(axis=1, keepdims=True))
         return exp / exp.sum(axis=1, keepdims=True)
 
-    configuration = ConfigurationContext(
+    configuration = ExplanationConfiguration(
         ClassificationBaseConfiguration(
             model=model, dataset=dataset, class_names=["Adelie", "Chinstrap", "Gentoo"]
         )
@@ -109,5 +109,5 @@ def gap_context() -> ExplanationContext:
         return np.sin(frame["x1"].to_numpy(float)) + frame["x2"].to_numpy(float)
 
     return ExplanationContext(
-        ConfigurationContext(RegressionBaseConfiguration(model=model, dataset=dataset))
+        ExplanationConfiguration(RegressionBaseConfiguration(model=model, dataset=dataset))
     )

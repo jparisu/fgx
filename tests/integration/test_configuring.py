@@ -3,7 +3,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from fgx.coring.configuring import ConfigurationContext
+from fgx.coring.configuring import ExplanationConfiguration
 from fgx.coring.configuring.basing import RegressionBaseConfiguration
 from fgx.coring.configuring.featuring import (
     CategoricalFeatureConfiguration,
@@ -12,7 +12,7 @@ from fgx.coring.configuring.featuring import (
 
 
 def test_configuration_context_is_importable_from_public_module() -> None:
-    assert ConfigurationContext.__name__ == "ConfigurationContext"
+    assert ExplanationConfiguration.__name__ == "ExplanationConfiguration"
 
 
 def test_configuring_end_to_end_virtual_dataset_and_predictions_workflow() -> None:
@@ -27,7 +27,7 @@ def test_configuring_end_to_end_virtual_dataset_and_predictions_workflow() -> No
         model=lambda X: X["age"].to_numpy(dtype=float) - X["income"].to_numpy(dtype=float),
         dataset=dataset,
     )
-    context = ConfigurationContext(
+    context = ExplanationConfiguration(
         base_configuration=base_configuration,
         feature_configurations=[
             NumericalFeatureConfiguration("age", np.array([0.0, 5.0])),
@@ -49,8 +49,10 @@ def test_configuration_context_defaults_and_cached_grid_for_a_string_dataset() -
     dataset = pd.DataFrame({"x": [0.0, 1.0, 4.0], "label": ["a", "b", "c"]})
     base = RegressionBaseConfiguration(model=lambda X: X["x"].to_numpy(float), dataset=dataset)
 
-    empty = ConfigurationContext(base)
-    studied = ConfigurationContext(base, [NumericalFeatureConfiguration.from_default(dataset, "x")])
+    empty = ExplanationConfiguration(base)
+    studied = ExplanationConfiguration(
+        base, [NumericalFeatureConfiguration.from_default(dataset, "x")]
+    )
 
     assert empty.get_grid().shape() == (3,)
     assert studied.get_grid() is studied.get_grid()

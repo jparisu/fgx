@@ -63,7 +63,7 @@ package "fgx.validating  (src/fgx/validating/)" #EAF2FB {
 }
 
 package "fgx.coring" #EAF7EA {
-    class "ConfigurationContext · PredictionContext · LocalityContext" as CoringCtx
+    class "ExplanationConfiguration" as CoringCtx
     abstract class BaseConfiguration
     abstract class FeatureConfiguration
 }

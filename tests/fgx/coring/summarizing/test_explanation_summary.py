@@ -9,7 +9,7 @@ import pandas as pd
 import pytest
 
 from fgx.coring import ExplanationContext
-from fgx.coring.configuring import ConfigurationContext
+from fgx.coring.configuring import ExplanationConfiguration
 from fgx.coring.configuring.basing import (
     ClassificationBaseConfiguration,
     RegressionBaseConfiguration,
@@ -22,7 +22,7 @@ _VALUES = np.array([0.0, 1.0, 2.0, 3.0])
 
 def _regression_explanation(locality: str = "uniform"):
     dataset = pd.DataFrame({"x": [0.0, 1.0, 2.0], "z": [1.0, 2.0, 3.0]})
-    configuration = ConfigurationContext(
+    configuration = ExplanationConfiguration(
         RegressionBaseConfiguration(
             model=lambda frame: frame["x"].to_numpy(float), dataset=dataset
         ),
@@ -38,7 +38,7 @@ def _classification_explanation(locality: str = "uniform"):
         probability = frame["x"].to_numpy(float) / 3.0
         return np.column_stack([1.0 - probability, probability])
 
-    configuration = ConfigurationContext(
+    configuration = ExplanationConfiguration(
         ClassificationBaseConfiguration(model=model, dataset=dataset),
         [NumericalFeatureConfiguration("x", _VALUES)],
     )
@@ -63,7 +63,7 @@ def test_summary_unknown_feature_raises() -> None:
 
 def test_summary_multi_feature_axis_raises() -> None:
     dataset = pd.DataFrame({"x": [0.0, 1.0], "y": [0.0, 1.0]})
-    configuration = ConfigurationContext(
+    configuration = ExplanationConfiguration(
         RegressionBaseConfiguration(
             model=lambda frame: frame["x"].to_numpy(float), dataset=dataset
         ),
@@ -217,7 +217,7 @@ def test_pdp_curve_is_the_weighted_mean_with_nan_where_unsupported() -> None:
 
 def test_pdp_curve_marginal_outside_the_data_range_is_nan() -> None:
     dataset = pd.DataFrame({"x": np.linspace(0.0, 1.0, 20)})
-    configuration = ConfigurationContext(
+    configuration = ExplanationConfiguration(
         RegressionBaseConfiguration(model=lambda f: f["x"].to_numpy(float), dataset=dataset),
         [NumericalFeatureConfiguration("x", np.array([0.5, 3.0]))],
     )
@@ -401,7 +401,9 @@ def test_m_pdp_keeps_the_bins_without_the_nan_row() -> None:
     )
     feature = NumericalFeatureConfiguration.from_default(dataset, "x", n_points=5)
     with pytest.warns(UserWarning, match="non-finite"):
-        explanation = ExplanationContext(ConfigurationContext(base, [feature])).generate("marginal")
+        explanation = ExplanationContext(ExplanationConfiguration(base, [feature])).generate(
+            "marginal"
+        )
 
     y = ExplanationSummary(explanation, "x").pdp_curve().y
 

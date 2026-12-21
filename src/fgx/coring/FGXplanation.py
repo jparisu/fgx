@@ -1,4 +1,4 @@
-"""Main explanation result object for predictions and locality weights."""
+"""Main explanation result object: predictions and locality weights."""
 
 from __future__ import annotations
 
@@ -23,28 +23,29 @@ _NUMERIC_KINDS = "biuf"
 class FGXplanation:
     """Bundle grid-aligned predictions and locality weights.
 
-    Predictions and localities must share the same backing grid so that every
+    Predictions and weights must share the same backing grid so that every
     multi-index refers to the same virtual point: cell ``(x_S, i)`` holds the
-    ICE prediction ``f(x_S, x_C^(i))`` and its weight ``K(x_S, x_S^(i))``, the
-    two factors of the l-PDP estimator (paper Eq. (7)).
+    ICE prediction ``f(x_S, x_C^(i))`` and its locality weight
+    ``K(x_S, x_S^(i))``, the two factors of the l-PDP estimator (paper
+    Eq. (7)).
     """
 
-    def __init__(self, predictions: HyperPlane, localities: HyperPlane) -> None:
+    def __init__(self, predictions: HyperPlane, weights: HyperPlane) -> None:
         """Initialize the explanation result object.
 
         Args:
             predictions: Grid-aligned model predictions.
-            localities: Grid-aligned locality weights for the same virtual
-                points as ``predictions``.
+            weights: Grid-aligned locality weights for the same virtual points
+                as ``predictions``.
 
         Raises:
-            ValueError: If ``predictions`` and ``localities`` do not share the
+            ValueError: If ``predictions`` and ``weights`` do not share the
                 same backing grid instance.
         """
-        if predictions.grid() is not localities.grid():
-            raise ValueError("predictions and localities must share the same grid")
+        if predictions.grid() is not weights.grid():
+            raise ValueError("predictions and weights must share the same grid")
         self.predictions = predictions
-        self.localities = localities
+        self.weights = weights
 
     def for_point(self, n: int) -> FGXplanation:
         """Return a view restricted to one dataset-index point.
@@ -66,10 +67,10 @@ class FGXplanation:
             raise IndexError("point index out of bounds")
 
         new_grid = _grid_without_last_axis(self.predictions.grid())
-        locality_values = self.localities._values[..., n]
+        weight_values = self.weights._values[..., n]
         return FGXplanation(
             predictions=_point_predictions(self.predictions, new_grid, n),
-            localities=HyperPlane(new_grid, locality_values),
+            weights=HyperPlane(new_grid, weight_values),
         )
 
     def for_class(self, c: str | int) -> FGXplanation:
@@ -87,7 +88,7 @@ class FGXplanation:
         Returns:
             An explanation whose predictions hold one value per cell (a float
             array when every value is numeric) and that shares the
-            localities of this explanation.
+            weights of this explanation.
 
         Raises:
             KeyError: If ``c`` is not a known class name.
@@ -97,7 +98,7 @@ class FGXplanation:
             predictions=HyperPlane(
                 self.predictions.grid(), _class_predictions(self.predictions, c)
             ),
-            localities=self.localities,
+            weights=self.weights,
         )
 
     def normalization_factor(self) -> HyperPlane:
@@ -117,8 +118,8 @@ class FGXplanation:
             ValueError: If the grid has no study-feature axis (only the
                 dataset-index axis).
         """
-        new_grid = _grid_without_last_axis(self.localities.grid())
-        values = np.sum(np.asarray(self.localities._values, dtype=float), axis=-1)
+        new_grid = _grid_without_last_axis(self.weights.grid())
+        values = np.sum(np.asarray(self.weights._values, dtype=float), axis=-1)
         return HyperPlane(new_grid, values)
 
     def distributions(self, distribution_type: type[Distribution] | str) -> HyperPlane:
@@ -151,16 +152,14 @@ class FGXplanation:
         values = np.full(new_grid.shape(), None, dtype=object)
 
         for indices in np.ndindex(new_grid.shape()):
-            locality_slice = np.asarray(self.localities._values[indices], dtype=float)
-            if np.all(locality_slice == 0.0):
+            weight_slice = np.asarray(self.weights._values[indices], dtype=float)
+            if np.all(weight_slice == 0.0):
                 continue
             if class_arrays is None:
                 samples = _cell_samples(self.predictions._values[indices])
             else:
                 samples = {name: array[indices] for name, array in class_arrays.items()}
-            values[indices] = _distribution_from_samples(
-                samples, locality_slice, distribution_class
-            )
+            values[indices] = _distribution_from_samples(samples, weight_slice, distribution_class)
 
         return HyperPlane(new_grid, values)
 

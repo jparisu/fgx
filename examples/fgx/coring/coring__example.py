@@ -3,7 +3,7 @@
 import pandas as pd
 
 from fgx.coring import ExplanationContext
-from fgx.coring.configuring import ConfigurationContext
+from fgx.coring.configuring import ExplanationConfiguration
 from fgx.coring.configuring.basing import RegressionBaseConfiguration
 from fgx.coring.configuring.featuring import NumericalFeatureConfiguration
 from fgx.coring.summarizing import ExplanationSummary
@@ -22,7 +22,7 @@ def model(frame: pd.DataFrame):
 
 base = RegressionBaseConfiguration(model, data)
 x1_values = NumericalFeatureConfiguration("x1", [0.1, 0.5, 0.9])
-context = ExplanationContext(ConfigurationContext(base, [x1_values]))
+context = ExplanationContext(ExplanationConfiguration(base, [x1_values]))
 
 for locality in ("uniform", "marginal", "kernel"):  # PDP, m-PDP, l-PDP
     curve = ExplanationSummary(context.generate(locality), "x1").pdp_curve()

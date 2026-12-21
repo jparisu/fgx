@@ -15,7 +15,7 @@ from fgx._version import __version__
 
 if TYPE_CHECKING:
     from fgx.applying import ApplicationConfiguration, run_application
-    from fgx.coring import ConfigurationContext, ExplanationContext, FGXplanation
+    from fgx.coring import ExplanationConfiguration, ExplanationContext, FGXplanation
     from fgx.coring.configuring.basing import (
         ClassificationBaseConfiguration,
         RegressionBaseConfiguration,
@@ -24,6 +24,7 @@ if TYPE_CHECKING:
         CategoricalFeatureConfiguration,
         NumericalFeatureConfiguration,
     )
+    from fgx.coring.configuring.localiting import LocalityConfiguration, default_localities
     from fgx.coring.summarizing import ExplanationSummary
     from fgx.datasetting import (
         BikeSharingDatasetAsset,
@@ -40,7 +41,7 @@ if TYPE_CHECKING:
         load_dataset,
     )
     from fgx.explaining import ExplanationGridPlot, FeatureDistributionSurfacePlot
-    from fgx.mathing.localiting import UniformLocality
+    from fgx.mathing.localiting import ProductLocality, UniformLocality
     from fgx.mathing.localiting.kerneling import (
         Bandwidth,
         CategoricalKernel,
@@ -57,19 +58,22 @@ if TYPE_CHECKING:
 # Public name -> module that defines it. Resolved lazily by ``__getattr__``.
 _EXPORTS: dict[str, str] = {
     # Explanation pipeline
-    "ConfigurationContext": "fgx.coring",
+    "ExplanationConfiguration": "fgx.coring",
     "ExplanationContext": "fgx.coring",
     "FGXplanation": "fgx.coring",
     "RegressionBaseConfiguration": "fgx.coring.configuring.basing",
     "ClassificationBaseConfiguration": "fgx.coring.configuring.basing",
     "NumericalFeatureConfiguration": "fgx.coring.configuring.featuring",
     "CategoricalFeatureConfiguration": "fgx.coring.configuring.featuring",
+    "LocalityConfiguration": "fgx.coring.configuring.localiting",
+    "default_localities": "fgx.coring.configuring.localiting",
     "ExplanationSummary": "fgx.coring.summarizing",
     # Plots
     "ExplanationGridPlot": "fgx.explaining",
     "FeatureDistributionSurfacePlot": "fgx.explaining",
     # Localities and kernels
     "UniformLocality": "fgx.mathing.localiting",
+    "ProductLocality": "fgx.mathing.localiting",
     "MarginalLocality": "fgx.mathing.localiting.marginalizing",
     "Bandwidth": "fgx.mathing.localiting.kerneling",
     "GaussianKernel": "fgx.mathing.localiting.kerneling",
@@ -102,17 +106,20 @@ _EXPORTS: dict[str, str] = {
 
 __all__ = [
     "__version__",
-    "ConfigurationContext",
+    "ExplanationConfiguration",
     "ExplanationContext",
     "FGXplanation",
     "RegressionBaseConfiguration",
     "ClassificationBaseConfiguration",
     "NumericalFeatureConfiguration",
     "CategoricalFeatureConfiguration",
+    "LocalityConfiguration",
+    "default_localities",
     "ExplanationSummary",
     "ExplanationGridPlot",
     "FeatureDistributionSurfacePlot",
     "UniformLocality",
+    "ProductLocality",
     "MarginalLocality",
     "Bandwidth",
     "GaussianKernel",

@@ -8,7 +8,8 @@ from typing import Any
 import numpy as np
 
 from fgx.coring import ExplanationContext
-from fgx.coring.configuring import ConfigurationContext
+from fgx.coring.configuring import ExplanationConfiguration
+from fgx.coring.configuring.basing import BaseConfiguration
 from fgx.coring.configuring.featuring import FeatureConfiguration
 from fgx.coring.configuring.PredictionHyperPlane import PredictionHyperPlane
 from fgx.coring.FGXplanation import FGXplanation
@@ -17,11 +18,9 @@ from fgx.explaining._shared import (
     build_feature_configuration,
     class_key,
     close_figure,
-    configured_feature,
     dataframe_of,
     feature_column,
     is_categorical_column,
-    studies_only,
 )
 from fgx.explaining.surfacing.FeatureDistributionSurface import FeatureDistributionSurface
 from fgx.visualizing import SurfaceFigureBuilder
@@ -39,17 +38,15 @@ class FeatureDistributionSurfacePlot:
     renders the ridgeline with a ground scatter and a dashed locality mean line.
     Works on both backends.
 
-    When ``source`` studies exactly ``feature`` it is used as is (its feature
-    configuration, registered localities and cached predictions); otherwise a
-    single-feature context is derived from its base configuration, with the
-    source's configuration of the feature when it has one and the library
-    default (evenly spaced values over the observed range) otherwise.
+    The plot takes the context of the explanation, which studies exactly the
+    feature on the x axis: its feature configuration, localities and cached
+    predictions are used as they are. :meth:`from_default` builds it from a
+    base configuration and a feature name.
     """
 
     def __init__(
         self,
-        source: ExplanationContext,
-        feature: str | int,
+        context: ExplanationContext,
         technique: str = "l-PDP",
         backend: str = "matplotlib",
         class_selector: str | int | None = None,
@@ -60,10 +57,8 @@ class FeatureDistributionSurfacePlot:
         """Configure the surface plot.
 
         Args:
-            source: An ``ExplanationContext`` for the dataset and model.
-            feature: The study-feature name placed on the x axis. A column with
-                a non-string label, such as the ``0`` of ``DataFrame(array)``, is
-                named by its string, ``"0"``; the label itself also works.
+            context: The explanation context. It studies exactly one feature,
+                placed on the x axis.
             technique: ``"PDP"``, ``"l-PDP"`` or ``"m-PDP"``; default ``"l-PDP"``.
             backend: ``"matplotlib"`` or ``"plotly"``.
             class_selector: Class to plot for classification; first class by
@@ -73,12 +68,19 @@ class FeatureDistributionSurfacePlot:
             params: Optional style overrides for ``FeatureDistributionSurface``.
 
         Raises:
-            ValueError: If ``technique`` is not a known technique name.
+            TypeError: If ``context`` is not an ``ExplanationContext``.
+            ValueError: If ``technique`` is not a known technique name or the
+                context does not study exactly one feature.
         """
         if technique not in _LOCALITY_BY_TECHNIQUE:
             raise ValueError(f"Unknown technique: {technique!r}")
-        self._source = source
-        self._feature = str(feature)
+        if not isinstance(context, ExplanationContext):
+            raise TypeError(f"context must be an ExplanationContext, got {type(context).__name__}")
+        studied = context.configuration.features_to_study()
+        if len(studied) != 1:
+            raise ValueError(f"the context must study exactly one feature, it studies {studied}")
+        self._context = context
+        self._feature = studied[0]
         self._technique = technique
         self._locality = _LOCALITY_BY_TECHNIQUE[technique]
         self._backend = backend
@@ -89,10 +91,48 @@ class FeatureDistributionSurfacePlot:
         self._builder = SurfaceFigureBuilder()
         self._canvas: Canvas | None = None
 
+    @classmethod
+    def from_default(
+        cls,
+        base: BaseConfiguration,
+        feature: str | int | FeatureConfiguration,
+        **options: Any,
+    ) -> FeatureDistributionSurfacePlot:
+        """Build the plot with the default context of one feature.
+
+        The context studies ``feature`` with its default configuration (the
+        observed categories of a string, object, ``category`` or boolean column,
+        otherwise ``100`` evenly spaced values over the observed range), or with
+        the given configuration, and the three default localities.
+
+        Args:
+            base: The model and its reference dataset.
+            feature: The feature on the x axis: its name, its column label (the
+                ``0`` of ``DataFrame(array)`` is named ``"0"``), or a
+                ``FeatureConfiguration`` to choose the grid.
+            **options: Every other argument of the constructor (``technique``,
+                ``backend``, ...).
+
+        Returns:
+            The surface plot.
+
+        Raises:
+            KeyError: If ``feature`` is not a column of the dataset.
+            ValueError: If the column does not suit its configuration, or the
+                constructor rejects ``options``.
+        """
+        configuration = feature
+        if not isinstance(configuration, FeatureConfiguration):
+            name = str(feature)
+            dataframe = dataframe_of(base)
+            categorical = is_categorical_column(feature_column(dataframe, name))
+            configuration = build_feature_configuration(dataframe, name, categorical=categorical)
+        context = ExplanationContext(ExplanationConfiguration(base, [configuration]))
+        return cls(context, **options)
+
     def render(self) -> FeatureDistributionSurfacePlot:
         """Build the 3D scene and render the ridgeline. Returns ``self``."""
-        context = self._feature_context()
-        explanation = context.generate(self._locality)
+        explanation = self._context.generate(self._locality)
         summary = ExplanationSummary(explanation, self._feature, self._class_selector)
         scalar = self._as_scalar(explanation)
         raw_x, raw_y = self._raw_points()
@@ -155,28 +195,9 @@ class FeatureDistributionSurfacePlot:
     # Resolution helpers
     # ------------------------------------------------------------------
 
-    def _feature_context(self) -> ExplanationContext:
-        """Return a single-study-feature context for ``self._feature``."""
-        if studies_only(self._source, self._feature):
-            return self._source
-        configuration = self._source.configuration_context
-        single = ConfigurationContext(
-            configuration.base_configuration, [self._feature_configuration()]
-        )
-        return ExplanationContext(single)
-
-    def _feature_configuration(self) -> FeatureConfiguration:
-        """Return the source's configuration of the feature, or the library default."""
-        configured = configured_feature(self._source, self._feature)
-        if configured is not None:
-            return configured
-        dataframe = dataframe_of(self._source.configuration_context.base_configuration)
-        categorical = is_categorical_column(feature_column(dataframe, self._feature))
-        return build_feature_configuration(dataframe, self._feature, categorical=categorical)
-
     def _raw_points(self) -> tuple[np.ndarray, np.ndarray]:
         """Return the feature value and cached model response of every instance."""
-        base = self._source.configuration_context.base_configuration
+        base = self._context.configuration.base_configuration
         dataframe = dataframe_of(base)
         raw_x = _numeric_column(feature_column(dataframe, self._feature).to_numpy())
         predictions = base.get_real_predictions()

@@ -67,9 +67,7 @@ class ExplanationSummary:
         self._predictions = _as_feature_by_dataset(
             selected.predictions._values, feature_axis, dataset_axis
         )
-        self._weights = _as_feature_by_dataset(
-            selected.localities._values, feature_axis, dataset_axis
-        )
+        self._weights = _as_feature_by_dataset(selected.weights._values, feature_axis, dataset_axis)
         self._feature_kind = feature_kind or _infer_feature_kind(self._x)
 
     # ------------------------------------------------------------------

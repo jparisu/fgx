@@ -10,19 +10,20 @@ import numpy as np
 from pandas import DataFrame
 
 from fgx.coring import ExplanationContext
-from fgx.coring.configuring import ConfigurationContext
+from fgx.coring.configuring import ExplanationConfiguration
 from fgx.coring.configuring.basing import BaseConfiguration
 from fgx.coring.configuring.featuring import (
     CategoricalFeatureConfiguration,
     FeatureConfiguration,
-    NumericalFeatureConfiguration,
 )
-from fgx.coring.configuring.PredictionHyperPlane import PredictionHyperPlane
+from fgx.coring.configuring.localiting import LocalityConfiguration, default_localities
+from fgx.coring.configuring.localiting.LocalityConfiguration import KernelFactory
 from fgx.coring.FGXplanation import FGXplanation
 from fgx.coring.summarizing import ExplanationSummary, FeatureKind
 from fgx.explaining._shared import (
     BACKENDS,
     BAND_MODES,
+    DEFAULT_DATASET_LABEL,
     DIMENSION_KINDS,
     RawData,
     build_feature_configuration,
@@ -30,23 +31,19 @@ from fgx.explaining._shared import (
     category_positions,
     class_key,
     close_figure,
-    configured_feature,
-    copy_with_localities,
     dataframe_of,
     feature_column,
-    infer_feature_kind,
     is_categorical_column,
     keys_as_names,
     matplotlib_axes,
     matplotlib_panel_labels,
+    normalize_contexts,
     normalize_features,
-    normalize_source,
     normalize_techniques,
     panel_letter,
     place_plotly_legend,
     plotly_column_titles,
     plotly_panel_labels,
-    replace_localities,
     resize_legend,
     resolve_axis_labels,
     resolve_categorical_smoothing,
@@ -62,12 +59,10 @@ from fgx.explaining._shared import (
     share_distribution_y_matplotlib,
     share_distribution_y_plotly,
     single_matplotlib_legend,
-    studies_only,
     style_cell_axes,
     validate_bandwidth_factor,
     validate_choice,
     validate_class_selector,
-    validate_features,
     validate_font_size,
     validate_grid_size,
     validate_technique_params,
@@ -84,7 +79,7 @@ from fgx.explaining.binding.GridBinding import Coordinate
 from fgx.explaining.FeatureDistributionBox import FeatureDistributionBox
 from fgx.explaining.techniquing import RenderRequest, SummarySource, Technique, TechniqueRegistry
 from fgx.mathing.localiting import Locality
-from fgx.mathing.localiting.kerneling import DegeneratedKernel
+from fgx.mathing.localiting.kerneling import DegeneratedKernel, NormalizedGaussianKernel
 from fgx.mathing.localiting.marginalizing import BinLimits
 from fgx.utilizing.structuring import GenericRegistry
 from fgx.visualizing.composing import (
@@ -111,8 +106,17 @@ _DISTRIBUTION_HEIGHT = 0.35
 _PLOTLY_TITLE_SIZE = 16.0
 """Plotly font size of column titles and panel labels (plotly's subplot-title size)."""
 
-_FeatureKey = tuple[str, str]
 _SummaryKey = tuple[str, str, str, str | int | None]
+
+ContextSource = (
+    ExplanationContext
+    | Sequence[ExplanationContext]
+    | Mapping[str, ExplanationContext | Sequence[ExplanationContext]]
+)
+"""The contexts of a grid plot: one, a list (one dataset) or ``{label: contexts}``."""
+
+FeatureEntry = str | int | FeatureConfiguration
+"""A feature of :meth:`ExplanationGridPlot.from_default`: a name, a label or a configuration."""
 
 
 class ExplanationGridPlot:
@@ -122,22 +126,18 @@ class ExplanationGridPlot:
     dataset); the remaining dimension must be single-valued. An optional shorter
     distribution row is appended per column. Works on both backends.
 
-    Every cell explains one study feature ``x_S`` (``|S| = 1``). For each
-    ``(dataset, feature)`` the plot uses a single-feature explanation context:
+    Every cell explains one study feature ``x_S`` (``|S| = 1``), so the plot
+    takes one :class:`~fgx.coring.ExplanationContext` per feature and dataset,
+    each studying exactly that feature. The context fixes everything about the
+    explanation: the model and data, the grid of the feature (its
+    ``CategoricalFeatureConfiguration`` draws it as categories) and the
+    localities the techniques use (``"uniform"`` for PDP, ``"marginal"`` for
+    m-PDP and ``"kernel"`` for l-PDP). The contexts keep their cached
+    predictions, so a context explained before is not computed again.
 
-    - when the source context studies exactly that feature, the source context
-      itself (its feature configuration, registered localities and cached
-      predictions); with ``localities`` overrides, a copy sharing its
-      predictions;
-    - when the source context studies several features including this one, a
-      context with the source's configuration of the feature and the built-in
-      localities over that one feature;
-    - otherwise a context with a default configuration: the observed
-      categories for a categorical feature (``categorical_features``, or a
-      string / object / ``category`` / boolean column), and ``grid_size``
-      evenly spaced values over the observed range for a numerical feature
-      (cyclic with the period in ``cyclic_features``, with the l-PDP base
-      ``kernel`` and ``bandwidth_factor``).
+    :meth:`from_default` builds the contexts from a base configuration and
+    feature names, with the library defaults and a few options (cyclic and
+    categorical features, the kernel and its bandwidth, custom localities).
 
     Where no instance supports a feature value (an empty m-PDP bin, a kernel
     weight of exactly zero) the explanation is NaN and every technique draws a
@@ -146,8 +146,7 @@ class ExplanationGridPlot:
 
     def __init__(
         self,
-        source: ExplanationContext | Mapping[str, Any],
-        features: str | int | Sequence[str | int],
+        contexts: ContextSource,
         techniques: str | Sequence[str | tuple[str, dict[str, Any]]] | None = None,
         rows: str = "technique",
         cols: str = "feature",
@@ -158,25 +157,18 @@ class ExplanationGridPlot:
         top_space_factor: float = 0.05,
         rug_size: float = 20.0,
         feature_bins: dict[str, Any] | None = None,
-        categorical_features: str | int | Sequence[str | int] | None = None,
         shared_y: bool | str = True,
         width: float | None = None,
         height: float | None = None,
         class_selector: str | int | None = None,
         backend: str = "matplotlib",
         band_mode: str = "std",
-        localities: Mapping[str, Locality | Mapping[str, Locality]] | None = None,
         registry: GenericRegistry[Any] | None = None,
         axis_font_size: float | None = None,
         legend_font_size: float | None = None,
         axis_labels: Mapping[str, str] | None = None,
         feature_ticks: Mapping[str, Mapping[float, str]] | None = None,
         *,
-        cyclic_features: Mapping[str, float] | None = None,
-        categorical_smoothing: float | Mapping[str, float] | None = None,
-        grid_size: int = 100,
-        kernel: str = "gaussian",
-        bandwidth_factor: float = 1.0,
         panel_labels: bool | Sequence[str] = False,
         column_titles: Sequence[str] | None = None,
         title_font_size: float | None = None,
@@ -189,12 +181,11 @@ class ExplanationGridPlot:
         r"""Configure the grid plot.
 
         Args:
-            source: An ``ExplanationContext`` (single dataset), a mapping of
-                dataset label to ``ExplanationContext`` (multi-dataset), or a
-                mapping of technique name to a pre-generated ``FGXplanation``.
-            features: One or more study-feature names. A column with a
-                non-string label, such as the ``0`` of ``DataFrame(array)``, is
-                named by its string, ``"0"``; the label itself also works here.
+            contexts: The explanation contexts, each studying exactly one
+                feature: one context, a list of contexts (one dataset, one
+                feature each; their order is the order of the features), or a
+                mapping of dataset label to a context or a list of contexts
+                (several datasets, which must explain the same features).
             techniques: One technique name, or technique names and
                 ``(name, params)`` pairs; defaults to
                 ``["PDP", "l-PDP", "m-PDP"]``. The params of a technique are
@@ -204,9 +195,9 @@ class ExplanationGridPlot:
             cols: Coordinate kind bound to columns.
             distribution: Whether to add a per-column distribution row.
             distribution_pdf: Overlay a KDE density curve on the distribution row.
-                The curve uses the ``"kernel"`` locality of the cell's feature
-                (the same kernel as l-PDP, including a ``localities`` override
-                such as a cyclic kernel).
+                The curve uses the ``"kernel"`` locality of the cell's context
+                when it is a kernel (the same kernel as l-PDP, a cyclic kernel
+                included), and the library default KDE otherwise.
             distribution_reliability: Overlay the l-PDP normalization factor
                 ``K_{x_S} = sum_i K(x_S, x_S^(i))`` (paper Eq. (7)) on the
                 distribution row of a numerical feature, in the units chosen by
@@ -222,14 +213,6 @@ class ExplanationGridPlot:
                 distribution row.
             feature_bins: Optional per-feature histogram bin spec (int or edges);
                 numerical features default to the marginal Silverman bins.
-            categorical_features: Features to treat as categorical even when
-                numerically encoded. A feature the source does not configure
-                studies its observed categories
-                (``CategoricalFeatureConfiguration``). String, object,
-                ``category`` and boolean columns are categorical anyway. A
-                categorical feature is drawn at x positions ``0 .. gamma - 1``
-                with the category names as ticks, one histogram bar per category,
-                no rug and no reliability line.
             shared_y: Share the y axis across cells of the same main row;
                 ``"all"`` gives every main cell one y range, so the rows read
                 on the same scale. The distribution row keeps its own.
@@ -242,15 +225,6 @@ class ExplanationGridPlot:
             backend: ``"matplotlib"`` or ``"plotly"``.
             band_mode: Band mode (``"std"`` or ``"minmax"``) of the techniques
                 that draw a band, unless their own params set ``band_mode``.
-            localities: Localities that replace the registered ones
-                (``"uniform"`` / ``"marginal"`` / ``"kernel"`` or new names) by
-                name. ``{name: Locality}`` applies to every feature and
-                ``{feature: {name: Locality}}`` to one feature (both forms may be
-                mixed; per-feature entries win). Every cell explains one feature,
-                so the localities must be one-dimensional. Use it to force a
-                fixed binning/bandwidth across columns (e.g. one shared
-                ``marginal`` so every column bins the studied feature
-                identically) instead of each dataset's own Silverman fit.
             registry: Technique registry; the built-in registry by default.
             axis_font_size: Font size (points) of the axis labels and tick
                 numbers of every cell; the backend default when omitted.
@@ -273,33 +247,6 @@ class ExplanationGridPlot:
                 of a categorical feature, whose positions are ``0 .. gamma -
                 1``). Features not in the mapping keep their ticks. Tick texts
                 accept the same text-font commands as ``axis_labels``.
-            cyclic_features: Period of each cyclic numerical feature, e.g.
-                ``{"mnth": 12}``: its kernel distance wraps around the period
-                (December and January are one month apart). Applies to features
-                the source does not configure.
-            categorical_smoothing: Aitchison-Aitken ``lambda`` of the categorical
-                kernel (paper Eq. (10)) for every categorical feature (a number)
-                or per feature (a mapping); ``0`` keeps only the same category,
-                ``(gamma - 1) / gamma`` weighs every category alike (the PDP).
-                The library default (``0.1``) when omitted. Applies to features
-                the source does not configure. It weights the l-PDP / l-ICE of
-                the feature and the ``l-PDP-class`` violins (which are
-                weighted by default, as in the paper).
-            grid_size: Number of evenly spaced grid values of a numerical
-                feature the source does not configure.
-            kernel: Base kernel of the l-PDP ``"kernel"`` locality of a
-                numerical feature the source does not configure: one of
-                ``"gaussian"`` (the paper's normalized Gaussian, default),
-                ``"epanechnikov"``, ``"triangular"`` and ``"uniform"`` (see
-                :attr:`NumericalFeatureConfiguration.KERNELS`). Cyclic and
-                categorical features keep their wrappers around it. Bounded
-                kernels give no weight beyond the bandwidth, so the l-PDP has
-                gaps where no instance is that close.
-            bandwidth_factor: Positive factor applied to the Silverman width
-                ``h`` of the l-PDP kernel of a numerical feature the source does
-                not configure (``H`` is multiplied by its square); ``1.0``
-                (default) keeps the paper's bandwidth, larger values smooth
-                more.
             panel_labels: ``True`` to replace the row labels by panel letters
                 ``a)``, ``b)``, ... (the distribution row included), or one text
                 per rendered row. ``False`` (default) keeps the row labels.
@@ -322,7 +269,7 @@ class ExplanationGridPlot:
                 locality to be a kernel (it is by default). ``"relative"``:
                 ``K / max K``, drawn with its peak at the tallest bar. ``"auto"``
                 (default): ``"count"`` when the ``"kernel"`` locality is a kernel,
-                ``"relative"`` otherwise (e.g. a ``localities`` override with
+                ``"relative"`` otherwise (e.g. a ``"kernel"`` locality with
                 bins).
             feature_limits: Optional x range per study feature,
                 ``{feature: (low, high)}``, applied to every cell of that
@@ -331,19 +278,18 @@ class ExplanationGridPlot:
                 cell, for figures read by their shapes.
 
         Raises:
-            TypeError: If a text, tick, period, smoothing, locality, panel label,
-                column title, legend cell, class selector, technique params or
-                ``grid_size`` has the wrong type, or ``source`` is not a
-                supported source.
+            TypeError: If ``contexts`` is not a context, a list of contexts or a
+                mapping of them, or a text, tick, panel label, column title,
+                legend cell, class selector or technique params has the wrong
+                type.
             ValueError: If a font size is not positive, a text has an unclosed
                 text-font command, ``backend`` / ``band_mode`` / ``rows`` /
-                ``cols`` is not supported, ``features`` or ``techniques`` is
-                empty, a feature, technique or technique param is unknown, a
-                period or smoothing is out of range, a feature is both cyclic
-                and categorical, a locality is not one-dimensional,
-                ``grid_size`` is below 2, ``kernel`` or ``reliability_units``
-                is unknown, ``bandwidth_factor`` is not positive, or the panel
-                labels, column titles or legend cell do not match the grid.
+                ``cols`` / ``reliability_units`` is not supported, ``contexts``
+                or ``techniques`` is empty, a context does not study exactly one
+                feature, a dataset explains a feature twice, the datasets
+                explain different features, a technique or technique param is
+                unknown, or the panel labels, column titles or legend cell do
+                not match the grid.
         """
         validate_font_size("axis_font_size", axis_font_size)
         validate_font_size("legend_font_size", legend_font_size)
@@ -361,35 +307,23 @@ class ExplanationGridPlot:
         self._rows_kind = validate_choice("rows", rows, DIMENSION_KINDS)
         self._cols_kind = validate_choice("cols", cols, DIMENSION_KINDS)
         self._registry = registry if registry is not None else TechniqueRegistry
-        self._shared_localities, self._feature_localities = resolve_localities(localities)
         self._class_selector = class_selector
-        self._grid_size = validate_grid_size(grid_size)
-        self._kernel = validate_choice("kernel", kernel, NumericalFeatureConfiguration.KERNELS)
-        self._bandwidth_factor = validate_bandwidth_factor(bandwidth_factor)
         self._reliability_units = validate_choice(
             "reliability_units", reliability_units, _RELIABILITY_UNITS
         )
-        self._periods = resolve_cyclic_features(keys_as_names(cyclic_features))
-        self._smoothing, self._feature_smoothing = resolve_categorical_smoothing(
-            keys_as_names(categorical_smoothing)
-        )
 
-        self._features = normalize_features(features)
         self._technique_names, self._technique_params = normalize_techniques(
             techniques if techniques is not None else _DEFAULT_TECHNIQUES
         )
-        self._datasets, self._pregenerated = normalize_source(source)
-        self._dataset_labels = list(self._datasets.keys())
-        # Pre-generated explanations carry no base dataset, so raw/distribution
-        # layers that need the original data are unavailable.
-        self._distribution = distribution and self._pregenerated is None
+        self._contexts, self._features = normalize_contexts(contexts)
+        self._dataset_labels = list(self._contexts.keys())
+        self._distribution = distribution
         self._distribution_pdf = distribution_pdf
         self._distribution_reliability = distribution_reliability
         self._distribution_shared_y = distribution_shared_y
         self._top_space_factor = top_space_factor
         self._rug_size = rug_size
         self._feature_bins = keys_as_names(feature_bins or {})
-        self._categorical_features = set(normalize_features(categorical_features, allow_empty=True))
         self._shared_y = shared_y
         self._width = width
         self._height = height
@@ -402,11 +336,160 @@ class ExplanationGridPlot:
         self._validate_names()
 
         self._explanation_cache: dict[tuple[str, str, str], FGXplanation] = {}
-        self._feature_context_cache: dict[_FeatureKey, ExplanationContext] = {}
-        self._feature_configuration_cache: dict[_FeatureKey, FeatureConfiguration] = {}
         self._summary_cache: dict[_SummaryKey, ExplanationSummary] = {}
-        self._raw_cache: dict[_FeatureKey, RawData] = {}
+        self._raw_cache: dict[tuple[str, str], RawData] = {}
         self._panel: PanelGrid | None = None
+
+    @classmethod
+    def from_default(
+        cls,
+        base: BaseConfiguration | Mapping[str, BaseConfiguration],
+        features: FeatureEntry | Sequence[FeatureEntry],
+        *,
+        categorical_features: str | int | Sequence[str | int] | None = None,
+        cyclic_features: Mapping[str, float] | None = None,
+        categorical_smoothing: float | Mapping[str, float] | None = None,
+        grid_size: int = 100,
+        kernel: KernelFactory = NormalizedGaussianKernel,
+        bandwidth_factor: float = 1.0,
+        localities: Mapping[str, Locality | Mapping[str, Locality]] | None = None,
+        **options: Any,
+    ) -> ExplanationGridPlot:
+        """Build a grid plot with one default context per feature and dataset.
+
+        For each dataset and feature it builds an
+        :class:`~fgx.coring.ExplanationContext` that studies only that feature:
+
+        - the feature configuration: the one given in ``features``, or the
+          default one, the observed categories for a categorical feature
+          (``categorical_features``, or a string / object / ``category`` /
+          boolean column) and ``grid_size`` evenly spaced values over the
+          observed range for a numerical one;
+        - the localities: the three defaults of
+          :func:`~fgx.coring.configuring.localiting.default_localities`, with
+          ``kernel``, ``bandwidth_factor``, the period of ``cyclic_features`` and
+          the ``categorical_smoothing``, then the ``localities`` overrides.
+
+        Args:
+            base: The model and its reference dataset, or a mapping of dataset
+                label to them (one column or row per dataset with
+                ``cols="dataset"`` or ``rows="dataset"``).
+            features: One or more study features: names, column labels (the
+                ``0`` of ``DataFrame(array)`` is named ``"0"``), or
+                :class:`~fgx.coring.configuring.featuring.FeatureConfiguration`
+                objects to choose the exact grid.
+            categorical_features: Features to treat as categorical even when
+                numerically encoded: they study their observed categories
+                (``CategoricalFeatureConfiguration``). String, object,
+                ``category`` and boolean columns are categorical anyway. A
+                categorical feature is drawn at x positions ``0 .. gamma - 1``
+                with the category names as ticks, one histogram bar per category,
+                no rug and no reliability line.
+            cyclic_features: Period of each cyclic numerical feature, e.g.
+                ``{"mnth": 12}``: its kernel distance wraps around the period
+                (December and January are one month apart).
+            categorical_smoothing: Aitchison-Aitken ``lambda`` of the categorical
+                kernel (paper Eq. (10)) for every categorical feature (a number)
+                or per feature (a mapping); ``0`` keeps only the same category,
+                ``(gamma - 1) / gamma`` weighs every category alike (the PDP).
+                The library default (``0.1``) when omitted. It weights the
+                l-PDP / l-ICE of the feature and the ``l-PDP-class`` violins
+                (which are weighted by default, as in the paper).
+            grid_size: Number of evenly spaced grid values of a numerical
+                feature given by name.
+            kernel: Kernel of the l-PDP ``"kernel"`` locality of the numerical
+                features: a kernel class such as
+                :class:`~fgx.mathing.localiting.kerneling.EpanechnikovKernel`
+                (a custom subclass included) or any callable that builds a
+                one-dimensional kernel from its bandwidth. The paper's
+                normalized Gaussian by default. Cyclic and categorical features
+                keep their wrappers around it. Bounded kernels give no weight
+                beyond the bandwidth, so the l-PDP has gaps where no instance is
+                that close.
+            bandwidth_factor: Positive factor applied to the Silverman width
+                ``h`` of the l-PDP kernel (``H`` is multiplied by its square);
+                ``1.0`` (default) keeps the paper's bandwidth, larger values
+                smooth more.
+            localities: Localities that replace the defaults or add new names
+                (``"uniform"`` / ``"marginal"`` / ``"kernel"`` or new names).
+                ``{name: Locality}`` applies to every feature and
+                ``{feature: {name: Locality}}`` to one feature (both forms may be
+                mixed; per-feature entries win). Every context explains one
+                feature, so the localities must be one-dimensional. Use it to
+                force a fixed binning/bandwidth across columns (e.g. one shared
+                ``marginal`` so every column bins the studied feature
+                identically) instead of each dataset's own Silverman fit.
+            **options: Every other argument of the constructor (techniques,
+                rows, columns, sizes, fonts, ...).
+
+        Returns:
+            The grid plot.
+
+        Raises:
+            TypeError: If ``base`` is not a base configuration or a mapping of
+                them, or a feature, period, smoothing or locality has the wrong
+                type.
+            ValueError: If ``features`` or ``base`` is empty, a feature is not
+                a column of a dataset, a feature is both cyclic and categorical,
+                ``grid_size`` is below 2, ``bandwidth_factor``, a period or a
+                smoothing is out of range, a locality is not one-dimensional, or
+                the constructor rejects ``options``.
+        """
+        bases = _normalize_bases(base)
+        entries = _feature_entries(features)
+        names = [name for name, _ in entries]
+        categorical = set(normalize_features(categorical_features, allow_empty=True))
+        periods = resolve_cyclic_features(keys_as_names(cyclic_features))
+        smoothing, feature_smoothing = resolve_categorical_smoothing(
+            keys_as_names(categorical_smoothing)
+        )
+        shared_localities, feature_localities = resolve_localities(keys_as_names(localities))
+        defaults = _FeatureDefaults(
+            grid_size=validate_grid_size(grid_size),
+            kernel=kernel,
+            bandwidth_factor=validate_bandwidth_factor(bandwidth_factor),
+        )
+        both = sorted(set(periods) & categorical)
+        if both:
+            raise ValueError(f"feature(s) {both} cannot be both cyclic and categorical")
+
+        contexts: dict[str, list[ExplanationContext]] = {}
+        for label, dataset_base in bases.items():
+            dataframe = dataframe_of(dataset_base)
+            available = dataset_base.features()
+            missing = [name for name in names if name not in available]
+            if missing:
+                raise ValueError(
+                    f"feature(s) {missing} not in dataset {label!r}; features: {available}"
+                )
+            contexts[label] = []
+            for name, given in entries:
+                configuration = (
+                    given
+                    if given is not None
+                    else defaults.feature(dataframe, name, name in categorical or None)
+                )
+                is_categorical = isinstance(configuration, CategoricalFeatureConfiguration)
+                if is_categorical and name in periods:
+                    raise ValueError(
+                        f"feature {name!r} is categorical and cannot be in cyclic_features"
+                    )
+                localities_of = default_localities(
+                    dataframe,
+                    [configuration],
+                    kernel=defaults.kernel,
+                    bandwidth_factor=defaults.bandwidth_factor,
+                    periods={name: periods[name]} if name in periods else None,
+                    smoothing=feature_smoothing.get(name, smoothing) if is_categorical else None,
+                )
+                overrides = {**shared_localities, **feature_localities.get(name, {})}
+                for locality_name, locality in overrides.items():
+                    localities_of[locality_name] = LocalityConfiguration([name], locality)
+                explanation = ExplanationConfiguration(dataset_base, [configuration], localities_of)
+                contexts[label].append(ExplanationContext(explanation))
+        if list(contexts) == [DEFAULT_DATASET_LABEL] and not isinstance(base, Mapping):
+            return cls(contexts[DEFAULT_DATASET_LABEL], **options)
+        return cls(contexts, **options)
 
     # ------------------------------------------------------------------
     # Public API
@@ -559,20 +642,18 @@ class ExplanationGridPlot:
         )
 
     def _validate_names(self) -> None:
-        """Raise when a technique, feature or feature option names nothing known."""
+        """Raise when a technique or a technique param names nothing known."""
         validate_techniques(self._technique_names, self._registry)
         validate_technique_params(self._technique_params, self._registry)
-        validate_features(self._features, self._datasets, self._pregenerated)
-        both = sorted(set(self._periods) & self._categorical_features)
-        if both:
-            raise ValueError(f"feature(s) {both} cannot be both cyclic and categorical")
 
     def _validate_class_selector(self) -> None:
         """Raise when the class selector names no class of a dataset's model."""
-        if self._class_selector is None or self._pregenerated is not None:
+        if self._class_selector is None:
             return
         for label in self._dataset_labels:
-            validate_class_selector(self._class_selector, self._base(label).classes())
+            for feature in self._features:
+                classes = self._base(label, feature).classes()
+                validate_class_selector(self._class_selector, classes)
 
     # ------------------------------------------------------------------
     # Rendering
@@ -622,17 +703,7 @@ class ExplanationGridPlot:
 
     def _cell_classes(self, coord: Coordinate) -> list[str]:
         """Return the class names of a cell's model (empty for regression)."""
-        if self._pregenerated is None:
-            return self._classes(coord.dataset)
-        explanation = self._pregenerated.get(coord.technique)
-        if explanation is None:
-            return []
-        predictions = explanation.predictions
-        if isinstance(predictions, PredictionHyperPlane):
-            names = predictions.class_names()
-            return list(names) if len(names) > 1 else []
-        first = predictions.get(*([0] * predictions.dim()))
-        return list(first) if isinstance(first, dict) and len(first) > 1 else []
+        return self._classes(coord.dataset, coord.feature)
 
     def _figsize(self, binding: GridBinding) -> tuple[float, float] | None:
         """Return the figure size in inches.
@@ -657,17 +728,6 @@ class ExplanationGridPlot:
         technique = self._registry.get(coord.technique)
         params = self._cell_params(technique, coord.technique)
         kind = self._feature_kind(coord.dataset, coord.feature)
-        if self._pregenerated is not None:
-            explanation = self._explanation(coord.technique, coord.dataset, coord.feature, "")
-            summary = ExplanationSummary(
-                explanation, coord.feature, self._class_selector, feature_kind=kind
-            )
-            categories = None
-            if kind is FeatureKind.CATEGORICAL:
-                categories = list(summary.feature_values())
-            request = RenderRequest(summary=summary, feature_kind=kind, categories=categories)
-            technique.render(request, canvas, self._backend, params)
-            return
         technique.render(self._request(coord, technique, kind), canvas, self._backend, params)
 
     def _cell_params(self, technique: Technique, name: str) -> dict[str, Any] | None:
@@ -689,7 +749,7 @@ class ExplanationGridPlot:
             raw_x=raw.x,
             raw_y=raw.y,
             raw_classes=raw.classes,
-            classes=self._classes(coord.dataset) or None,
+            classes=self._classes(coord.dataset, coord.feature) or None,
             raw_feature=raw.feature,
             raw_probabilities=raw.probabilities,
             feature_kind=kind,
@@ -703,7 +763,7 @@ class ExplanationGridPlot:
             return self._summary(dataset_label, feature, locality, class_selector)
 
         def classes_fn() -> list[str]:
-            return self._classes(dataset_label)
+            return self._classes(dataset_label, feature)
 
         return SummarySource(summary_fn, classes_fn)
 
@@ -714,7 +774,7 @@ class ExplanationGridPlot:
         selector = class_selector if class_selector is not None else self._class_selector
         key = (dataset_label, feature, locality, selector)
         if key not in self._summary_cache:
-            explanation = self._explanation("", dataset_label, feature, locality)
+            explanation = self._explanation(dataset_label, feature, locality)
             self._summary_cache[key] = ExplanationSummary(
                 explanation,
                 feature,
@@ -727,7 +787,8 @@ class ExplanationGridPlot:
         self, coord: Coordinate, canvas: Canvas, box: FeatureDistributionBox
     ) -> None:
         """Render the distribution cell of one column."""
-        column = feature_column(self._base_dataframe(coord.dataset), coord.feature).to_numpy()
+        dataframe = self._base_dataframe(coord.dataset, coord.feature)
+        column = feature_column(dataframe, coord.feature).to_numpy()
         kind = self._feature_kind(coord.dataset, coord.feature)
         params: dict[str, Any] = {
             "pdf": self._distribution_pdf,
@@ -765,7 +826,7 @@ class ExplanationGridPlot:
             return self._feature_bins[feature]
         if kind is not FeatureKind.NUMERICAL:
             return "auto"
-        values = feature_column(self._base_dataframe(dataset_label), feature)
+        values = feature_column(self._base_dataframe(dataset_label, feature), feature)
         column = values.to_numpy(dtype=float).reshape(-1, 1)
         try:
             return list(BinLimits.from_silverman_bins(column).limits[0])
@@ -775,18 +836,20 @@ class ExplanationGridPlot:
     def _pdf_kernel(self, dataset_label: str, feature: str) -> DegeneratedKernel | None:
         """Return the 1-D kernel of the distribution-row KDE line for ``feature``.
 
-        It is the marginal, on ``feature``'s dimension, of the ``"kernel"``
-        locality the l-PDP cells use (localities are defined over the studied
-        features, so the dimension is the feature's position among them).
-        ``None`` (library default KDE) when that locality is not a kernel.
+        It is the ``"kernel"`` locality the l-PDP cells use (the context
+        studies only ``feature``, so the kernel is one-dimensional). ``None``
+        (library default KDE) when that locality is missing or not a kernel.
         """
-        context = self._feature_context(dataset_label, feature)
-        registry = context.locality_context.registry
-        kernel = registry.get("kernel") if registry.contains("kernel") else None
+        kernel = self._kernel_locality(dataset_label, feature)
         if not isinstance(kernel, DegeneratedKernel):
             return None
-        index = context.configuration_context.features_to_study().index(feature)
-        return kernel.marginal(index)
+        return kernel.marginal(0)
+
+    def _kernel_locality(self, dataset_label: str, feature: str) -> Locality | None:
+        """Return the ``"kernel"`` locality of a feature's context, or ``None`` without one."""
+        explanation = self._feature_context(dataset_label, feature).configuration
+        configuration = explanation.locality_configurations.get("kernel")
+        return None if configuration is None else configuration.locality
 
     def _reliability_curve(
         self, dataset_label: str, feature: str
@@ -814,16 +877,15 @@ class ExplanationGridPlot:
             ValueError: If ``reliability_units`` is ``"count"`` and the
                 ``"kernel"`` locality is not a kernel (``K`` is then no density).
         """
-        registry = self._feature_context(dataset_label, feature).locality_context.registry
-        locality = registry.get("kernel")
+        locality = self._kernel_locality(dataset_label, feature)
         is_kernel = isinstance(locality, DegeneratedKernel)
         if self._reliability_units == "auto":
             return "count" if is_kernel else "relative"
         if self._reliability_units == "count" and not is_kernel:
+            used = "no 'kernel' locality" if locality is None else f"a {type(locality).__name__}"
             raise ValueError(
                 "reliability_units='count' needs the 'kernel' locality to be a kernel, "
-                f"but feature {feature!r} uses a {type(locality).__name__}; "
-                "use 'relative' or 'auto'"
+                f"but feature {feature!r} has {used}; use 'relative' or 'auto'"
             )
         return self._reliability_units
 
@@ -946,14 +1008,8 @@ class ExplanationGridPlot:
             return MatplotlibFigureBuilder()
         return PlotlyFigureBuilder()
 
-    def _explanation(
-        self, technique_name: str, dataset_label: str, feature: str, locality: str
-    ) -> FGXplanation:
+    def _explanation(self, dataset_label: str, feature: str, locality: str) -> FGXplanation:
         """Return the (cached) explanation of one locality."""
-        if self._pregenerated is not None:
-            if technique_name not in self._pregenerated:
-                raise KeyError(f"no pre-generated explanation for technique {technique_name!r}")
-            return self._pregenerated[technique_name]
         key = (dataset_label, feature, locality)
         if key not in self._explanation_cache:
             context = self._feature_context(dataset_label, feature)
@@ -961,75 +1017,16 @@ class ExplanationGridPlot:
         return self._explanation_cache[key]
 
     def _feature_context(self, dataset_label: str, feature: str) -> ExplanationContext:
-        """Return the single-study-feature explanation context of ``feature``.
-
-        The source context itself when it studies exactly ``feature`` (a copy
-        sharing its predictions when ``localities`` overrides apply), otherwise
-        a context derived from the base configuration with the feature's
-        configuration; ``localities`` overrides are registered on it.
-        """
-        key = (dataset_label, feature)
-        if key not in self._feature_context_cache:
-            source = self._context(dataset_label)
-            overrides = self._locality_overrides(feature)
-            if studies_only(source, feature):
-                context = copy_with_localities(source, overrides) if overrides else source
-            else:
-                base = source.configuration_context.base_configuration
-                configuration = self._feature_configuration(dataset_label, feature)
-                context = ExplanationContext(ConfigurationContext(base, [configuration]))
-                replace_localities(context, overrides)
-            self._feature_context_cache[key] = context
-        return self._feature_context_cache[key]
-
-    def _locality_overrides(self, feature: str) -> dict[str, Locality]:
-        """Return the ``localities`` overrides of a feature (per-feature entries win)."""
-        return {**self._shared_localities, **self._feature_localities.get(feature, {})}
+        """Return the context that explains ``feature`` in a dataset."""
+        return self._contexts[dataset_label][feature]
 
     def _feature_configuration(self, dataset_label: str, feature: str) -> FeatureConfiguration:
-        """Return the (cached) configuration a feature is explained with.
-
-        The source context's configuration of the feature when it has one,
-        otherwise the default built from the ``categorical_features``,
-        ``categorical_smoothing``, ``cyclic_features``, ``grid_size``,
-        ``kernel`` and ``bandwidth_factor`` options.
-        """
-        key = (dataset_label, feature)
-        if key not in self._feature_configuration_cache:
-            source = self._context(dataset_label)
-            configuration = configured_feature(source, feature)
-            if configuration is None:
-                dataframe = self._base_dataframe(dataset_label)
-                categorical = self._is_categorical(dataframe, feature)
-                if categorical and feature in self._periods:
-                    raise ValueError(
-                        f"feature {feature!r} is categorical and cannot be in cyclic_features"
-                    )
-                configuration = build_feature_configuration(
-                    dataframe,
-                    feature,
-                    categorical=categorical,
-                    n_points=self._grid_size,
-                    period=self._periods.get(feature),
-                    smoothing=self._feature_smoothing.get(feature, self._smoothing),
-                    kernel=self._kernel,
-                    bandwidth_factor=self._bandwidth_factor,
-                )
-            self._feature_configuration_cache[key] = configuration
-        return self._feature_configuration_cache[key]
-
-    def _is_categorical(self, dataframe: DataFrame, feature: str) -> bool:
-        """Return whether a feature the source does not configure is categorical."""
-        if feature in self._categorical_features:
-            return True
-        return is_categorical_column(feature_column(dataframe, feature))
+        """Return the configuration (grid values) a feature is explained with."""
+        configuration = self._feature_context(dataset_label, feature).configuration
+        return configuration.feature_configurations[0]
 
     def _feature_kind(self, dataset_label: str, feature: str) -> FeatureKind:
         """Return whether a feature is drawn as numerical or categorical."""
-        if feature in self._categorical_features:
-            return FeatureKind.CATEGORICAL
-        if self._pregenerated is not None:
-            return infer_feature_kind(self._pregenerated_values(feature))
         configuration = self._feature_configuration(dataset_label, feature)
         if isinstance(configuration, CategoricalFeatureConfiguration):
             return FeatureKind.CATEGORICAL
@@ -1037,15 +1034,7 @@ class ExplanationGridPlot:
 
     def _categories(self, dataset_label: str, feature: str) -> list[Any]:
         """Return the ordered categories (grid values) of a categorical feature."""
-        if self._pregenerated is not None:
-            return list(self._pregenerated_values(feature))
         return list(self._feature_configuration(dataset_label, feature).feature_values)
-
-    def _pregenerated_values(self, feature: str) -> np.ndarray:
-        """Return the grid values of a feature in the pre-generated explanations."""
-        assert self._pregenerated is not None
-        explanation = next(iter(self._pregenerated.values()))
-        return np.asarray(explanation.predictions.grid()[feature])
 
     def _raw_data(self, dataset_label: str, feature: str) -> RawData:
         """Return the (cached) per-instance data of one ``(dataset, feature)``.
@@ -1056,15 +1045,16 @@ class ExplanationGridPlot:
         """
         key = (dataset_label, feature)
         if key not in self._raw_cache:
-            column = feature_column(self._base_dataframe(dataset_label), feature).to_numpy()
+            dataframe = self._base_dataframe(dataset_label, feature)
+            column = feature_column(dataframe, feature).to_numpy()
             if self._feature_kind(dataset_label, feature) is FeatureKind.CATEGORICAL:
                 raw_x = category_positions(column, self._categories(dataset_label, feature))
             else:
                 raw_x = np.asarray(column, dtype=float)
-            predictions = self._base(dataset_label).get_real_predictions()
+            predictions = self._base(dataset_label, feature).get_real_predictions()
             selected = class_key(list(predictions), self._class_selector)
             raw_y = np.asarray(predictions[selected], dtype=float)
-            classes = self._classes(dataset_label)
+            classes = self._classes(dataset_label, feature)
             if not classes:
                 self._raw_cache[key] = RawData(raw_x, raw_y)
             else:
@@ -1076,27 +1066,18 @@ class ExplanationGridPlot:
                 self._raw_cache[key] = RawData(raw_x, raw_y, predicted, column, probabilities)
         return self._raw_cache[key]
 
-    def _classes(self, dataset_label: str) -> list[str]:
+    def _classes(self, dataset_label: str, feature: str) -> list[str]:
         """Return the class names of a classification model (empty for regression)."""
-        classes = self._base(dataset_label).classes()
+        classes = self._base(dataset_label, feature).classes()
         return list(classes) if len(classes) > 1 else []
 
-    def _context(self, dataset_label: str) -> ExplanationContext:
-        """Return the source context of a dataset."""
-        context = self._datasets.get(dataset_label)
-        if context is None:
-            raise ValueError(
-                "raw-data and distribution layers require an ExplanationContext source"
-            )
-        return context
+    def _base(self, dataset_label: str, feature: str) -> BaseConfiguration:
+        """Return the base configuration (model and reference dataset) of a feature's context."""
+        return self._feature_context(dataset_label, feature).configuration.base_configuration
 
-    def _base(self, dataset_label: str) -> BaseConfiguration:
-        """Return the base configuration (model and reference dataset) of a dataset."""
-        return self._context(dataset_label).configuration_context.base_configuration
-
-    def _base_dataframe(self, dataset_label: str) -> DataFrame:
-        """Return the reference dataset of a dataset as a DataFrame."""
-        return dataframe_of(self._base(dataset_label))
+    def _base_dataframe(self, dataset_label: str, feature: str) -> DataFrame:
+        """Return the reference dataset of a feature's context as a DataFrame."""
+        return dataframe_of(self._base(dataset_label, feature))
 
 
 def _all_cells(panel: PanelGrid, binding: GridBinding) -> list[Canvas | None]:
@@ -1113,3 +1094,79 @@ def _first_column(panel: PanelGrid, binding: GridBinding) -> list[Canvas | None]
     cells: list[Canvas | None] = [panel.cell(row, 0) for row in range(binding.rows())]
     cells.append(panel.distribution_cell(0))
     return cells
+
+
+class _FeatureDefaults:
+    """Build the default configuration of a feature given by name."""
+
+    def __init__(self, grid_size: int, kernel: KernelFactory, bandwidth_factor: float) -> None:
+        """Store the options of the default configurations.
+
+        Args:
+            grid_size: Number of grid values of a numerical feature.
+            kernel: Kernel class of the l-PDP kernel.
+            bandwidth_factor: Factor applied to the Silverman widths.
+        """
+        self.grid_size = grid_size
+        self.kernel = kernel
+        self.bandwidth_factor = bandwidth_factor
+
+    def feature(
+        self, dataframe: DataFrame, feature: str, categorical: bool | None
+    ) -> FeatureConfiguration:
+        """Return the default configuration of ``feature``.
+
+        Args:
+            dataframe: Reference dataset.
+            feature: Feature name.
+            categorical: ``True`` to study the observed categories; ``None``
+                decides from the column type.
+
+        Returns:
+            The feature configuration.
+        """
+        if categorical is None:
+            categorical = is_categorical_column(feature_column(dataframe, feature))
+        return build_feature_configuration(
+            dataframe, feature, categorical=categorical, n_points=self.grid_size
+        )
+
+
+def _normalize_bases(
+    base: BaseConfiguration | Mapping[str, BaseConfiguration],
+) -> dict[str, BaseConfiguration]:
+    """Return the base configurations by dataset label."""
+    if isinstance(base, BaseConfiguration):
+        return {DEFAULT_DATASET_LABEL: base}
+    if not isinstance(base, Mapping):
+        raise TypeError("base must be a BaseConfiguration or a mapping of them")
+    if not base:
+        raise ValueError("base mapping must not be empty")
+    for label, value in base.items():
+        if not isinstance(value, BaseConfiguration):
+            raise TypeError(f"base[{label!r}] must be a BaseConfiguration")
+    return {str(label): value for label, value in base.items()}
+
+
+def _feature_entries(
+    features: FeatureEntry | Sequence[FeatureEntry],
+) -> list[tuple[str, FeatureConfiguration | None]]:
+    """Return ``(name, configuration or None)`` for every feature entry."""
+    items: list[Any]
+    if isinstance(features, (str, FeatureConfiguration)) or not isinstance(features, Sequence):
+        items = [features]
+    else:
+        items = list(features)
+    if not items:
+        raise ValueError("features is empty; give at least one feature")
+    entries: list[tuple[str, FeatureConfiguration | None]] = []
+    for item in items:
+        if isinstance(item, FeatureConfiguration):
+            entries.append((item.study_feature, item))
+        else:
+            entries.append((str(item), None))
+    names = [name for name, _ in entries]
+    repeated = sorted({name for name in names if names.count(name) > 1})
+    if repeated:
+        raise ValueError(f"features repeats {repeated}")
+    return entries

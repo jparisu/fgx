@@ -13,6 +13,7 @@ from typing import Any
 from fgx.applying._shared import (
     EXPLAIN_SPLITS,
     FORMATS,
+    KERNELS,
     MAX_SEED,
     MISSING_STRATEGIES,
     PROBLEM_TYPES,
@@ -21,7 +22,6 @@ from fgx.applying._shared import (
     json_value,
     technique_names,
 )
-from fgx.coring.configuring.featuring import NumericalFeatureConfiguration
 from fgx.datasetting import MODEL_PRESETS, dataset_names
 from fgx.explaining.techniquing import TechniqueRegistry
 
@@ -353,7 +353,7 @@ _CHECKS: dict[str, Callable[[str, Any], Any]] = {
     "scale_numeric": _optional_boolean,
     "techniques": _techniques,
     "grid_size": partial(_integer, low=2, high=500),
-    "kernel": partial(_choice, choices=NumericalFeatureConfiguration.KERNELS),
+    "kernel": partial(_choice, choices=tuple(KERNELS)),
     "bandwidth_factor": partial(_number, low=0.0, low_open=True),
     "categorical_smoothing": partial(_number, low=0.0, high=1.0),
     "class_name": _optional_text,

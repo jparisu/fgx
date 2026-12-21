@@ -439,3 +439,9 @@ def test_locality_of_nan_coordinate_is_zero() -> None:
 
     assert locality.locality(np.array([np.nan]), np.array([0.5])) == 0.0
     assert locality.locality(np.array([0.5]), np.array([np.nan])) == 0.0
+
+
+def test_dimension_is_the_number_of_bin_dimensions() -> None:
+    locality = MarginalLocality([np.array([0.0, 1.0]), np.array([0.0, 2.0, 4.0])])
+
+    assert locality.dimension == 2

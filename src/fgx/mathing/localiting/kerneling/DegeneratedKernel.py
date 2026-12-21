@@ -63,6 +63,11 @@ class DegeneratedKernel(Locality):
         """Return the default bandwidth used by the kernel."""
         return self._bandwidth
 
+    @property
+    def dimension(self) -> int:
+        """Return the point dimension ``d`` of the ``d x d`` default bandwidth."""
+        return int(self._bandwidth.matrix.shape[0])
+
     def locality(
         self,
         point1: ndarray,

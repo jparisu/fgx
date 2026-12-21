@@ -153,3 +153,24 @@ def test_concrete_localities_match_their_scalar_locality(
     expected = [locality.locality(point, row) for row in references]
 
     assert np.allclose(locality.localities(point, references), expected)
+
+
+# ---------------------------------------------------------------------------
+# dimension
+# ---------------------------------------------------------------------------
+
+
+def test_dimension_of_a_generic_locality_is_unknown() -> None:
+    assert ConcreteLocality().dimension is None
+    assert UniformLocality().dimension is None
+    assert DeltaLocality().dimension is None
+
+
+def test_dimension_of_a_kernel_is_its_bandwidth_size() -> None:
+    kernel = GaussianKernel(Bandwidth.from_diagonal(np.ones(3)))
+
+    assert kernel.dimension == 3
+
+
+def test_dimension_of_a_one_dimensional_kernel_edge_case() -> None:
+    assert EpanechnikovKernel(Bandwidth.from_value(2.0)).dimension == 1

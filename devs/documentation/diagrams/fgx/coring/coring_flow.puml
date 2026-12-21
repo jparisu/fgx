@@ -3,35 +3,40 @@ title ExplanationContext.generate: from a locality name to an FGXplanation
 
 actor User
 participant "ExplanationContext" as Ctx
-participant "PredictionContext" as Pred
-participant "ConfigurationContext" as Conf
+participant "ExplanationConfiguration" as Conf
 participant "BaseConfiguration" as Base
-participant "LocalityContext" as Loc
+participant "LocalityConfiguration" as LocConf
 participant "Locality" as Kernel
 participant "FGXplanation" as Expl
 
 User -> Ctx : generate("kernel")
 
-Ctx -> Pred : predictions()
+Ctx -> Ctx : weights("kernel")
+opt first call for this locality
+    Ctx -> Conf : locality("kernel")
+    Conf --> Ctx : LocalityConfiguration
+    Ctx -> LocConf : locality
+    LocConf --> Ctx : Locality over S
+    Ctx -> Conf : grid_points(), reference_points()
+    Conf --> Ctx : studied coordinates
+    loop each grid point, or each dataset row
+        Ctx -> Kernel : localities(point, references)
+        Kernel --> Ctx : weights
+    end
+end
+
+Ctx -> Ctx : predictions()
 opt first call only
-    Pred -> Conf : get_grid_predictions()
+    Ctx -> Conf : get_grid_predictions()
     Conf -> Conf : build the Grid and\nthe virtual dataset
     Conf -> Base : predict(virtual rows)
     note right : calls the model
     Base --> Conf : predictions by class
-    Conf --> Pred : HyperPlane
+    Conf --> Ctx : HyperPlane
 end
-Pred --> Ctx : predictions (cached)
 
-Ctx -> Loc : diagonal_weights("kernel", predictions.grid())
-Loc -> Loc : registry.get("kernel")
-loop each grid point, or each dataset row
-    Loc -> Kernel : localities(point, references)
-    Kernel --> Loc : weights
-end
-Loc --> Ctx : HyperPlane on the same Grid
-
-Ctx -> Expl : new(predictions, localities)
+Ctx -> Expl : new(predictions, weights)
+note right : both on the same Grid
 Expl --> Ctx
 Ctx --> User : FGXplanation
 

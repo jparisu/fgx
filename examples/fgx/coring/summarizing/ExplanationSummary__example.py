@@ -3,7 +3,7 @@
 import pandas as pd
 
 from fgx.coring import ExplanationContext
-from fgx.coring.configuring import ConfigurationContext
+from fgx.coring.configuring import ExplanationConfiguration
 from fgx.coring.configuring.basing import RegressionBaseConfiguration
 from fgx.coring.configuring.featuring import NumericalFeatureConfiguration
 from fgx.coring.summarizing import ExplanationSummary
@@ -14,7 +14,7 @@ data = pd.DataFrame({"x": rng.normal(0.0, 1.0, 200), "z": rng.normal(0.0, 1.0, 2
 base = RegressionBaseConfiguration(lambda frame: (frame["x"] ** 2 + frame["z"]).to_numpy(), data)
 x = NumericalFeatureConfiguration("x", [-3.0, 0.0, 3.0])
 summary = ExplanationSummary(
-    ExplanationContext(ConfigurationContext(base, [x])).generate("kernel"), "x"
+    ExplanationContext(ExplanationConfiguration(base, [x])).generate("kernel"), "x"
 )
 
 print(summary.pdp_curve().y.round(2))  # the l-PDP

@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 
 from fgx.coring import ExplanationContext
-from fgx.coring.configuring import ConfigurationContext
+from fgx.coring.configuring import ExplanationConfiguration
 from fgx.coring.configuring.basing import ClassificationBaseConfiguration
 from fgx.coring.configuring.featuring import NumericalFeatureConfiguration
 from fgx.mathing.distributing import Distribution
@@ -13,7 +13,7 @@ from fgx.mathing.distributing import Distribution
 
 def test_full_coring_workflow_with_marginal_locality() -> None:
     dataset = pd.DataFrame({"x": [0.0, 1.0, 2.0], "y": [1.0, 3.0, 5.0]})
-    configuration_context = ConfigurationContext(
+    configuration_context = ExplanationConfiguration(
         base_configuration=ClassificationBaseConfiguration(
             model=lambda X: np.column_stack(
                 (
@@ -35,7 +35,7 @@ def test_full_coring_workflow_with_marginal_locality() -> None:
     distributions = class_explanation.distributions("weighted_histogram")
 
     assert explanation.predictions.shape() == (2, 3)
-    assert explanation.localities.shape() == (2, 3)
+    assert explanation.weights.shape() == (2, 3)
     assert point_explanation.predictions.shape() == (2,)
     assert class_explanation.predictions[1, 2] == 6.0
     assert distributions.shape() == (2,)
@@ -74,14 +74,18 @@ def _penguin_pipeline(dataset: pd.DataFrame):  # type: ignore[no-untyped-def]
 
 def test_string_feature_is_explained_through_a_one_hot_pipeline() -> None:
     from fgx.coring.configuring.featuring import CategoricalFeatureConfiguration
+    from fgx.coring.configuring.localiting import default_localities
     from fgx.coring.summarizing import ExplanationSummary
 
     dataset = _penguin_like_dataset()
     pipeline = _penguin_pipeline(dataset)
     base = ClassificationBaseConfiguration(pipeline.predict_proba, dataset)
-    configuration = CategoricalFeatureConfiguration.from_default(dataset, "island", smoothing=0.0)
+    configuration = CategoricalFeatureConfiguration.from_default(dataset, "island")
+    localities = default_localities(dataset, [configuration], smoothing=0.0)
 
-    explanation = ExplanationContext(ConfigurationContext(base, [configuration])).generate("kernel")
+    explanation = ExplanationContext(
+        ExplanationConfiguration(base, [configuration], localities)
+    ).generate("kernel")
 
     assert base.classes() == ["Adelie", "Chinstrap", "Gentoo"]
     curves = [
@@ -101,7 +105,7 @@ def test_numerical_feature_with_string_complement_columns_through_a_pipeline() -
     base = ClassificationBaseConfiguration(pipeline.predict_proba, dataset)
     configuration = NumericalFeatureConfiguration.from_default(dataset, "bill", n_points=25)
 
-    context = ExplanationContext(ConfigurationContext(base, [configuration]))
+    context = ExplanationContext(ExplanationConfiguration(base, [configuration]))
 
     for locality in ("uniform", "marginal", "kernel"):
         summary = ExplanationSummary(context.generate(locality), "bill", class_selector="Gentoo")
@@ -113,6 +117,9 @@ def test_numerical_feature_with_string_complement_columns_through_a_pipeline() -
 def test_mixed_cyclic_and_categorical_study_features_work_end_to_end() -> None:
     from fgx.coring.configuring.basing import RegressionBaseConfiguration
     from fgx.coring.configuring.featuring import CategoricalFeatureConfiguration
+    from fgx.coring.configuring.localiting import default_localities
+    from fgx.mathing.localiting import ProductLocality
+    from fgx.mathing.localiting.kerneling import CategoricalKernel, CyclicKernel
     from fgx.mathing.randoming import RandomGenerator
 
     rng = RandomGenerator(4).numpy
@@ -129,11 +136,14 @@ def test_mixed_cyclic_and_categorical_study_features_work_end_to_end() -> None:
         return np.cos(frame["month"].to_numpy(float)) + frame["temp"].to_numpy(float) - rain
 
     configurations = [
-        NumericalFeatureConfiguration("month", np.arange(1.0, 13.0), period=12),
-        CategoricalFeatureConfiguration.from_default(dataset, "weather", smoothing=0.2),
+        NumericalFeatureConfiguration("month", np.arange(1.0, 13.0)),
+        CategoricalFeatureConfiguration.from_default(dataset, "weather"),
     ]
+    localities = default_localities(dataset, configurations, periods={"month": 12}, smoothing=0.2)
     context = ExplanationContext(
-        ConfigurationContext(RegressionBaseConfiguration(model, dataset), configurations)
+        ExplanationConfiguration(
+            RegressionBaseConfiguration(model, dataset), configurations, localities
+        )
     )
 
     explanation = context.generate("kernel")
@@ -143,14 +153,16 @@ def test_mixed_cyclic_and_categorical_study_features_work_end_to_end() -> None:
     assert factor.shape() == (12, 3)
     assert np.all(factor._values > 0.0)
     assert explanation.distributions("kde").shape() == (12, 3)
-    marginal = np.asarray(context.generate("marginal").localities._values, dtype=float)
+    marginal = np.asarray(context.generate("marginal").weights._values, dtype=float)
     assert set(np.unique(marginal).tolist()) <= {0.0, 1.0}
     assert np.all(marginal.sum(axis=1) <= 1.0)
     months = dataset["month"].to_numpy(int) - 1
     weathers = configurations[1].encode(dataset["weather"]).astype(int)
     own = marginal[months, weathers, np.arange(120)]
     np.testing.assert_array_equal(own, np.ones(120))
-    assert context.locality_context.registry.get("kernel").bandwidth.matrix.shape == (2, 2)
+    kernel = context.configuration.locality("kernel").locality
+    assert isinstance(kernel, ProductLocality)
+    assert [type(factor) for factor in kernel.factors] == [CyclicKernel, CategoricalKernel]
     with pytest.raises(ValueError, match="single study-feature"):
         from fgx.coring.summarizing import ExplanationSummary
 

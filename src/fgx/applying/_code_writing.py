@@ -16,6 +16,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from fgx.applying._shared import (
+    KERNELS,
     RunPlan,
     TablePlan,
     builder_options,
@@ -52,12 +53,15 @@ def literal(value: Any) -> str:
     """Return Python source that evaluates to ``value``.
 
     Args:
-        value: ``None``, a boolean, a number, a string, or a list, tuple or
-            mapping of those.
+        value: ``None``, a boolean, a number, a string, a class (written by
+            its name, which the script imports), or a list, tuple or mapping of
+            those.
 
     Returns:
         The source text, with double-quoted strings.
     """
+    if isinstance(value, type):
+        return value.__name__
     if value is None or isinstance(value, (bool, int, float)):
         return repr(value)
     if isinstance(value, str):
@@ -101,13 +105,13 @@ def _imports(plan: RunPlan) -> list[str]:
     """Return the import lines the script needs."""
     table = plan.table
     names = {
-        "ConfigurationContext",
         "DatasetPipeline",
-        "ExplanationContext",
         "ExplanationGridPlot",
         "RandomGenerator",
         "SklearnModelBuilder",
     }
+    if plan.kernel != "gaussian":
+        names.add(KERNELS[plan.kernel].__name__)
     kind = "Classification" if table.problem_type == "classification" else "Regression"
     names.add(f"{kind}DatasetAsset")
     if plan.explain_rows is not None:
@@ -206,13 +210,12 @@ def _explained_rows_lines(plan: RunPlan) -> list[str]:
 
 def _plot_lines(plan: RunPlan) -> list[str]:
     """Return the lines that draw the explanations and write the figure."""
-    arguments = ["context", literal(list(plan.features)), *_keywords(plot_options(plan))]
+    arguments = ["base", literal(list(plan.features)), *_keywords(plot_options(plan))]
     export = [literal(plan.format), *_keywords(export_options(plan))]
     return [
         "",
         "# Explanations: one column per feature, one row per technique",
-        "context = ExplanationContext(ConfigurationContext(base))",
-        *_call("plot = ExplanationGridPlot", arguments),
+        *_call("plot = ExplanationGridPlot.from_default", arguments),
         f"Path({literal(plan.figure_path)}).write_bytes(plot.to_bytes({', '.join(export)}))",
         f'print("Saved", {literal(plan.figure_path)})',
     ]

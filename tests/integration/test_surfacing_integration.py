@@ -13,7 +13,7 @@ import pandas as pd  # noqa: E402
 import pytest  # noqa: E402
 
 from fgx.coring import ExplanationContext  # noqa: E402
-from fgx.coring.configuring import ConfigurationContext  # noqa: E402
+from fgx.coring.configuring import ExplanationConfiguration  # noqa: E402
 from fgx.coring.configuring.basing import RegressionBaseConfiguration  # noqa: E402
 from fgx.coring.configuring.featuring import NumericalFeatureConfiguration  # noqa: E402
 from fgx.explaining import FeatureDistributionSurfacePlot  # noqa: E402
@@ -28,7 +28,7 @@ def _context() -> ExplanationContext:
     def model(frame: pd.DataFrame) -> np.ndarray:
         return np.sin(frame["x1"].to_numpy(float)) + 0.3 * frame["x2"].to_numpy(float)
 
-    configuration = ConfigurationContext(
+    configuration = ExplanationConfiguration(
         RegressionBaseConfiguration(model=model, dataset=dataset),
         [NumericalFeatureConfiguration.from_default(dataset, "x1", n_bins=N_BINS)],
     )
@@ -37,7 +37,7 @@ def _context() -> ExplanationContext:
 
 @pytest.mark.parametrize("technique", ["PDP", "l-PDP", "m-PDP"])
 def test_surface_matplotlib_round_trip(technique: str, tmp_path: Path) -> None:
-    plot = FeatureDistributionSurfacePlot(_context(), "x1", technique=technique)
+    plot = FeatureDistributionSurfacePlot(_context(), technique=technique)
     path = tmp_path / f"surface_{technique}.png"
     plot.save(str(path))
     assert path.exists() and path.stat().st_size > 0
@@ -49,7 +49,7 @@ def test_surface_matplotlib_round_trip(technique: str, tmp_path: Path) -> None:
 def test_surface_plotly_structure(technique: str) -> None:
     pytest.importorskip("plotly")
     plot = FeatureDistributionSurfacePlot(
-        _context(), "x1", technique=technique, backend="plotly"
+        _context(), technique=technique, backend="plotly"
     ).render()
     figure = plot.canvas().fig()
     # mesh + outline per ridge, plus ground scatter, ground line, and the
@@ -65,7 +65,7 @@ def _gap_context() -> ExplanationContext:
         return np.sin(frame["x1"].to_numpy(float)) + 0.3 * frame["x2"].to_numpy(float)
 
     return ExplanationContext(
-        ConfigurationContext(RegressionBaseConfiguration(model=model, dataset=dataset))
+        ExplanationConfiguration(RegressionBaseConfiguration(model=model, dataset=dataset))
     )
 
 
@@ -75,7 +75,10 @@ def _gap_context() -> ExplanationContext:
 def test_surface_m_pdp_with_empty_bins_round_trip(backend: str) -> None:
     if backend == "plotly":
         pytest.importorskip("plotly")
-    plot = FeatureDistributionSurfacePlot(_gap_context(), "x1", technique="m-PDP", backend=backend)
+    base = _gap_context().configuration.base_configuration
+    plot = FeatureDistributionSurfacePlot.from_default(
+        base, "x1", technique="m-PDP", backend=backend
+    )
     data = plot.to_bytes("png" if backend == "matplotlib" else "html")
     assert len(data) > 0
     if backend == "matplotlib":

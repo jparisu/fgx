@@ -795,12 +795,13 @@
         const parts = { compare: [["PDP", c.pdp], ["m-PDP", c.mpdp], ["l-PDP", l.y]], summary: [["l-PDP", l.y], ["lower", l.lower], ["upper", l.upper], ["reliability", l.reliability]], bandwidth: data.factors.map((f) => [`factor ${f}`, c.lpdp[f].y]) }[mode];
         info.innerHTML = `x1 = ${short(c.x[k])} · ` + parts.map(([name, ys]) => `<b>${name}</b> ${short(ys[k])}`).join(" · ");
       });
-      const x1 = `x1 = NumericalFeatureConfiguration.from_default(data, "x1", n_points=60, bandwidth_factor=${mode === "bandwidth" ? "f" : state.factor})`;
+      const factor = mode === "bandwidth" ? "f" : state.factor;
       readout(out, [
         `data = SyntheticRegressionDatasetAsset("${state.scenario}", rng=0).feature_dataframe()`,
         "base = RegressionBaseConfiguration(toy_regression_model, data)",
-        x1,
-        "context = ExplanationContext(ConfigurationContext(base, [x1]))",
+        'x1 = NumericalFeatureConfiguration.from_default(data, "x1", n_points=60)',
+        `localities = default_localities(data, [x1], bandwidth_factor=${factor})`,
+        "context = ExplanationContext(ExplanationConfiguration(base, [x1], localities))",
         mode === "compare" ? 'ExplanationSummary(context.generate(locality), "x1").pdp_curve()  # locality: "uniform", "marginal", "kernel"' :
           mode === "summary" ? 'summary = ExplanationSummary(context.generate("kernel"), "x1"); summary.band("std", k=1.0); summary.reliability()' :
           `ExplanationSummary(context.generate("kernel"), "x1").pdp_curve()  # f: ${data.factors.join(", ")}`,
@@ -952,8 +953,9 @@
       place.innerHTML = shown.map((t) => `<figure><img src="${data.images[state.scenario][t]}" alt="${t} of x1"><figcaption>${t}</figcaption></figure>`).join("");
       readout(out, [
         `data = sample_scenario("${state.scenario}", n=300, rng=0)`,
-        "context = ExplanationContext(ConfigurationContext(base))",
-        ...shown.map((t) => `ExplanationGridPlot(context, "x1", ["${t}"], width=5.0)`),
+        'x1 = NumericalFeatureConfiguration.from_default(data, "x1")',
+        "context = ExplanationContext(ExplanationConfiguration(base, [x1]))",
+        ...shown.map((t) => `ExplanationGridPlot(context, ["${t}"], width=5.0)`),
       ]);
     }
     draw();

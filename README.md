@@ -34,8 +34,10 @@ dataset = fgx.BikeSharingDatasetAsset()
 builder = fgx.SklearnModelBuilder.from_preset("random_forest", "regression", rng=0)
 pipeline = fgx.DatasetPipeline(dataset, builder, test_size=1 / 3, rng=0).fit()
 
-context = fgx.ExplanationContext(fgx.ConfigurationContext(pipeline.base_configuration()))
-plot = fgx.ExplanationGridPlot(context, ["temp", "hum", "mnth"], cyclic_features={"mnth": 12})
+base = pipeline.base_configuration()
+plot = fgx.ExplanationGridPlot.from_default(
+    base, ["temp", "hum", "mnth"], cyclic_features={"mnth": 12}
+)
 plot.save("bike_sharing.png")
 ```
 
@@ -46,8 +48,7 @@ To explain your own fitted model, pass its prediction function and your DataFram
 
 ```python
 base = fgx.RegressionBaseConfiguration(model.predict, X)
-context = fgx.ExplanationContext(fgx.ConfigurationContext(base))
-fgx.ExplanationGridPlot(context, ["feature_a", "feature_b"]).save("my_model.png")
+fgx.ExplanationGridPlot.from_default(base, ["feature_a", "feature_b"]).save("my_model.png")
 ```
 
 For a classifier, line techniques such as PDP draw one class: the first by default,

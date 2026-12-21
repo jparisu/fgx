@@ -11,8 +11,12 @@ import numpy as np  # noqa: E402
 import pytest  # noqa: E402
 
 from fgx.coring import ExplanationContext  # noqa: E402
-from fgx.coring.configuring import ConfigurationContext  # noqa: E402
+from fgx.coring.configuring import ExplanationConfiguration  # noqa: E402
 from fgx.coring.configuring.featuring import NumericalFeatureConfiguration  # noqa: E402
+from fgx.coring.configuring.localiting import (  # noqa: E402
+    LocalityConfiguration,
+    default_localities,
+)
 from fgx.coring.summarizing import ExplanationSummary, FeatureKind  # noqa: E402
 from fgx.explaining.techniquing import (  # noqa: E402
     ComparisonTechnique,
@@ -29,8 +33,8 @@ from fgx.visualizing import MatplotlibCanvas  # noqa: E402
 
 
 def _single_feature_context(regression_context: ExplanationContext) -> ExplanationContext:
-    base = regression_context.configuration_context.base_configuration
-    single = ConfigurationContext(
+    base = regression_context.configuration.base_configuration
+    single = ExplanationConfiguration(
         base, [NumericalFeatureConfiguration.from_default(base.dataset, "x1", n_bins=8)]
     )
     return ExplanationContext(single)
@@ -352,18 +356,19 @@ def _island_context(smoothing: float) -> ExplanationContext:
         probability = np.where(codes == 0.0, 0.9, np.where(codes == 1.0, 0.4, 0.1))
         return np.column_stack([probability, 1.0 - probability])
 
-    context = ExplanationContext(
-        ConfigurationContext(
-            ClassificationBaseConfiguration(model=model, dataset=dataset, class_names=["A", "B"]),
-            [CategoricalFeatureConfiguration.from_default(dataset, "island")],
-        )
-    )
     kernel = CategoricalKernel(
         GaussianKernel(Bandwidth.from_value(1.0)), levels=[3], lambdas=[smoothing]
     )
-    context.locality_context.registry.remove("kernel")
-    context.locality_context.register("kernel", kernel)
-    return context
+    island = CategoricalFeatureConfiguration.from_default(dataset, "island")
+    localities = default_localities(dataset, [island])
+    localities["kernel"] = LocalityConfiguration(["island"], kernel)
+    return ExplanationContext(
+        ExplanationConfiguration(
+            ClassificationBaseConfiguration(model=model, dataset=dataset, class_names=["A", "B"]),
+            [island],
+            localities,
+        )
+    )
 
 
 def _island_source(context: ExplanationContext) -> SummarySource:
@@ -476,20 +481,28 @@ from fgx.visualizing import Color  # noqa: E402
 
 
 def _context_of(
-    dataset: pd.DataFrame, configuration: object, model: object, classes: list[str] | None = None
+    dataset: pd.DataFrame,
+    configuration: object,
+    model: object,
+    classes: list[str] | None = None,
+    **locality_options: object,
 ) -> ExplanationContext:
+    """Return a context with the default localities; ``locality_options`` shape them."""
     if classes is None:
         base = RegressionBaseConfiguration(model=model, dataset=dataset)  # type: ignore[arg-type]
     else:
         base = ClassificationBaseConfiguration(model=model, dataset=dataset, class_names=classes)  # type: ignore[arg-type]
-    return ExplanationContext(ConfigurationContext(base, [configuration]))  # type: ignore[list-item]
+    localities = default_localities(dataset, [configuration], **locality_options)  # type: ignore[list-item, arg-type]
+    return ExplanationContext(ExplanationConfiguration(base, [configuration], localities))  # type: ignore[list-item]
 
 
 def _month_context() -> ExplanationContext:
     months = np.tile(np.arange(1.0, 13.0), 5)
     dataset = pd.DataFrame({"mnth": months, "t": np.linspace(0.0, 1.0, months.size)})
-    configuration = NumericalFeatureConfiguration("mnth", np.arange(1.0, 13.0), period=12.0)
-    return _context_of(dataset, configuration, lambda frame: frame["mnth"].to_numpy(float))
+    configuration = NumericalFeatureConfiguration("mnth", np.arange(1.0, 13.0))
+    return _context_of(
+        dataset, configuration, lambda frame: frame["mnth"].to_numpy(float), periods={"mnth": 12}
+    )
 
 
 def _island_regression_context() -> ExplanationContext:
@@ -507,7 +520,7 @@ def _summary_source(context: ExplanationContext, feature: str) -> SummarySource:
     kind = (
         FeatureKind.CATEGORICAL
         if isinstance(
-            context.configuration_context.feature_configurations[0], CategoricalFeatureConfiguration
+            context.configuration.feature_configurations[0], CategoricalFeatureConfiguration
         )
         else FeatureKind.NUMERICAL
     )
@@ -703,13 +716,14 @@ def _gap_classification_context() -> ExplanationContext:
         p = 1.0 / (1.0 + np.exp(-(frame["x1"].to_numpy(float) - 2.5 + frame["x2"].to_numpy(float))))
         return np.column_stack([p, 1.0 - p])
 
-    configuration = NumericalFeatureConfiguration.from_default(dataset, "x1", n_points=51)
-    context = _context_of(dataset, configuration, model, ["pos", "neg"])
     from fgx.mathing.localiting.kerneling import Bandwidth, EpanechnikovKernel
 
-    context.locality_context.registry.remove("kernel")
-    context.locality_context.register("kernel", EpanechnikovKernel(Bandwidth.from_value(0.09)))
-    return context
+    configuration = NumericalFeatureConfiguration.from_default(dataset, "x1", n_points=51)
+    localities = default_localities(dataset, [configuration])
+    kernel = EpanechnikovKernel(Bandwidth.from_value(0.09))
+    localities["kernel"] = LocalityConfiguration(["x1"], kernel)
+    base = ClassificationBaseConfiguration(model=model, dataset=dataset, class_names=["pos", "neg"])
+    return ExplanationContext(ExplanationConfiguration(base, [configuration], localities))
 
 
 def _class_source(context: ExplanationContext) -> SummarySource:

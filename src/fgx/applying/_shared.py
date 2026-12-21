@@ -28,6 +28,13 @@ from pandas.api.types import is_bool_dtype, is_numeric_dtype
 
 from fgx.datasetting import DatasetAsset, DatasetMetadata, load_dataset
 from fgx.datasetting.dataset_catalog import dataset_class
+from fgx.mathing.localiting.kerneling import (
+    DegeneratedKernel,
+    EpanechnikovKernel,
+    NormalizedGaussianKernel,
+    TriangularKernel,
+    UniformKernel,
+)
 from fgx.mathing.randoming import RandomGenerator
 
 TASKS: tuple[str, ...] = ("auto", "regression", "classification")
@@ -70,6 +77,18 @@ MAX_EXPLAINED_CATEGORIES = 50
 
 DEFAULT_TABLE_NAME = "data.csv"
 """File name of an uploaded table when none is given."""
+
+KERNELS: Mapping[str, type[DegeneratedKernel]] = {
+    "gaussian": NormalizedGaussianKernel,
+    "epanechnikov": EpanechnikovKernel,
+    "triangular": TriangularKernel,
+    "uniform": UniformKernel,
+}
+"""Kernel of the l-PDP by its name in the command line and the web app.
+
+``"gaussian"`` is the paper's normalized Gaussian; the others are the
+bounded-support kernels.
+"""
 
 KERNEL_TECHNIQUES = frozenset({"l-PDP", "l-PDP-std", "all", "l-PDP-class"})
 """Techniques that draw the kernel-weighted l-PDP."""
@@ -284,13 +303,14 @@ def pipeline_options(test_size: float, missing: str) -> dict[str, Any]:
 
 
 def plot_options(plan: RunPlan) -> dict[str, Any]:
-    """Return the keyword arguments of ``ExplanationGridPlot`` besides the features.
+    """Return the keyword arguments of ``ExplanationGridPlot.from_default`` besides the features.
 
     Arguments equal to the plot defaults are left out, except ``techniques``
-    and ``grid_size``. When the figure mixes categorical and numerical
-    features, ``class-dist`` draws the class shares of each category instead of
-    its counts: the row shares one y range, on which the counts would flatten
-    the numerical densities (they peak at 1).
+    and ``grid_size``. The kernel is its class (see :data:`KERNELS`). When the
+    figure mixes categorical and numerical features, ``class-dist`` draws the
+    class shares of each category instead of its counts: the row shares one y
+    range, on which the counts would flatten the numerical densities (they peak
+    at 1).
 
     Args:
         plan: The run.
@@ -311,7 +331,7 @@ def plot_options(plan: RunPlan) -> dict[str, Any]:
         options["cyclic_features"] = plan.explained_cyclic
     options["grid_size"] = plan.grid_size
     optional = {
-        "kernel": (plan.kernel, "gaussian"),
+        "kernel": (KERNELS[plan.kernel], NormalizedGaussianKernel),
         "bandwidth_factor": (plan.bandwidth_factor, 1.0),
         "class_selector": (plan.class_name, None),
         "distribution": (plan.distribution, True),

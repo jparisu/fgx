@@ -14,6 +14,7 @@ import pytest
 from fgx.applying import _shared
 from fgx.datasetting import DatasetMetadata, PenguinsDatasetAsset, SyntheticRegressionDatasetAsset
 from fgx.explaining.techniquing import TechniqueRegistry
+from fgx.mathing.localiting.kerneling import UniformKernel
 from fgx.mathing.randoming import RandomGenerator
 
 TablePlanFactory = Callable[..., _shared.TablePlan]
@@ -214,7 +215,7 @@ def test_plot_options_leave_out_the_plot_defaults(run_plan: RunPlanFactory) -> N
     assert options["categorical_features"] == ["season"]
     assert options["categorical_smoothing"] == 0.1
     assert options["cyclic_features"] == {"mnth": 12.0}
-    assert (options["kernel"], options["bandwidth_factor"]) == ("uniform", 2.0)
+    assert (options["kernel"], options["bandwidth_factor"]) == (UniformKernel, 2.0)
     assert (options["class_selector"], options["distribution"]) == ("a", False)
 
 

@@ -9,11 +9,12 @@ from typing import Any
 from PIL import Image
 
 from fgx.coring import ExplanationContext
-from fgx.coring.configuring import ConfigurationContext
+from fgx.coring.configuring import ExplanationConfiguration
 from fgx.coring.configuring.basing import (
     ClassificationBaseConfiguration,
     RegressionBaseConfiguration,
 )
+from fgx.coring.configuring.featuring import NumericalFeatureConfiguration
 from fgx.datasetting.synthetic_scenarios import (
     sample_scenario,
     toy_classification_model,
@@ -43,9 +44,10 @@ def techniques() -> dict[str, Any]:
         classification = ClassificationBaseConfiguration(toy_classification_model, data)
         images[scenario] = {}
         for base, names in ((regression, REGRESSION), (classification, CLASSIFICATION)):
-            context = ExplanationContext(ConfigurationContext(base))
+            x1 = NumericalFeatureConfiguration.from_default(data, "x1")
+            context = ExplanationContext(ExplanationConfiguration(base, [x1]))
             for name in names:
-                plot = ExplanationGridPlot(context, "x1", [name], width=5.0)
+                plot = ExplanationGridPlot(context, [name], width=5.0)
                 images[scenario][name] = as_data_uri(plot.to_bytes())
                 plot.close()
     return {"scenarios": SCENARIOS, "techniques": REGRESSION + CLASSIFICATION, "images": images}

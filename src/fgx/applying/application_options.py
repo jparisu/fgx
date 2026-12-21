@@ -6,6 +6,7 @@ from typing import Any
 
 from fgx._version import __version__
 from fgx.applying._shared import (
+    KERNELS,
     ONE_CLASS_TECHNIQUES,
     PROBLEM_TYPES,
     TECHNIQUES,
@@ -14,7 +15,6 @@ from fgx.applying._shared import (
     model_label,
 )
 from fgx.applying.ApplicationConfiguration import ApplicationConfiguration
-from fgx.coring.configuring.featuring import NumericalFeatureConfiguration
 from fgx.datasetting import MODEL_PRESETS, dataset_metadata, dataset_names
 from fgx.datasetting.modeling import default_hyperparameters
 
@@ -57,7 +57,7 @@ def application_options() -> dict[str, Any]:
             ]
             for problem_type in PROBLEM_TYPES
         },
-        "kernels": list(NumericalFeatureConfiguration.KERNELS),
+        "kernels": list(KERNELS),
         "defaults": ApplicationConfiguration().to_mapping(),
     }
 

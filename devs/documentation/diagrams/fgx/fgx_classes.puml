@@ -44,21 +44,23 @@ package "fgx.validating" #EAF2FB {
 
 package "fgx.coring" #EAF7EA {
     class ExplanationContext {
+        +predictions() : HyperPlane
+        +weights(locality) : HyperPlane
         +generate(locality) : FGXplanation
     }
-    class ConfigurationContext {
+    class ExplanationConfiguration {
+        +locality(name) : LocalityConfiguration
         +virtual_dataframe()
         +get_grid() : Grid
         +get_grid_predictions() : HyperPlane
     }
-    class PredictionContext
-    class LocalityContext {
-        +register(name, locality)
-        +diagonal_weights(name) : HyperPlane
+    class LocalityConfiguration {
+        +study_features
+        +locality : Locality
     }
     class FGXplanation {
         +predictions : HyperPlane
-        +localities : HyperPlane
+        +weights : HyperPlane
     }
     class ExplanationSummary {
         +pdp_curve() / ice_curves()
@@ -126,13 +128,13 @@ package "fgx.utilizing" #F3EEF8 {
 }
 
 ' --- explaining
-ExplanationGridPlot --> ExplanationContext : source
+ExplanationGridPlot --> "1..*" ExplanationContext : one per feature
 ExplanationGridPlot --> TechniqueRegistry : resolves names
 ExplanationGridPlot --> GridBinding : layout
 ExplanationGridPlot --> FeatureDistributionBox : bottom row
 ExplanationGridPlot --> FigureBuilder : builds PanelGrid
 ExplanationGridPlot ..> ExplanationSummary : per cell
-FeatureDistributionSurfacePlot --> ExplanationContext : source
+FeatureDistributionSurfacePlot --> ExplanationContext : one feature
 TechniqueRegistry o-- Technique
 Technique <|-- Techniques
 Technique ..> ExplanationSummary : reads
@@ -142,8 +144,7 @@ TechniqueRegistry ..> GenericRegistry : instance of
 ' --- validating
 ValidationSuite o-- "1..*" ValidationConfiguration
 ValidationRunner ..> ValidationSuite : runs
-ValidationRunner ..> LocalityContext
-ValidationRunner ..> PredictionContext
+ValidationRunner ..> ExplanationConfiguration : virtual dataset
 ValidationRunner ..> Report : produces
 Report <|-- Reports
 ReportSet o-- "*" Report
@@ -151,16 +152,14 @@ ValidationConfiguration --> BaseConfiguration
 ValidationConfiguration --> Locality
 
 ' --- coring
-ExplanationContext *-- ConfigurationContext
-ExplanationContext *-- PredictionContext
-ExplanationContext *-- LocalityContext
+ExplanationContext *-- ExplanationConfiguration
 ExplanationContext ..> FGXplanation : creates
-ConfigurationContext *-- BaseConfiguration
-ConfigurationContext *-- "0..*" FeatureConfiguration
+ExplanationConfiguration *-- BaseConfiguration
+ExplanationConfiguration *-- "0..*" FeatureConfiguration
+ExplanationConfiguration *-- "0..*" LocalityConfiguration : by name
 BaseConfiguration <|-- BaseConfigs
 FeatureConfiguration <|-- FeatureConfigs
-LocalityContext o-- "uniform / kernel / marginal / custom" Locality
-LocalityContext ..> GenericRegistry
+LocalityConfiguration o-- "uniform / kernel / marginal / custom" Locality
 FGXplanation --> HyperPlane
 ExplanationSummary --> FGXplanation : aggregates
 HyperPlane --> Grid

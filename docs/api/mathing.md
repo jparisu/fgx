@@ -5,7 +5,7 @@ distributions, grids and the seeded random generator.
 Nothing in this package knows about models or plots.
 
 ```python
-from fgx.mathing.localiting import UniformLocality, silverman_bandwidth
+from fgx.mathing.localiting import ProductLocality, UniformLocality, silverman_bandwidth
 from fgx.mathing.localiting.kerneling import (
     Bandwidth,
     CategoricalKernel,
@@ -23,6 +23,8 @@ from fgx.mathing.randoming import RandomGenerator, set_seed
 ::: fgx.mathing.localiting.UniformLocality.UniformLocality
 
 ::: fgx.mathing.localiting.DeltaLocality.DeltaLocality
+
+::: fgx.mathing.localiting.ProductLocality.ProductLocality
 
 ::: fgx.mathing.localiting.silverman_bandwidth.silverman_bandwidth
 

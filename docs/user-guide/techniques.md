@@ -25,7 +25,8 @@ The [Method](../method.md) page gives the exact equations.
 
 ## Names you can pass
 
-Pass technique names to `ExplanationGridPlot(..., techniques=[...])`.
+Pass technique names to `ExplanationGridPlot(..., techniques=[...])`
+(or to `ExplanationGridPlot.from_default`).
 Names are case-sensitive; each one also has the aliases listed.
 
 | Name | Aliases | Draws |
@@ -51,10 +52,9 @@ from fgx.datasetting.synthetic_scenarios import toy_regression_model
 
 data = fgx.SyntheticRegressionDatasetAsset("correlation", rng=0).feature_dataframe()
 base = fgx.RegressionBaseConfiguration(toy_regression_model, data)
-context = fgx.ExplanationContext(fgx.ConfigurationContext(base))
 techniques = ["raw", "PDP", "m-PDP", "l-PDP-std", "all"]
-plot = fgx.ExplanationGridPlot(
-    context, "x1", techniques, rows="feature", cols="technique", column_titles=techniques
+plot = fgx.ExplanationGridPlot.from_default(
+    base, "x1", techniques=techniques, rows="feature", cols="technique", column_titles=techniques
 )
 plot.save("techniques.png")
 ```
@@ -125,12 +125,11 @@ from fgx.datasetting.synthetic_scenarios import toy_regression_model
 
 data = fgx.SyntheticRegressionDatasetAsset("correlation", rng=0).feature_dataframe()
 base = fgx.RegressionBaseConfiguration(toy_regression_model, data)
-context = fgx.ExplanationContext(fgx.ConfigurationContext(base))
 techniques = [
     ("PDP", {"show_ice": False, "show_band": True}),
     ("l-PDP", {"line_color": "black", "ice_color": "orange", "show_points": True}),
 ]
-fgx.ExplanationGridPlot(context, "x1", techniques=techniques).save("styled.png")
+fgx.ExplanationGridPlot.from_default(base, "x1", techniques=techniques).save("styled.png")
 ```
 
 Common parameters of `PDP`, `m-PDP`, `l-PDP` and `l-PDP-std`:
@@ -171,7 +170,7 @@ from fgx.datasetting.synthetic_scenarios import toy_regression_model
 data = fgx.SyntheticRegressionDatasetAsset("correlation", rng=0).feature_dataframe()
 base = fgx.RegressionBaseConfiguration(toy_regression_model, data)
 x1 = fgx.NumericalFeatureConfiguration("x1", np.linspace(-3.0, 3.0, 7))
-context = fgx.ExplanationContext(fgx.ConfigurationContext(base, [x1]))
+context = fgx.ExplanationContext(fgx.ExplanationConfiguration(base, [x1]))
 
 for locality in ("uniform", "marginal", "kernel"):
     summary = fgx.ExplanationSummary(context.generate(locality), "x1")

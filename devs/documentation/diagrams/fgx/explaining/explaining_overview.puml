@@ -14,9 +14,11 @@ title fgx.explaining — explanation figures (domain meets visualizing)
 package "fgx.explaining  (src/fgx/explaining/)" #EAF2FB {
 
     class ExplanationGridPlot {
-        +__init__(source, features, techniques,
+        +__init__(contexts, techniques,
           rows, cols, distribution…, backend,
-          localities, registry, …)
+          registry, …)
+        +{static} from_default(base, features,
+          cyclic_features, kernel, localities, …)
         +render() : ExplanationGridPlot
         +panel() : PanelGrid
         +save(path)
@@ -83,7 +85,8 @@ package "fgx.explaining  (src/fgx/explaining/)" #EAF2FB {
 
     package "surfacing/" {
         class FeatureDistributionSurfacePlot {
-            +__init__(source, feature, technique, backend, …)
+            +__init__(context, technique, backend, …)
+            +{static} from_default(base, feature, …)
             +render() / canvas() / save(path) / show()
         }
         class FeatureDistributionSurface {
@@ -131,7 +134,7 @@ RenderRequest --> SummarySource
 RenderRequest --> ExplanationSummary
 Technique ..> Plots : draws with
 
-ExplanationGridPlot --> ExplanationContext : source (one or many datasets)
+ExplanationGridPlot --> "1..*" ExplanationContext : one per feature and dataset
 ExplanationGridPlot --> GridBinding
 ExplanationGridPlot --> TechniqueRegistry
 ExplanationGridPlot --> FeatureDistributionBox
@@ -140,7 +143,7 @@ Builders ..> PanelGrid : build()
 ExplanationGridPlot ..> SummarySource : one per cell
 FeatureDistributionBox ..> Plots
 
-FeatureDistributionSurfacePlot --> ExplanationContext
+FeatureDistributionSurfacePlot --> ExplanationContext : one feature
 FeatureDistributionSurfacePlot --> FeatureDistributionSurface
 FeatureDistributionSurface ..> ExplanationSummary
 FeatureDistributionSurface ..> Surf3D
@@ -149,11 +152,12 @@ note right of ExplanationGridPlot
   <b>Render flow</b>
   1. Bind rows/cols to technique, feature or dataset.
   2. Build a PanelGrid (+ optional distribution row).
-  3. Per cell: derive a single-feature ExplanationContext,
+  3. Per cell: take the context of its (dataset, feature),
      generate the FGXplanation for the technique's
      locality, wrap it in ExplanationSummary,
      call Technique.render().
-  Caches per (dataset, feature, locality).
+  Caches per (dataset, feature, locality);
+  from_default builds one context per feature.
 end note
 
 @enduml

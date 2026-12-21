@@ -5,7 +5,7 @@ Most users only need `fgx.coring`, `fgx.explaining` and, for the bundled data an
 
 | Package | Role | Main entry points |
 |---------|------|-------------------|
-| [`fgx.coring`](coring.md) | Builds explanations from a model and a dataset. | `ConfigurationContext`, `ExplanationContext`, `ExplanationSummary` |
+| [`fgx.coring`](coring.md) | Builds explanations from a model and a dataset. | `ExplanationConfiguration`, `ExplanationContext`, `ExplanationSummary` |
 | [`fgx.explaining`](explaining.md) | Draws explanations. | `ExplanationGridPlot`, `TechniqueRegistry` |
 | [`fgx.datasetting`](datasetting.md) | Datasets, model presets and the training pipeline. | `DatasetPipeline`, `SklearnModelBuilder`, `load_dataset` |
 | [`fgx.mathing`](mathing.md) | Kernels, bandwidths, distributions, grids and random numbers. | `NormalizedGaussianKernel`, `Bandwidth`, `RandomGenerator` |
@@ -41,10 +41,10 @@ print(fgx.__version__)
 print(fgx.ExplanationGridPlot is ExplanationGridPlot)  # True: the same class
 ```
 
-They are `ExplanationContext`, `ConfigurationContext`, `FGXplanation`,
-the base and feature configurations, `ExplanationSummary`,
+They are `ExplanationContext`, `ExplanationConfiguration`, `FGXplanation`,
+the base, feature and locality configurations with `default_localities`, `ExplanationSummary`,
 `ExplanationGridPlot` and `FeatureDistributionSurfacePlot`,
-the localities and kernels with `Bandwidth`, `RandomGenerator` and `set_seed`,
+the localities and kernels with `ProductLocality` and `Bandwidth`, `RandomGenerator` and `set_seed`,
 the dataset assets, model builders and catalog functions with `DatasetPipeline`,
 and `run_application` with `ApplicationConfiguration`.
 `dir(fgx)` lists them.

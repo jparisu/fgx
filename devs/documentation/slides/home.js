@@ -50,33 +50,33 @@
       pages: ["src/coring/configuring/featuring/FeatureConfiguration"],
     },
     {
+      title: "Localities",
+      where: "coring.configuring.localiting · mathing.localiting",
+      text: "One <code>LocalityConfiguration</code> per name: how close a point of the studied features is to a real row, with a kernel or with bins. <code>default_localities</code> gives the three of PDP, m-PDP and l-PDP.",
+      pages: ["src/coring/configuring/localiting/LocalityConfiguration", "src/mathing/localiting"],
+    },
+    {
       title: "The grid",
       where: "coring.configuring",
-      text: "<code>ConfigurationContext</code> joins both into a virtual dataset: every reference row with every value to try. A <code>Grid</code> indexes it, one axis per feature plus <code>\"dataset_index\"</code>.",
-      pages: ["src/coring/configuring/ConfigurationContext", "src/mathing/dataholding/Grid"],
+      text: "<code>ExplanationConfiguration</code> joins the three into a virtual dataset: every reference row with every value to try. A <code>Grid</code> indexes it, one axis per feature plus <code>\"dataset_index\"</code>.",
+      pages: ["src/coring/configuring/ExplanationConfiguration", "src/mathing/dataholding/Grid"],
     },
     {
-      title: "Predictions",
+      title: "Predictions and weights",
       where: "coring",
-      text: "<code>PredictionContext</code> runs the model on the virtual dataset once and keeps the predictions as a <code>HyperPlane</code> over the grid.",
-      pages: ["src/coring/PredictionContext", "src/mathing/dataholding/HyperPlane"],
-    },
-    {
-      title: "Localities",
-      where: "coring · mathing.localiting",
-      text: "<code>LocalityContext</code> weighs every virtual point by how realistic it is: how close it stays to the real row, with a kernel or with bins.",
-      pages: ["src/coring/LocalityContext", "src/mathing/localiting"],
+      text: "<code>ExplanationContext</code> runs the model on the virtual dataset once and computes the weights of each locality, both as a <code>HyperPlane</code> over the grid.",
+      pages: ["src/coring/ExplanationContext", "src/mathing/dataholding/HyperPlane"],
     },
     {
       title: "Explanation",
       where: "coring · coring.summarizing",
-      text: "<code>ExplanationContext</code> holds the three contexts. <code>FGXplanation</code> bundles predictions and weights; <code>ExplanationSummary</code> turns them into series along a feature: weighted means and spreads.",
-      pages: ["src/coring/ExplanationContext", "src/coring/FGXplanation", "src/coring/summarizing/ExplanationSummary"],
+      text: "<code>FGXplanation</code> bundles the predictions and the weights of one locality; <code>ExplanationSummary</code> turns them into series along a feature: weighted means and spreads.",
+      pages: ["src/coring/FGXplanation", "src/coring/summarizing/ExplanationSummary"],
     },
     {
       title: "Figure",
       where: "explaining · visualizing",
-      text: "<code>ExplanationGridPlot</code> draws one row per technique (PDP, l-PDP, m-PDP, …) and one column per feature. The techniques live in <code>explaining.techniquing</code>; <code>visualizing</code> draws with matplotlib or plotly.",
+      text: "<code>ExplanationGridPlot</code> draws one row per technique (PDP, l-PDP, m-PDP, …) and one column per feature, from one context per feature; <code>from_default</code> builds them. The techniques live in <code>explaining.techniquing</code>; <code>visualizing</code> draws with matplotlib or plotly.",
       pages: ["src/explaining/ExplanationGridPlot", "src/explaining/techniquing", "src/visualizing"],
     },
   ];
@@ -101,12 +101,13 @@ dataset = fgx.BikeSharingDatasetAsset()
 builder = fgx.SklearnModelBuilder.from_preset("random_forest", "regression", rng=0)
 pipeline = fgx.DatasetPipeline(dataset, builder, test_size=1 / 3, rng=0).fit()
 
-# 2. Base configuration, then the contexts of steps 4 to 7
+# 2. Base configuration
 base = pipeline.base_configuration()
-context = fgx.ExplanationContext(fgx.ConfigurationContext(base))
 
-# 3. The features to study, and 8. the figure
-plot = fgx.ExplanationGridPlot(context, ["temp", "hum", "mnth"], cyclic_features={"mnth": 12})
+# 3 to 7. One explanation per feature, with the default localities, and 8. the figure
+plot = fgx.ExplanationGridPlot.from_default(
+    base, ["temp", "hum", "mnth"], cyclic_features={"mnth": 12}
+)
 plot.save("bike_sharing.png")`,
             { file: "README.md" }
           ),

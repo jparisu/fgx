@@ -11,7 +11,7 @@ participant "PanelGrid" as Grid
 participant "Technique" as Tech
 participant "FeatureDistributionBox" as Dist
 
-User -> Plot : ExplanationGridPlot(context, features, techniques, ...)
+User -> Plot : ExplanationGridPlot(contexts, techniques, ...)\nor ExplanationGridPlot.from_default(base, features, ...)
 User -> Plot : show() / save(path)
 
 Plot -> Binding : resolve row/col dimensions
@@ -25,7 +25,8 @@ loop each (row, col) cell
     Binding --> Plot : (technique, feature, dataset)
     Plot -> Registry : get(technique)
     Registry --> Plot : Technique
-    Plot -> Ctx : generate(technique.locality_name())  'cached'
+    Plot -> Ctx : generate(technique.locality_name())
+    note right : the context of the cell's\n(dataset, feature)
     Ctx --> Plot : FGXplanation
     Plot -> Summary : build(explanation, feature, class)
     Summary --> Plot : summary

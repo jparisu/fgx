@@ -37,11 +37,7 @@ from fgx.coring.configuring.featuring import (
     FeatureConfiguration,
     NumericalFeatureConfiguration,
 )
-from fgx.coring.FGXplanation import FGXplanation
-from fgx.coring.summarizing import FeatureKind
 from fgx.mathing.localiting import Locality
-from fgx.mathing.localiting.kerneling import DegeneratedKernel
-from fgx.mathing.localiting.marginalizing import MarginalLocality
 from fgx.utilizing.structuring import GenericRegistry
 from fgx.visualizing.elementing.canvasing import Canvas, MatplotlibCanvas, PlotlyCanvas
 
@@ -434,30 +430,13 @@ def _feature_localities(feature: str, localities: Mapping[Any, Any]) -> dict[str
 
 def _one_dimensional(locality: Locality, label: str) -> Locality:
     """Return ``locality`` when it is (or may be) defined over one dimension."""
-    dimension = locality_dimension(locality)
+    dimension = locality.dimension
     if dimension is not None and dimension != 1:
         raise ValueError(
             f"{label} is defined over {dimension} dimensions; every cell explains one "
             "feature, so localities must be one-dimensional"
         )
     return locality
-
-
-def locality_dimension(locality: Locality) -> int | None:
-    """Return the point dimension a locality is defined over, when it is known.
-
-    Args:
-        locality: Any locality.
-
-    Returns:
-        The dimension of a kernel's bandwidth or the number of marginal bin
-        dimensions; ``None`` for localities that accept any dimension.
-    """
-    if isinstance(locality, DegeneratedKernel):
-        return int(locality.bandwidth.matrix.shape[0])
-    if isinstance(locality, MarginalLocality):
-        return len(locality.bin_limits)
-    return None
 
 
 def resolve_panel_labels(panel_labels: bool | Sequence[str]) -> bool | list[str]:
@@ -603,37 +582,6 @@ def validate_technique_params(
             )
 
 
-def validate_features(
-    features: Sequence[str],
-    datasets: Mapping[str, ExplanationContext | None],
-    explanations: Mapping[str, FGXplanation] | None,
-) -> None:
-    """Raise when a feature is not a column of a dataset or a pre-generated axis.
-
-    Args:
-        features: Study-feature names.
-        datasets: Source contexts by dataset label (``None`` entries skipped).
-        explanations: Pre-generated explanations by technique, or ``None``.
-
-    Raises:
-        ValueError: If a feature is missing; the message lists the features.
-    """
-    for label, context in datasets.items():
-        if context is None:
-            continue
-        available = context.configuration_context.base_configuration.features()
-        missing = [feature for feature in features if feature not in available]
-        if missing:
-            raise ValueError(
-                f"feature(s) {missing} not in dataset {label!r}; features: {available}"
-            )
-    for name, explanation in (explanations or {}).items():
-        axes = explanation.predictions.grid().keys()
-        missing = [feature for feature in features if feature not in axes]
-        if missing:
-            raise ValueError(f"feature(s) {missing} not in the {name!r} explanation grid")
-
-
 def validate_class_selector(selector: object, classes: Sequence[str]) -> None:
     """Raise when ``selector`` does not name one of ``classes``.
 
@@ -702,21 +650,6 @@ def is_categorical_column(column: Series) -> bool:
     if isinstance(dtype, CategoricalDtype) or is_bool_dtype(dtype):
         return True
     return not is_numeric_dtype(dtype)
-
-
-def infer_feature_kind(values: np.ndarray) -> FeatureKind:
-    """Return the feature kind of grid values from their dtype.
-
-    Args:
-        values: Study-feature grid values.
-
-    Returns:
-        ``NUMERICAL`` for real numbers, ``CATEGORICAL`` otherwise.
-    """
-    array = np.asarray(values)
-    if np.issubdtype(array.dtype, np.number) and not np.issubdtype(array.dtype, np.bool_):
-        return FeatureKind.NUMERICAL
-    return FeatureKind.CATEGORICAL
 
 
 def observed_categories(values: ArrayLike) -> list[Any]:
@@ -878,35 +811,77 @@ def normalize_techniques(
     return names, params
 
 
-def normalize_source(
-    source: ExplanationContext | Mapping[str, Any],
-) -> tuple[dict[str, ExplanationContext | None], dict[str, FGXplanation] | None]:
-    """Return the datasets and pre-generated explanations of a grid-plot source.
+def normalize_contexts(
+    contexts: Any,
+) -> tuple[dict[str, dict[str, ExplanationContext]], list[str]]:
+    """Return the contexts of a grid plot by dataset label and feature, and the features.
 
     Args:
-        source: An ``ExplanationContext``, a mapping of dataset label to
-            ``ExplanationContext``, or a mapping of technique name to a
-            pre-generated ``FGXplanation``.
+        contexts: One :class:`ExplanationContext`, a sequence of them (one
+            dataset), or a mapping of dataset label to a context or a sequence
+            of contexts. Each context studies exactly one feature.
 
     Returns:
-        ``(contexts by dataset label, explanations by technique or None)``.
+        ``({label: {feature: context}}, features)``; the features are in the
+        order of the first dataset.
 
     Raises:
-        TypeError: If ``source`` or its values have another type.
-        ValueError: If ``source`` is an empty mapping.
+        TypeError: If ``contexts`` or an entry has another type.
+        ValueError: If there is no context, a context does not study exactly
+            one feature, a dataset explains a feature twice, or the datasets
+            explain different features.
     """
-    if isinstance(source, ExplanationContext):
-        return {DEFAULT_DATASET_LABEL: source}, None
-    if isinstance(source, Mapping):
-        if not source:
-            raise ValueError("source mapping must not be empty")
-        values = list(source.values())
-        if all(isinstance(value, FGXplanation) for value in values):
-            return {DEFAULT_DATASET_LABEL: None}, dict(source)
-        if all(isinstance(value, ExplanationContext) for value in values):
-            return dict(source), None
-        raise TypeError("source dict values must be ExplanationContext or FGXplanation")
-    raise TypeError("source must be an ExplanationContext or a mapping")
+    if isinstance(contexts, Mapping):
+        if not contexts:
+            raise ValueError("contexts mapping must not be empty")
+        datasets = {
+            str(label): _context_list(value, str(label)) for label, value in contexts.items()
+        }
+    else:
+        datasets = {DEFAULT_DATASET_LABEL: _context_list(contexts, DEFAULT_DATASET_LABEL)}
+    by_feature: dict[str, dict[str, ExplanationContext]] = {}
+    for label, entries in datasets.items():
+        features: dict[str, ExplanationContext] = {}
+        for context in entries:
+            studied = context.configuration.features_to_study()
+            if len(studied) != 1:
+                raise ValueError(
+                    "every context of a grid plot must study exactly one feature; a context of "
+                    f"dataset {label!r} studies {studied}"
+                )
+            if studied[0] in features:
+                raise ValueError(f"dataset {label!r} explains feature {studied[0]!r} twice")
+            features[studied[0]] = context
+        by_feature[label] = features
+    order = list(next(iter(by_feature.values())))
+    for label, features in by_feature.items():
+        if set(features) != set(order):
+            raise ValueError(
+                f"every dataset must explain the same features: dataset {label!r} explains "
+                f"{list(features)}, but {order} were expected"
+            )
+    return by_feature, order
+
+
+def _context_list(value: object, label: str) -> list[ExplanationContext]:
+    """Return the contexts of one dataset as a non-empty list."""
+    if isinstance(value, ExplanationContext):
+        return [value]
+    if isinstance(value, Sequence) and not isinstance(value, str):
+        entries = list(value)
+        if not entries:
+            raise ValueError(f"dataset {label!r} has no context")
+        for entry in entries:
+            if not isinstance(entry, ExplanationContext):
+                raise TypeError(
+                    f"dataset {label!r} must hold ExplanationContext objects, "
+                    f"got {type(entry).__name__}"
+                )
+        return entries
+    raise TypeError(
+        "contexts must be an ExplanationContext, a sequence of them, or a mapping of dataset "
+        f"label to them; got {type(value).__name__}"
+    )
 
 
 def dataframe_of(base: Any) -> DataFrame:
@@ -956,13 +931,8 @@ def build_feature_configuration(
     feature: str,
     categorical: bool,
     n_points: int | None = None,
-    period: float | None = None,
-    smoothing: float | None = None,
-    *,
-    kernel: str = "gaussian",
-    bandwidth_factor: float = 1.0,
 ) -> FeatureConfiguration:
-    """Return the default configuration of a feature the source does not configure.
+    """Return the default configuration of a feature given by name.
 
     A categorical feature studies its observed categories
     (:meth:`CategoricalFeatureConfiguration.from_default`); a numerical one an
@@ -974,107 +944,17 @@ def build_feature_configuration(
         feature: Feature name.
         categorical: Whether the feature is categorical.
         n_points: Number of numerical grid values (library default if ``None``).
-        period: Period of a cyclic numerical feature, or ``None``.
-        smoothing: Aitchison-Aitken ``lambda`` of a categorical feature
-            (library default if ``None``).
-        kernel: Base kernel of a numerical feature's l-PDP kernel.
-        bandwidth_factor: Factor applied to a numerical feature's Silverman
-            width.
 
     Returns:
         The feature configuration.
 
     Raises:
         ValueError: If the column is missing, has NaN values, or does not suit
-            the configuration (e.g. a non-numeric cyclic feature), if
-            ``smoothing`` exceeds ``(gamma - 1) / gamma``, or ``kernel`` or
-            ``bandwidth_factor`` is invalid.
+            the configuration (e.g. a non-numeric column studied as numerical).
     """
     if categorical:
-        if smoothing is None:
-            return CategoricalFeatureConfiguration.from_default(dataframe, feature)
-        return CategoricalFeatureConfiguration.from_default(dataframe, feature, smoothing=smoothing)
-    return NumericalFeatureConfiguration.from_default(
-        dataframe,
-        feature,
-        n_points=n_points,
-        period=period,
-        kernel=kernel,
-        bandwidth_factor=bandwidth_factor,
-    )
-
-
-def configured_feature(context: ExplanationContext, feature: str) -> FeatureConfiguration | None:
-    """Return the configuration a context gives ``feature``, if it studies it.
-
-    Args:
-        context: An explanation context.
-        feature: Feature name.
-
-    Returns:
-        The feature's configuration, or ``None`` when the context does not
-        study it.
-    """
-    for configuration in context.configuration_context.feature_configurations:
-        if configuration.study_feature == feature:
-            return configuration
-    return None
-
-
-def studies_only(context: ExplanationContext, feature: str) -> bool:
-    """Return whether ``context`` studies exactly the single feature ``feature``.
-
-    Args:
-        context: An explanation context.
-        feature: Feature name.
-
-    Returns:
-        ``True`` when the context's study set is ``[feature]``.
-    """
-    return context.configuration_context.features_to_study() == [feature]
-
-
-def copy_with_localities(
-    source: ExplanationContext, localities: Mapping[str, Locality]
-) -> ExplanationContext:
-    """Return a context like ``source`` with ``localities`` registered on top.
-
-    The copy shares the source's configuration and prediction context (so the
-    model is not called again) and starts from every locality registered on
-    the source, aliases included; ``localities`` then replace or add entries.
-    The source context is not modified.
-
-    Args:
-        source: The context to copy.
-        localities: Localities to register by name.
-
-    Returns:
-        The new context.
-    """
-    context = ExplanationContext(source.configuration_context)
-    context.prediction_context = source.prediction_context
-    registry = context.locality_context.registry
-    for name in registry.keys():
-        registry.remove(name)
-    source_registry = source.locality_context.registry
-    for name in source_registry.keys():
-        registry.register(name, source_registry.get(name), aliases=source_registry.aliases(name))
-    replace_localities(context, localities)
-    return context
-
-
-def replace_localities(context: ExplanationContext, localities: Mapping[str, Locality]) -> None:
-    """Register ``localities`` on ``context``, replacing entries of the same name.
-
-    Args:
-        context: The context to modify.
-        localities: Localities to register by name.
-    """
-    registry = context.locality_context.registry
-    for name, locality in localities.items():
-        if registry.contains(name):
-            registry.remove(name)
-        registry.register(name, locality)
+        return CategoricalFeatureConfiguration.from_default(dataframe, feature)
+    return NumericalFeatureConfiguration.from_default(dataframe, feature, n_points=n_points)
 
 
 def close_figure(canvas: Canvas) -> bool:
