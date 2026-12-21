@@ -470,7 +470,7 @@ def test_get_grid_predictions_does_not_warn_for_finite_or_non_numeric_output_edg
 
 def test_integer_column_labels_are_studied_through_their_string_names() -> None:
     from fgx.coring import ExplanationContext
-    from fgx.coring.summarizing import ExplanationSummary
+    from fgx.explaining.summarizing import ExplanationSummary1D
 
     dataset = pd.DataFrame(np.column_stack([np.linspace(0.0, 1.0, 10), np.ones(10)]))
     base = RegressionBaseConfiguration(model=lambda X: X[0].to_numpy(float) + X[1], dataset=dataset)
@@ -479,7 +479,7 @@ def test_integer_column_labels_are_studied_through_their_string_names() -> None:
     )
 
     virtual = context.virtual_dataframe()
-    summary = ExplanationSummary(ExplanationContext(context).generate("uniform"), "0")
+    summary = ExplanationSummary1D(ExplanationContext(context).generate("uniform"))
 
     assert list(virtual.columns) == [0, 1]
     assert virtual[0].tolist() == [0.0] * 10 + [1.0] * 10

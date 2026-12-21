@@ -16,7 +16,3 @@ FGX.page("src/coring/configuring/basing", {
 FGX.page("src/coring/configuring/featuring", {
   lead: "One feature to study: the values to try, how a locality reads them, and how close two of its values are (kernel, period for cyclic features, smoothing for categories).",
 });
-
-FGX.page("src/coring/summarizing", {
-  lead: "An explanation summed up along one studied feature, into the series a figure draws: the weighted curve, the ICE curves, a band around the curve and how much data backs each point.",
-});

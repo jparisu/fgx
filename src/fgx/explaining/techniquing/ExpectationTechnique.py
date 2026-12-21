@@ -6,7 +6,7 @@ from typing import Any
 
 import numpy as np
 
-from fgx.coring.summarizing import ExplanationSummary, FeatureKind
+from fgx.explaining.summarizing import ExplanationSummary1D, FeatureKind
 from fgx.explaining.techniquing._shared import (
     RenderRequest,
     as_list,
@@ -154,7 +154,7 @@ class ExpectationTechnique(Technique):
         self._render_mean(summary, x, canvas, backend, style)
         self._render_markers(summary, x, canvas, backend, style)
 
-    def _summary(self, request: RenderRequest) -> ExplanationSummary:
+    def _summary(self, request: RenderRequest) -> ExplanationSummary1D:
         if request.summary is not None:
             return request.summary
         if request.source is not None:
@@ -181,7 +181,7 @@ class ExpectationTechnique(Technique):
 
     @staticmethod
     def _render_band(
-        summary: ExplanationSummary,
+        summary: ExplanationSummary1D,
         x: np.ndarray,
         canvas: Canvas,
         backend: str,
@@ -200,7 +200,7 @@ class ExpectationTechnique(Technique):
 
     @staticmethod
     def _render_ice(
-        summary: ExplanationSummary,
+        summary: ExplanationSummary1D,
         x: np.ndarray,
         canvas: Canvas,
         backend: str,
@@ -246,7 +246,7 @@ class ExpectationTechnique(Technique):
 
     @staticmethod
     def _render_mean(
-        summary: ExplanationSummary,
+        summary: ExplanationSummary1D,
         x: np.ndarray,
         canvas: Canvas,
         backend: str,
@@ -278,7 +278,7 @@ class ExpectationTechnique(Technique):
 
     @staticmethod
     def _render_markers(
-        summary: ExplanationSummary,
+        summary: ExplanationSummary1D,
         x: np.ndarray,
         canvas: Canvas,
         backend: str,

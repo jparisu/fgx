@@ -430,7 +430,7 @@ def test_categorical_feature_forces_categorical_kind(
         distribution_reliability=True,
     )
     # x1 is numeric but declared categorical, so it studies its categories.
-    from fgx.coring.summarizing import FeatureKind
+    from fgx.explaining.summarizing import FeatureKind
 
     assert plot._feature_kind("dataset", "x1") is FeatureKind.CATEGORICAL
     plot.render()
@@ -689,7 +689,7 @@ from fgx.coring.configuring.featuring import (  # noqa: E402
 from fgx.coring.configuring.featuring import (  # noqa: E402
     NumericalFeatureConfiguration as _NumericalConfiguration,
 )
-from fgx.coring.summarizing import FeatureKind as _FeatureKind  # noqa: E402
+from fgx.explaining.summarizing import FeatureKind as _FeatureKind  # noqa: E402
 from fgx.mathing.localiting.kerneling import (  # noqa: E402
     Bandwidth as _Bandwidth,
 )

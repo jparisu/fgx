@@ -15,11 +15,11 @@ from fgx.coring.configuring import ExplanationConfiguration  # noqa: E402
 from fgx.coring.configuring.basing import RegressionBaseConfiguration  # noqa: E402
 from fgx.coring.configuring.featuring import NumericalFeatureConfiguration  # noqa: E402
 from fgx.coring.configuring.localiting import LocalityConfiguration  # noqa: E402
-from fgx.coring.summarizing import ExplanationSummary  # noqa: E402
 from fgx.explaining import (  # noqa: E402
     FeatureDistributionSurface,
     FeatureDistributionSurfacePlot,
 )
+from fgx.explaining.summarizing import ExplanationSummary1D  # noqa: E402
 from fgx.visualizing import MatplotlibCanvas, PlotlyCanvas  # noqa: E402
 
 N_BINS = 8
@@ -56,7 +56,7 @@ def test_surface_render_matplotlib_layer_counts() -> None:
     canvas = MatplotlibCanvas(axes)
     context = _context()
     explanation = context.generate("kernel")
-    summary = ExplanationSummary(explanation, "x1")
+    summary = ExplanationSummary1D(explanation)
     raw_x = context.configuration.base_configuration.dataset["x1"].to_numpy(float)
     raw_y = np.sin(raw_x)
 
@@ -75,7 +75,7 @@ def test_surface_render_plotly_trace_count() -> None:
     canvas = PlotlyCanvas(go.Figure())
     context = _context()
     explanation = context.generate("kernel")
-    summary = ExplanationSummary(explanation, "x1")
+    summary = ExplanationSummary1D(explanation)
     raw_x = context.configuration.base_configuration.dataset["x1"].to_numpy(float)
     raw_y = np.sin(raw_x)
 
@@ -92,7 +92,7 @@ def test_surface_render_respects_param_override() -> None:
     canvas = MatplotlibCanvas(axes)
     context = _context()
     explanation = context.generate("kernel")
-    summary = ExplanationSummary(explanation, "x1")
+    summary = ExplanationSummary1D(explanation)
     raw_x = context.configuration.base_configuration.dataset["x1"].to_numpy(float)
     raw_y = np.sin(raw_x)
 
@@ -109,7 +109,7 @@ def test_surface_wall_can_be_disabled() -> None:
     canvas = MatplotlibCanvas(axes)
     context = _context()
     explanation = context.generate("kernel")
-    summary = ExplanationSummary(explanation, "x1")
+    summary = ExplanationSummary1D(explanation)
     raw_x = context.configuration.base_configuration.dataset["x1"].to_numpy(float)
     raw_y = np.sin(raw_x)
 
@@ -128,7 +128,7 @@ def test_surface_render_rejects_unknown_backend() -> None:
     canvas = MatplotlibCanvas(axes)
     context = _context()
     explanation = context.generate("kernel")
-    summary = ExplanationSummary(explanation, "x1")
+    summary = ExplanationSummary1D(explanation)
     with pytest.raises(ValueError):
         FeatureDistributionSurface().render(
             explanation, summary, np.array([0.0]), np.array([0.0]), canvas, "svg"
@@ -195,7 +195,7 @@ def test_surface_caps_ridges_on_fine_grid() -> None:
     canvas = MatplotlibCanvas(axes)
     context = _fine_context(40)
     explanation = context.generate("kernel")
-    summary = ExplanationSummary(explanation, "x1")
+    summary = ExplanationSummary1D(explanation)
     raw_x = context.configuration.base_configuration.dataset["x1"].to_numpy(float)
     raw_y = np.sin(raw_x)
 
@@ -240,7 +240,7 @@ def _render(context: ExplanationContext, locality: str, n_ridges: int) -> Matplo
         )
     )
     explanation = single.generate(locality)
-    summary = ExplanationSummary(explanation, "x1")
+    summary = ExplanationSummary1D(explanation)
     raw_x = single.configuration.base_configuration.dataset["x1"].to_numpy(float)
     FeatureDistributionSurface().render(
         explanation,
@@ -281,7 +281,7 @@ def test_surface_with_no_supported_ridge_draws_ground_layers_only() -> None:
         )
     )
     explanation = single.generate("marginal")
-    summary = ExplanationSummary(explanation, "x1")
+    summary = ExplanationSummary1D(explanation)
     figure = matplotlib.pyplot.figure()
     canvas = MatplotlibCanvas(figure.add_subplot(projection="3d"))
     FeatureDistributionSurface().render(

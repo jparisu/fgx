@@ -56,7 +56,7 @@ DIMENSION_KINDS = ("technique", "feature", "dataset")
 """Coordinate kinds that rows and columns may bind to."""
 
 BAND_MODES = ("std", "minmax")
-"""Band modes of :meth:`ExplanationSummary.band`."""
+"""Band modes of :meth:`ExplanationSummary1D.band`."""
 
 # LaTeX text-font commands -> the matplotlib mathtext font command that draws them.
 _TEXT_FONT_COMMANDS = {

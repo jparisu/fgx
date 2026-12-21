@@ -314,8 +314,8 @@ wide = fgx.NormalizedGaussianKernel(fgx.Bandwidth.from_widths(np.array([100.0]))
 localities["very wide"] = fgx.LocalityConfiguration(["x1"], wide)
 context = fgx.ExplanationContext(fgx.ExplanationConfiguration(base, [x1], localities))
 
-wide = fgx.ExplanationSummary(context.generate("very wide"), "x1").pdp_curve().y
-pdp = fgx.ExplanationSummary(context.generate("uniform"), "x1").pdp_curve().y
+wide = fgx.ExplanationSummary1D(context.generate("very wide")).pdp_curve().y
+pdp = fgx.ExplanationSummary1D(context.generate("uniform")).pdp_curve().y
 print(np.abs(wide - pdp).max() < 0.01)  # True: a very wide kernel gives the PDP
 ```
 

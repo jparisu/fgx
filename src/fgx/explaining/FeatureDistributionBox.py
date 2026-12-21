@@ -7,7 +7,6 @@ from typing import Any
 
 import numpy as np
 
-from fgx.coring.summarizing import FeatureKind
 from fgx.explaining._shared import (
     bar_edges,
     category_positions,
@@ -15,6 +14,7 @@ from fgx.explaining._shared import (
     observed_categories,
     validate_choice,
 )
+from fgx.explaining.summarizing import FeatureKind
 from fgx.explaining.techniquing._shared import merge_params, render_plotter
 from fgx.mathing.distributing.sampling import KDEDistribution
 from fgx.mathing.localiting.kerneling import Bandwidth, DegeneratedKernel, GaussianKernel

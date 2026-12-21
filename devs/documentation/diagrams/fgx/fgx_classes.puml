@@ -27,6 +27,14 @@ package "fgx.explaining" #EAF2FB {
     class "PDP · l-PDP · l-PDP-std · m-PDP\nall · raw · class-dist · class-violin\nclass-box · PDP-class · l-PDP-class" as Techniques <<family>>
     class TechniqueRegistry <<instance>>
     class GridBinding
+    class ExplanationSummary {
+        +pdp() / ice() / band()
+        +normalization_factor() / reliability()
+    }
+    class ExplanationSummary1D {
+        +pdp_curve() / ice_curves()
+        +band() / reliability()
+    }
 }
 
 package "fgx.validating" #EAF2FB {
@@ -61,10 +69,6 @@ package "fgx.coring" #EAF7EA {
     class FGXplanation {
         +predictions : HyperPlane
         +weights : HyperPlane
-    }
-    class ExplanationSummary {
-        +pdp_curve() / ice_curves()
-        +band() / reliability()
     }
     abstract class BaseConfiguration {
         +model
@@ -133,11 +137,12 @@ ExplanationGridPlot --> TechniqueRegistry : resolves names
 ExplanationGridPlot --> GridBinding : layout
 ExplanationGridPlot --> FeatureDistributionBox : bottom row
 ExplanationGridPlot --> FigureBuilder : builds PanelGrid
-ExplanationGridPlot ..> ExplanationSummary : per cell
+ExplanationGridPlot ..> ExplanationSummary1D : per cell
 FeatureDistributionSurfacePlot --> ExplanationContext : one feature
 TechniqueRegistry o-- Technique
 Technique <|-- Techniques
-Technique ..> ExplanationSummary : reads
+Technique ..> ExplanationSummary1D : reads
+ExplanationSummary1D *-- ExplanationSummary : wraps
 Technique ..> Plotters : draws with
 TechniqueRegistry ..> GenericRegistry : instance of
 

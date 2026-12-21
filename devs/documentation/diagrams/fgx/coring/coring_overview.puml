@@ -90,23 +90,6 @@ package "fgx.coring  (src/fgx/coring/)" #EAF7EA {
             }
         }
     }
-
-    package "summarizing/" {
-        class ExplanationSummary {
-            +feature_values() : ndarray
-            +feature_kind() : FeatureKind
-            +pdp_curve() : Curve
-            +ice_curves() : ICEBundle
-            +normalization_factor() : ndarray
-            +reliability() : ndarray
-            +band(mode, k) : Band
-        }
-        enum FeatureKind {
-            NUMERICAL
-            CATEGORICAL
-        }
-        class "Curve · ICEBundle · Band" as SeriesValues <<frozen dataclass, _shared.py>>
-    }
 }
 
 package "fgx.mathing" #FFF6E5 {
@@ -135,10 +118,6 @@ FeatureConfiguration <|-- CategoricalFeatureConfiguration
 FGXplanation --> "2" HyperPlane : same Grid
 HyperPlane --> Grid
 FGXplanation ..> WeightedDists : distributions()
-
-ExplanationSummary --> FGXplanation : aggregates one study feature
-ExplanationSummary --> FeatureKind
-ExplanationSummary ..> SeriesValues : returns
 
 note right of ExplanationConfiguration
   <b>Virtual dataset</b>

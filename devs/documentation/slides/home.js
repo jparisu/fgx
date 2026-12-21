@@ -69,9 +69,9 @@
     },
     {
       title: "Explanation",
-      where: "coring · coring.summarizing",
-      text: "<code>FGXplanation</code> bundles the predictions and the weights of one locality; <code>ExplanationSummary</code> turns them into series along a feature: weighted means and spreads.",
-      pages: ["src/coring/FGXplanation", "src/coring/summarizing/ExplanationSummary"],
+      where: "coring · explaining.summarizing",
+      text: "<code>FGXplanation</code> bundles the predictions and the weights of one locality; <code>ExplanationSummary</code> turns them into weighted means and spreads over the studied features, and <code>ExplanationSummary1D</code> into the curves of one feature.",
+      pages: ["src/coring/FGXplanation", "src/explaining/summarizing/ExplanationSummary", "src/explaining/summarizing/ExplanationSummary1D"],
     },
     {
       title: "Figure",

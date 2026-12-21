@@ -748,7 +748,8 @@
   /**
    * The toy model on the four synthetic datasets of the paper. mode "compare": PDP, m-PDP and
    * l-PDP; "summary": the l-PDP with one standard deviation and its reliability; "bandwidth":
-   * the l-PDP for three bandwidth factors.
+   * the l-PDP for three bandwidth factors. The "summary" view also draws the figure of
+   * fgx.explaining.summarizing, whose data holds only the l-PDP cases.
    */
   function coring(container, data, preset, mode) {
     const NAMES = { uniform: "uniform x2", non_uniform_x2: "non-uniform x2", non_uniform_x1: "non-uniform x1", correlation: "correlated x1 and x2" };
@@ -802,9 +803,9 @@
         'x1 = NumericalFeatureConfiguration.from_default(data, "x1", n_points=60)',
         `localities = default_localities(data, [x1], bandwidth_factor=${factor})`,
         "context = ExplanationContext(ExplanationConfiguration(base, [x1], localities))",
-        mode === "compare" ? 'ExplanationSummary(context.generate(locality), "x1").pdp_curve()  # locality: "uniform", "marginal", "kernel"' :
-          mode === "summary" ? 'summary = ExplanationSummary(context.generate("kernel"), "x1"); summary.band("std", k=1.0); summary.reliability()' :
-          `ExplanationSummary(context.generate("kernel"), "x1").pdp_curve()  # f: ${data.factors.join(", ")}`,
+        mode === "compare" ? 'ExplanationSummary1D(context.generate(locality)).pdp_curve()  # locality: "uniform", "marginal", "kernel"' :
+          mode === "summary" ? 'summary = ExplanationSummary1D(context.generate("kernel")); summary.band("std", k=1.0); summary.reliability()' :
+          `ExplanationSummary1D(context.generate("kernel")).pdp_curve()  # f: ${data.factors.join(", ")}`,
       ]);
       info.innerHTML = "";
     }
@@ -1002,6 +1003,7 @@
   view("src/mathing/randoming", "pairs", randomingPairs);
   view("src/utilizing/imaging", "tolerance", imagingTolerance);
   for (const mode of ["compare", "summary", "bandwidth"]) view("src/coring", mode, (c, d, s) => coring(c, d, s, mode));
+  view("src/explaining/summarizing", "summary", (c, d, s) => coring(c, d, s, "summary"));
   view("src/validating", "compare", validatingCompare);
   for (const mode of ["one", "compare"]) view("src/explaining", mode, (c, d, s) => explaining(c, d, s, mode));
   view("src/applying", "run", applyingRun);

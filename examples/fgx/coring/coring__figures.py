@@ -11,9 +11,9 @@ from fgx.coring.configuring import ExplanationConfiguration
 from fgx.coring.configuring.basing import RegressionBaseConfiguration
 from fgx.coring.configuring.featuring import NumericalFeatureConfiguration
 from fgx.coring.configuring.localiting import default_localities
-from fgx.coring.summarizing import ExplanationSummary
 from fgx.datasetting import SyntheticRegressionDatasetAsset
 from fgx.datasetting.synthetic_scenarios import SCENARIOS, toy_regression_model
+from fgx.explaining.summarizing import ExplanationSummary1D
 
 FACTORS = [0.5, 1.0, 2.0]  # bandwidth factors of the l-PDP kernel
 POINTS = 60  # grid values of x1
@@ -27,13 +27,13 @@ def rounded(values: Any) -> list[float]:
 
 def summary(
     base: RegressionBaseConfiguration, data: Any, factor: float, locality: str
-) -> ExplanationSummary:
+) -> ExplanationSummary1D:
     """The summary of x1 for one locality and one bandwidth factor."""
     x1 = NumericalFeatureConfiguration.from_default(data, "x1", n_points=POINTS)
     localities = default_localities(data, [x1], bandwidth_factor=factor)
     configuration = ExplanationConfiguration(base, [x1], localities)
     explanation = ExplanationContext(configuration).generate(locality)
-    return ExplanationSummary(explanation, "x1")
+    return ExplanationSummary1D(explanation)
 
 
 def scenarios() -> dict[str, Any]:
@@ -69,6 +69,5 @@ FIGURE = scenarios
 PAGES = {
     "": ("compare", {}),
     "ExplanationContext": ("compare", {}),
-    "summarizing/ExplanationSummary": ("summary", {}),
     "configuring/featuring/NumericalFeatureConfiguration": ("bandwidth", {}),
 }

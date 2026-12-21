@@ -77,7 +77,7 @@ def test_render_accepts_pdf_kernel_param() -> None:
 # Categories, normalization-factor (K) units and NaN safety
 # ---------------------------------------------------------------------------
 
-from fgx.coring.summarizing import FeatureKind  # noqa: E402
+from fgx.explaining.summarizing import FeatureKind  # noqa: E402
 
 
 def _canvas() -> MatplotlibCanvas:

@@ -1,4 +1,4 @@
-"""Immutable value objects for explanation-derived plottable series."""
+"""Value objects of the summaries, and the name of the dataset axis."""
 
 from __future__ import annotations
 
@@ -6,6 +6,9 @@ from dataclasses import dataclass
 from enum import Enum
 
 import numpy as np
+
+DATASET_AXIS_KEY = "dataset_index"
+"""Key of the dataset axis, the last axis of every explanation grid."""
 
 
 class FeatureKind(Enum):

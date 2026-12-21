@@ -6,7 +6,7 @@ from fgx.coring import ExplanationContext
 from fgx.coring.configuring import ExplanationConfiguration
 from fgx.coring.configuring.basing import RegressionBaseConfiguration
 from fgx.coring.configuring.featuring import NumericalFeatureConfiguration
-from fgx.coring.summarizing import ExplanationSummary
+from fgx.explaining.summarizing import ExplanationSummary1D
 from fgx.mathing.randoming import RandomGenerator
 
 # Correlated features: x2 follows x1, so "x1 high with x2 low" never happens in the data.
@@ -25,5 +25,5 @@ x1_values = NumericalFeatureConfiguration("x1", [0.1, 0.5, 0.9])
 context = ExplanationContext(ExplanationConfiguration(base, [x1_values]))
 
 for locality in ("uniform", "marginal", "kernel"):  # PDP, m-PDP, l-PDP
-    curve = ExplanationSummary(context.generate(locality), "x1").pdp_curve()
+    curve = ExplanationSummary1D(context.generate(locality)).pdp_curve()
     print(f"{locality:9}", curve.y.round(3))

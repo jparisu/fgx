@@ -7,8 +7,8 @@ from typing import Any
 import numpy as np
 
 from fgx.coring.FGXplanation import FGXplanation
-from fgx.coring.summarizing import ExplanationSummary
 from fgx.explaining._shared import finite_max
+from fgx.explaining.summarizing import ExplanationSummary1D
 from fgx.explaining.techniquing._shared import merge_params, render_plotter
 from fgx.mathing.dataholding import Grid, HyperPlane
 from fgx.mathing.distributing.Distribution import Distribution
@@ -75,7 +75,7 @@ class FeatureDistributionSurface:
     def render(
         self,
         explanation: FGXplanation,
-        summary: ExplanationSummary,
+        summary: ExplanationSummary1D,
         raw_x: np.ndarray,
         raw_y: np.ndarray,
         canvas: Canvas,

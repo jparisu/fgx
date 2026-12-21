@@ -3,9 +3,14 @@
 Draws explanations. [`ExplanationGridPlot`][fgx.explaining.ExplanationGridPlot.ExplanationGridPlot]
 is the main entry point: one cell per technique and feature, plus a distribution row.
 Techniques are looked up by name in a registry, so you can add your own.
+[`ExplanationSummary`][fgx.explaining.summarizing.ExplanationSummary.ExplanationSummary]
+computes the statistics the plots draw, over any number of studied features;
+[`ExplanationSummary1D`][fgx.explaining.summarizing.ExplanationSummary1D.ExplanationSummary1D]
+gives them as curves along one feature.
 
 ```python
 from fgx.explaining import ExplanationGridPlot, Technique, TechniqueRegistry
+from fgx.explaining.summarizing import ExplanationSummary, ExplanationSummary1D
 ```
 
 ## Grid plot
@@ -59,6 +64,20 @@ from fgx.explaining import ExplanationGridPlot, Technique, TechniqueRegistry
 ::: fgx.explaining.binding.FeatureDimension.FeatureDimension
 
 ::: fgx.explaining.binding.DatasetDimension.DatasetDimension
+
+## Summaries
+
+::: fgx.explaining.summarizing.ExplanationSummary.ExplanationSummary
+
+::: fgx.explaining.summarizing.ExplanationSummary1D.ExplanationSummary1D
+
+::: fgx.explaining.summarizing.Curve
+
+::: fgx.explaining.summarizing.ICEBundle
+
+::: fgx.explaining.summarizing.Band
+
+::: fgx.explaining.summarizing.FeatureKind
 
 ## 3D distribution surface
 

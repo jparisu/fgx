@@ -17,7 +17,7 @@ from fgx.coring.configuring.localiting import (  # noqa: E402
     LocalityConfiguration,
     default_localities,
 )
-from fgx.coring.summarizing import ExplanationSummary, FeatureKind  # noqa: E402
+from fgx.explaining.summarizing import ExplanationSummary1D, FeatureKind  # noqa: E402
 from fgx.explaining.techniquing import (  # noqa: E402
     ComparisonTechnique,
     LocalPDPTechnique,
@@ -41,8 +41,8 @@ def _single_feature_context(regression_context: ExplanationContext) -> Explanati
 
 
 def _source(context: ExplanationContext) -> SummarySource:
-    def summary_fn(locality: str, class_selector: str | int | None) -> ExplanationSummary:
-        return ExplanationSummary(context.generate(locality), "x1", class_selector)
+    def summary_fn(locality: str, class_selector: str | int | None) -> ExplanationSummary1D:
+        return ExplanationSummary1D(context.generate(locality), class_selector)
 
     return SummarySource(summary_fn, list)
 
@@ -221,7 +221,7 @@ def test_feature_kind_enum_available() -> None:
 # ClassDistributionTechnique (class-violin / class-box)
 # ---------------------------------------------------------------------------
 
-from fgx.coring.summarizing import FeatureKind as _FeatureKind  # noqa: E402
+from fgx.explaining.summarizing import FeatureKind as _FeatureKind  # noqa: E402
 from fgx.explaining.techniquing import ClassDistributionTechnique  # noqa: E402
 
 _FEATURE = np.array([0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0])
@@ -372,8 +372,8 @@ def _island_context(smoothing: float) -> ExplanationContext:
 
 
 def _island_source(context: ExplanationContext) -> SummarySource:
-    def summary_fn(locality: str, class_selector: str | int | None) -> ExplanationSummary:
-        return ExplanationSummary(context.generate(locality), "island", class_selector)
+    def summary_fn(locality: str, class_selector: str | int | None) -> ExplanationSummary1D:
+        return ExplanationSummary1D(context.generate(locality), class_selector)
 
     return SummarySource(summary_fn, lambda: ["A", "B"])
 
@@ -525,8 +525,8 @@ def _summary_source(context: ExplanationContext, feature: str) -> SummarySource:
         else FeatureKind.NUMERICAL
     )
 
-    def summary_fn(locality: str, class_selector: str | int | None) -> ExplanationSummary:
-        return ExplanationSummary(context.generate(locality), feature, class_selector, kind)
+    def summary_fn(locality: str, class_selector: str | int | None) -> ExplanationSummary1D:
+        return ExplanationSummary1D(context.generate(locality), class_selector, kind)
 
     return SummarySource(summary_fn, list)
 
@@ -556,7 +556,7 @@ def test_feature_positions_rejects_non_numeric_numerical_summary() -> None:
         CategoricalFeatureConfiguration.from_default(dataset, "g"),
         lambda frame: frame["t"].to_numpy(float),
     )
-    summary = ExplanationSummary(context.generate("uniform"), "g", None, FeatureKind.NUMERICAL)
+    summary = ExplanationSummary1D(context.generate("uniform"), None, FeatureKind.NUMERICAL)
     with pytest.raises(ValueError):
         feature_positions(summary)
 
@@ -727,8 +727,8 @@ def _gap_classification_context() -> ExplanationContext:
 
 
 def _class_source(context: ExplanationContext) -> SummarySource:
-    def summary_fn(locality: str, class_selector: str | int | None) -> ExplanationSummary:
-        return ExplanationSummary(context.generate(locality), "x1", class_selector)
+    def summary_fn(locality: str, class_selector: str | int | None) -> ExplanationSummary1D:
+        return ExplanationSummary1D(context.generate(locality), class_selector)
 
     return SummarySource(summary_fn, lambda: ["pos", "neg"])
 
@@ -834,7 +834,7 @@ def test_custom_technique_draws_one_class_only_when_it_says_so_edge_case() -> No
 
 
 def _regression_source() -> SummarySource:
-    def summary_fn(locality: str, class_selector: str | int | None) -> ExplanationSummary:
+    def summary_fn(locality: str, class_selector: str | int | None) -> ExplanationSummary1D:
         raise AssertionError("a regression source has no class summary")
 
     return SummarySource(summary_fn, list)

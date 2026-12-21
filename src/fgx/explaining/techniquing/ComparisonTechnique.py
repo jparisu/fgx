@@ -6,7 +6,7 @@ from typing import Any
 
 import numpy as np
 
-from fgx.coring.summarizing import ExplanationSummary, FeatureKind
+from fgx.explaining.summarizing import ExplanationSummary1D, FeatureKind
 from fgx.explaining.techniquing._shared import (
     RenderRequest,
     as_list,
@@ -126,7 +126,7 @@ class ComparisonTechnique(Technique):
 
     @staticmethod
     def _mean_plotter(
-        summary: ExplanationSummary, locality: str, color: Color, style: dict[str, Any]
+        summary: ExplanationSummary1D, locality: str, color: Color, style: dict[str, Any]
     ) -> LinePlot | WeightedLinePlot | SegmentedLine:
         """Return the plotter of one locality's mean curve."""
         x = feature_positions(summary)
@@ -155,7 +155,7 @@ class ComparisonTechnique(Technique):
 
     @staticmethod
     def _render_markers(
-        summary: ExplanationSummary,
+        summary: ExplanationSummary1D,
         locality: str,
         color: Color,
         style: dict[str, Any],

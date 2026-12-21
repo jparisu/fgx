@@ -6,8 +6,8 @@ from typing import Any
 
 import numpy as np
 
-from fgx.coring.summarizing import ExplanationSummary, FeatureKind
 from fgx.explaining._shared import finite_max
+from fgx.explaining.summarizing import ExplanationSummary1D, FeatureKind
 from fgx.explaining.techniquing._shared import (
     TWO_CLASSES_NEEDED,
     RenderRequest,
@@ -163,7 +163,7 @@ class StackedClassificationTechnique(Technique):
 
     def _render_boundary_std(
         self,
-        summaries: list[ExplanationSummary],
+        summaries: list[ExplanationSummary1D],
         x: np.ndarray,
         colors: list[Color],
         scale: np.ndarray | None,

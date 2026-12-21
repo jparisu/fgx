@@ -8,8 +8,8 @@ from typing import Any
 
 import numpy as np
 
-from fgx.coring.summarizing import ExplanationSummary, FeatureKind
 from fgx.explaining._shared import category_positions, observed_categories
+from fgx.explaining.summarizing import ExplanationSummary1D, FeatureKind
 from fgx.visualizing import Color, ScatterParameter, ScatterPlot
 from fgx.visualizing.elementing import DataPlotter
 from fgx.visualizing.elementing.canvasing import Canvas, MatplotlibCanvas, PlotlyCanvas
@@ -32,13 +32,15 @@ class SummarySource:
 
     def __init__(
         self,
-        summary_fn: Callable[[str, str | int | None], ExplanationSummary],
+        summary_fn: Callable[[str, str | int | None], ExplanationSummary1D],
         classes_fn: Callable[[], list[str]],
     ) -> None:
         self._summary_fn = summary_fn
         self._classes_fn = classes_fn
 
-    def summary(self, locality: str, class_selector: str | int | None = None) -> ExplanationSummary:
+    def summary(
+        self, locality: str, class_selector: str | int | None = None
+    ) -> ExplanationSummary1D:
         """Return the summary for a locality (and optional class)."""
         return self._summary_fn(locality, class_selector)
 
@@ -71,7 +73,7 @@ class RenderRequest:
             observed values (sorted when comparable).
     """
 
-    summary: ExplanationSummary | None = None
+    summary: ExplanationSummary1D | None = None
     source: SummarySource | None = None
     raw_x: np.ndarray | None = None
     raw_y: np.ndarray | None = None
@@ -110,7 +112,7 @@ def as_list(values: Any) -> list[float]:
     return [float(value) for value in np.asarray(values, dtype=float)]
 
 
-def feature_positions(summary: ExplanationSummary) -> np.ndarray:
+def feature_positions(summary: ExplanationSummary1D) -> np.ndarray:
     """Return the x positions at which a summary's study-feature values are drawn.
 
     Args:
@@ -172,7 +174,7 @@ def grouped_class_probabilities(
 
 
 def bin_segments(
-    summary: ExplanationSummary,
+    summary: ExplanationSummary1D,
 ) -> list[tuple[list[float], list[float]]]:
     """Split a marginal mean curve into one full segment per bin.
 

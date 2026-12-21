@@ -34,7 +34,7 @@ from fgx.coring.configuring.featuring import (
     NumericalFeatureConfiguration,
 )
 from fgx.coring.configuring.localiting import LocalityConfiguration, default_localities
-from fgx.coring.summarizing import ExplanationSummary
+from fgx.explaining.summarizing import ExplanationSummary1D
 from fgx.mathing.localiting.kerneling import (
     Bandwidth,
     EpanechnikovKernel,
@@ -64,7 +64,7 @@ def _summary(
     locality: str,
     model=_g,  # type: ignore[no-untyped-def]
     **options: object,
-) -> ExplanationSummary:
+) -> ExplanationSummary1D:
     """Return the summary of one locality; ``options`` go to ``default_localities``."""
     localities = default_localities(dataset, [configuration], **options)  # type: ignore[arg-type]
     context = ExplanationContext(
@@ -72,7 +72,7 @@ def _summary(
             RegressionBaseConfiguration(model, dataset), [configuration], localities
         )
     )
-    return ExplanationSummary(context.generate(locality), configuration.study_feature)
+    return ExplanationSummary1D(context.generate(locality))
 
 
 def _context_with(
@@ -213,8 +213,8 @@ def test_pdp_is_lpdp_with_an_infinitely_wide_kernel() -> None:
         NormalizedGaussianKernel(Bandwidth.from_widths(np.array([1e6]))),
     )
 
-    wide = ExplanationSummary(context.generate("wide"), "x1").pdp_curve().y
-    pdp = ExplanationSummary(context.generate("uniform"), "x1").pdp_curve().y
+    wide = ExplanationSummary1D(context.generate("wide")).pdp_curve().y
+    pdp = ExplanationSummary1D(context.generate("uniform")).pdp_curve().y
 
     np.testing.assert_allclose(wide, pdp, rtol=1e-9, atol=1e-9)
 
@@ -249,7 +249,7 @@ def test_lpdp_is_nan_where_no_instance_has_a_positive_weight() -> None:
         EpanechnikovKernel(Bandwidth.from_widths(np.array([0.5]))),
     )
 
-    summary = ExplanationSummary(context.generate("compact"), "x1")
+    summary = ExplanationSummary1D(context.generate("compact"))
 
     y = summary.pdp_curve().y
     assert np.isfinite(y[[0, 2]]).all()
@@ -324,7 +324,7 @@ def test_classification_lpdp_eq8_sums_to_one_and_matches_reference(model) -> Non
 
     curves = []
     for index, name in enumerate(base.classes()):
-        curve = ExplanationSummary(explanation, "x1", class_selector=name).pdp_curve().y
+        curve = ExplanationSummary1D(explanation, class_selector=name).pdp_curve().y
         ice = np.vstack(
             [model(dataset.assign(x1=value))[:, index] for value in grid]  # type: ignore[operator]
         )
@@ -346,7 +346,7 @@ def test_binary_classification_std_is_the_same_for_both_classes() -> None:
 
     widths = []
     for name in base.classes():
-        band = ExplanationSummary(explanation, "x1", class_selector=name).band("std")
+        band = ExplanationSummary1D(explanation, class_selector=name).band("std")
         widths.append(band.upper - band.lower)
 
     np.testing.assert_allclose(widths[0], widths[1], rtol=1e-9, atol=1e-12)

@@ -42,7 +42,7 @@ Every technique describes it: PDP and l-PDP by its mean, the bands by its spread
 **Implemented in**
 [`FGXplanation.distributions`][fgx.coring.FGXplanation.FGXplanation.distributions]
 (one weighted distribution of the ICE predictions per grid value) and
-[`ExplanationSummary.band`][fgx.coring.summarizing.ExplanationSummary.ExplanationSummary.band].
+[`ExplanationSummary.band`][fgx.explaining.summarizing.ExplanationSummary.ExplanationSummary.band].
 
 **Verified by** the checks of its weighted mean, Eq. (7), and of its weighted standard deviation, below.
 
@@ -72,7 +72,7 @@ and predicts them
 ([`get_grid_predictions`][fgx.coring.configuring.ExplanationConfiguration.ExplanationConfiguration.get_grid_predictions]).
 [`UniformLocality`][fgx.mathing.localiting.UniformLocality.UniformLocality], registered as `"uniform"`,
 gives every row the weight 1, and
-[`ExplanationSummary.pdp_curve`][fgx.coring.summarizing.ExplanationSummary.ExplanationSummary.pdp_curve]
+[`ExplanationSummary.pdp`][fgx.explaining.summarizing.ExplanationSummary.ExplanationSummary.pdp]
 averages. The `PDP` technique draws it.
 
 **Verified by**
@@ -92,7 +92,7 @@ one per row; together they form the ICE plot:
 \]
 
 **Implemented in**
-[`ExplanationSummary.ice_curves`][fgx.coring.summarizing.ExplanationSummary.ExplanationSummary.ice_curves]
+[`ExplanationSummary.ice`][fgx.explaining.summarizing.ExplanationSummary.ExplanationSummary.ice]
 (all curves) and [`FGXplanation.for_point`][fgx.coring.FGXplanation.FGXplanation.for_point] (one row).
 
 **Verified by** the reference ICE matrix that the tests of Eq. (2), (7) and (8) build
@@ -224,7 +224,7 @@ The weighted ICE curves are the l-ICE curves.
 **Implemented in**
 [`ExplanationContext.generate`][fgx.coring.ExplanationContext.ExplanationContext.generate]
 with the `"kernel"` locality pairs each prediction with its weight, and
-[`ExplanationSummary.pdp_curve`][fgx.coring.summarizing.ExplanationSummary.ExplanationSummary.pdp_curve]
+[`ExplanationSummary.pdp`][fgx.explaining.summarizing.ExplanationSummary.ExplanationSummary.pdp]
 computes the ratio. The `l-PDP` and `l-PDP-std` techniques draw it.
 
 **Verified by**
@@ -246,9 +246,9 @@ The denominator of Eq. (7) estimates the density of the studied features, times 
 The paper uses it as a reliability reference: the l-PDP line is thicker where it is large.
 
 **Implemented in**
-[`ExplanationSummary.normalization_factor`][fgx.coring.summarizing.ExplanationSummary.ExplanationSummary.normalization_factor]
+[`ExplanationSummary.normalization_factor`][fgx.explaining.summarizing.ExplanationSummary.ExplanationSummary.normalization_factor]
 and [`FGXplanation.normalization_factor`][fgx.coring.FGXplanation.FGXplanation.normalization_factor].
-[`ExplanationSummary.reliability`][fgx.coring.summarizing.ExplanationSummary.ExplanationSummary.reliability]
+[`ExplanationSummary.reliability`][fgx.explaining.summarizing.ExplanationSummary.ExplanationSummary.reliability]
 divides it by its maximum; the plots use that for line widths and the distribution row.
 
 **Verified by**
@@ -313,7 +313,7 @@ K_{\mathbf{H}_S}(\mathbf{x}_S, \mathbf{x}_S^{(i)})
 and draws \(\text{l-PDP} \pm \sigma\) and \(\text{l-PDP} \pm 2\sigma\).
 
 **Implemented in**
-[`ExplanationSummary.band`][fgx.coring.summarizing.ExplanationSummary.ExplanationSummary.band]
+[`ExplanationSummary.band`][fgx.explaining.summarizing.ExplanationSummary.ExplanationSummary.band]
 (`mode="std"`, `k=1` or `k=2`). The `l-PDP-std` technique draws it.
 
 **Verified by**
@@ -340,7 +340,7 @@ With two classes, both have the same standard deviation.
 [`ClassificationBaseConfiguration`][fgx.coring.configuring.basing.ClassificationBaseConfiguration.ClassificationBaseConfiguration]
 keeps one prediction per class,
 [`FGXplanation.for_class`][fgx.coring.FGXplanation.FGXplanation.for_class] selects one, and
-[`ExplanationSummary.pdp_curve`][fgx.coring.summarizing.ExplanationSummary.ExplanationSummary.pdp_curve]
+[`ExplanationSummary.pdp`][fgx.explaining.summarizing.ExplanationSummary.ExplanationSummary.pdp]
 averages it.
 [`StackedClassificationTechnique`][fgx.explaining.techniquing.StackedClassificationTechnique.StackedClassificationTechnique]
 stacks the classes (`PDP-class`, `l-PDP-class`).

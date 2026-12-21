@@ -75,7 +75,7 @@ def _penguin_pipeline(dataset: pd.DataFrame):  # type: ignore[no-untyped-def]
 def test_string_feature_is_explained_through_a_one_hot_pipeline() -> None:
     from fgx.coring.configuring.featuring import CategoricalFeatureConfiguration
     from fgx.coring.configuring.localiting import default_localities
-    from fgx.coring.summarizing import ExplanationSummary
+    from fgx.explaining.summarizing import ExplanationSummary1D
 
     dataset = _penguin_like_dataset()
     pipeline = _penguin_pipeline(dataset)
@@ -89,7 +89,7 @@ def test_string_feature_is_explained_through_a_one_hot_pipeline() -> None:
 
     assert base.classes() == ["Adelie", "Chinstrap", "Gentoo"]
     curves = [
-        ExplanationSummary(explanation, "island", class_selector=name).pdp_curve().y
+        ExplanationSummary1D(explanation, class_selector=name).pdp_curve().y
         for name in base.classes()
     ]
     np.testing.assert_allclose(np.sum(curves, axis=0), 1.0, atol=1e-12)
@@ -98,7 +98,7 @@ def test_string_feature_is_explained_through_a_one_hot_pipeline() -> None:
 
 
 def test_numerical_feature_with_string_complement_columns_through_a_pipeline() -> None:
-    from fgx.coring.summarizing import ExplanationSummary
+    from fgx.explaining.summarizing import ExplanationSummary1D
 
     dataset = _penguin_like_dataset()
     pipeline = _penguin_pipeline(dataset)
@@ -108,7 +108,7 @@ def test_numerical_feature_with_string_complement_columns_through_a_pipeline() -
     context = ExplanationContext(ExplanationConfiguration(base, [configuration]))
 
     for locality in ("uniform", "marginal", "kernel"):
-        summary = ExplanationSummary(context.generate(locality), "bill", class_selector="Gentoo")
+        summary = ExplanationSummary1D(context.generate(locality), class_selector="Gentoo")
         y = summary.pdp_curve().y
         assert y.shape == (25,)
         assert np.all((y[np.isfinite(y)] >= 0.0) & (y[np.isfinite(y)] <= 1.0))
@@ -163,7 +163,12 @@ def test_mixed_cyclic_and_categorical_study_features_work_end_to_end() -> None:
     kernel = context.configuration.locality("kernel").locality
     assert isinstance(kernel, ProductLocality)
     assert [type(factor) for factor in kernel.factors] == [CyclicKernel, CategoricalKernel]
-    with pytest.raises(ValueError, match="single study-feature"):
-        from fgx.coring.summarizing import ExplanationSummary
+    from fgx.explaining.summarizing import ExplanationSummary, ExplanationSummary1D
 
-        ExplanationSummary(explanation, "month")
+    summary = ExplanationSummary(explanation)
+    assert summary.grid().keys() == ("month", "weather")
+    assert summary.pdp().shape() == (12, 3)
+    assert np.all(np.isfinite(summary.pdp()._values))
+    np.testing.assert_allclose(summary.normalization_factor()._values, factor._values)
+    with pytest.raises(ValueError, match="single study-feature"):
+        ExplanationSummary1D(explanation)

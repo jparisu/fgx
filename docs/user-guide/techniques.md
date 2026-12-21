@@ -156,10 +156,10 @@ A parameter name that is not listed there raises a `ValueError` that names the v
 
 ## Numbers instead of plots
 
-[`ExplanationSummary`][fgx.coring.summarizing.ExplanationSummary.ExplanationSummary]
-gives the values behind every plot.
+[`ExplanationSummary1D`][fgx.explaining.summarizing.ExplanationSummary1D.ExplanationSummary1D]
+gives the values behind every plot of one feature.
 Build an `ExplanationContext` with the grid you want, generate an explanation for a locality,
-and summarize it:
+and summarize it. The studied feature is read from the explanation:
 
 ```python
 import numpy as np
@@ -173,13 +173,13 @@ x1 = fgx.NumericalFeatureConfiguration("x1", np.linspace(-3.0, 3.0, 7))
 context = fgx.ExplanationContext(fgx.ExplanationConfiguration(base, [x1]))
 
 for locality in ("uniform", "marginal", "kernel"):
-    summary = fgx.ExplanationSummary(context.generate(locality), "x1")
+    summary = fgx.ExplanationSummary1D(context.generate(locality))
     print(f"{locality:>8}", summary.pdp_curve().y.round(2))
 #  uniform [ 0.03 -0.74 -0.67  0.17  1.02  1.08  0.31]
 # marginal [-2.27 -2.51 -1.87 -0.15  2.05  2.73  2.36]
 #   kernel [-2.18 -2.58 -1.66  0.01  1.79  2.57  2.23]
 
-lpdp = fgx.ExplanationSummary(context.generate("kernel"), "x1")
+lpdp = fgx.ExplanationSummary1D(context.generate("kernel"))
 print(lpdp.reliability().round(2))
 # [0.49 0.79 0.83 0.96 1.   1.   0.64]
 band = lpdp.band("std", k=2.0)  # band.lower and band.upper, one value per grid point
@@ -187,3 +187,22 @@ curves = lpdp.ice_curves()      # curves.curves has one row per data row
 ```
 
 The model runs once, in the first `generate`; the other localities reuse its predictions.
+
+With several studied features, use
+[`ExplanationSummary`][fgx.explaining.summarizing.ExplanationSummary.ExplanationSummary].
+It computes the same statistics at every combination of values and returns them as
+[`HyperPlane`][fgx.mathing.dataholding.HyperPlane.HyperPlane]s over the studied features:
+
+```python
+x2 = fgx.NumericalFeatureConfiguration("x2", np.linspace(-3.0, 3.0, 5))
+pair = fgx.ExplanationContext(fgx.ExplanationConfiguration(base, [x1, x2]))
+
+surface = fgx.ExplanationSummary(pair.generate("kernel"))
+print(surface.grid().keys())  # ('x1', 'x2')
+print(surface.pdp().shape())  # (7, 5): the l-PDP at every (x1, x2)
+lower, upper = surface.band("std", k=2.0)  # two hyperplanes over the same grid
+```
+
+`ExplanationSummary1D` wraps one of these for a single feature; its
+[`summary`][fgx.explaining.summarizing.ExplanationSummary1D.ExplanationSummary1D.summary]
+method returns it.

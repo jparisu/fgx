@@ -25,7 +25,6 @@ if TYPE_CHECKING:
         NumericalFeatureConfiguration,
     )
     from fgx.coring.configuring.localiting import LocalityConfiguration, default_localities
-    from fgx.coring.summarizing import ExplanationSummary
     from fgx.datasetting import (
         BikeSharingDatasetAsset,
         ClassificationDatasetAsset,
@@ -41,6 +40,7 @@ if TYPE_CHECKING:
         load_dataset,
     )
     from fgx.explaining import ExplanationGridPlot, FeatureDistributionSurfacePlot
+    from fgx.explaining.summarizing import ExplanationSummary, ExplanationSummary1D
     from fgx.mathing.localiting import ProductLocality, UniformLocality
     from fgx.mathing.localiting.kerneling import (
         Bandwidth,
@@ -67,10 +67,11 @@ _EXPORTS: dict[str, str] = {
     "CategoricalFeatureConfiguration": "fgx.coring.configuring.featuring",
     "LocalityConfiguration": "fgx.coring.configuring.localiting",
     "default_localities": "fgx.coring.configuring.localiting",
-    "ExplanationSummary": "fgx.coring.summarizing",
-    # Plots
+    # Plots and the statistics they draw
     "ExplanationGridPlot": "fgx.explaining",
     "FeatureDistributionSurfacePlot": "fgx.explaining",
+    "ExplanationSummary": "fgx.explaining.summarizing",
+    "ExplanationSummary1D": "fgx.explaining.summarizing",
     # Localities and kernels
     "UniformLocality": "fgx.mathing.localiting",
     "ProductLocality": "fgx.mathing.localiting",
@@ -115,9 +116,10 @@ __all__ = [
     "CategoricalFeatureConfiguration",
     "LocalityConfiguration",
     "default_localities",
-    "ExplanationSummary",
     "ExplanationGridPlot",
     "FeatureDistributionSurfacePlot",
+    "ExplanationSummary",
+    "ExplanationSummary1D",
     "UniformLocality",
     "ProductLocality",
     "MarginalLocality",

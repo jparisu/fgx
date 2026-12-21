@@ -4,9 +4,9 @@ from fgx.coring import ExplanationContext
 from fgx.coring.configuring import ExplanationConfiguration
 from fgx.coring.configuring.basing import RegressionBaseConfiguration
 from fgx.coring.configuring.featuring import NumericalFeatureConfiguration
-from fgx.coring.summarizing import ExplanationSummary
 from fgx.datasetting import SyntheticRegressionDatasetAsset
 from fgx.datasetting.synthetic_scenarios import toy_regression_model
+from fgx.explaining.summarizing import ExplanationSummary1D
 from fgx.explaining.surfacing import FeatureDistributionSurface
 from fgx.visualizing.surfacing import SurfaceFigureBuilder
 
@@ -14,7 +14,7 @@ data = SyntheticRegressionDatasetAsset("correlation", n=300, rng=0).feature_data
 base = RegressionBaseConfiguration(toy_regression_model, data)
 x1 = NumericalFeatureConfiguration.from_default(data, "x1", n_points=30)
 explanation = ExplanationContext(ExplanationConfiguration(base, [x1])).generate("kernel")
-summary = ExplanationSummary(explanation, "x1")
+summary = ExplanationSummary1D(explanation)
 
 canvas = SurfaceFigureBuilder().build("matplotlib", figsize=(5.5, 4.5))
 raw_x, raw_y = data["x1"].to_numpy(), toy_regression_model(data)

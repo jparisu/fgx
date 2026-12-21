@@ -7,8 +7,9 @@ package "fgx.coring" {
     class FGXplanation
 }
 
-package "fgx.coring.summarizing" {
+package "fgx.explaining.summarizing" {
     class ExplanationSummary
+    class ExplanationSummary1D
 }
 
 package "fgx.visualizing.plotting" {
@@ -70,9 +71,10 @@ ExplanationGridPlot --> FigureBuilder : builds grid
 ExplanationGridPlot --> PanelGrid : renders into
 ExplanationGridPlot --> "1..*" ExplanationContext : one per feature and dataset
 ExplanationGridPlot ..> FGXplanation : consumes
-ExplanationGridPlot --> ExplanationSummary : per cell
+ExplanationGridPlot --> ExplanationSummary1D : per cell
+ExplanationSummary1D *-- ExplanationSummary : wraps
 ExplanationGridPlot --> FeatureDistributionBox : per column
-Technique ..> ExplanationSummary : reads
+Technique ..> ExplanationSummary1D : reads
 Technique ..> LinePlot : draws via plotting
 Technique ..> BandPlot : draws via plotting
 FeatureDistributionBox ..> DistributionPlot : draws via plotting

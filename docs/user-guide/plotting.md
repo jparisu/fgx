@@ -225,5 +225,5 @@ The same element renders on plotly with `PlotlyCanvas(plotly.graph_objects.Figur
 and `render_plotly(canvas)`.
 The elements (points, lines, areas, histograms, box and violin plots) and the composite plotters
 are listed in the [`fgx.visualizing` reference](../api/visualizing.md).
-To compute the numbers behind a cell, use `ExplanationSummary`
+To compute the numbers behind a cell, use `ExplanationSummary1D`
 ([Techniques](techniques.md#numbers-instead-of-plots)).

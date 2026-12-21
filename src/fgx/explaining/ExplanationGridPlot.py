@@ -19,7 +19,6 @@ from fgx.coring.configuring.featuring import (
 from fgx.coring.configuring.localiting import LocalityConfiguration, default_localities
 from fgx.coring.configuring.localiting.LocalityConfiguration import KernelFactory
 from fgx.coring.FGXplanation import FGXplanation
-from fgx.coring.summarizing import ExplanationSummary, FeatureKind
 from fgx.explaining._shared import (
     BACKENDS,
     BAND_MODES,
@@ -77,6 +76,7 @@ from fgx.explaining.binding import (
 )
 from fgx.explaining.binding.GridBinding import Coordinate
 from fgx.explaining.FeatureDistributionBox import FeatureDistributionBox
+from fgx.explaining.summarizing import ExplanationSummary1D, FeatureKind
 from fgx.explaining.techniquing import RenderRequest, SummarySource, Technique, TechniqueRegistry
 from fgx.mathing.localiting import Locality
 from fgx.mathing.localiting.kerneling import DegeneratedKernel, NormalizedGaussianKernel
@@ -336,7 +336,7 @@ class ExplanationGridPlot:
         self._validate_names()
 
         self._explanation_cache: dict[tuple[str, str, str], FGXplanation] = {}
-        self._summary_cache: dict[_SummaryKey, ExplanationSummary] = {}
+        self._summary_cache: dict[_SummaryKey, ExplanationSummary1D] = {}
         self._raw_cache: dict[tuple[str, str], RawData] = {}
         self._panel: PanelGrid | None = None
 
@@ -759,7 +759,7 @@ class ExplanationGridPlot:
     def _make_source(self, dataset_label: str, feature: str) -> SummarySource:
         """Return the lazy, cached summary provider of one ``(dataset, feature)``."""
 
-        def summary_fn(locality: str, class_selector: str | int | None) -> ExplanationSummary:
+        def summary_fn(locality: str, class_selector: str | int | None) -> ExplanationSummary1D:
             return self._summary(dataset_label, feature, locality, class_selector)
 
         def classes_fn() -> list[str]:
@@ -769,15 +769,14 @@ class ExplanationGridPlot:
 
     def _summary(
         self, dataset_label: str, feature: str, locality: str, class_selector: str | int | None
-    ) -> ExplanationSummary:
+    ) -> ExplanationSummary1D:
         """Return the (cached) summary of one locality and class."""
         selector = class_selector if class_selector is not None else self._class_selector
         key = (dataset_label, feature, locality, selector)
         if key not in self._summary_cache:
             explanation = self._explanation(dataset_label, feature, locality)
-            self._summary_cache[key] = ExplanationSummary(
+            self._summary_cache[key] = ExplanationSummary1D(
                 explanation,
-                feature,
                 selector,
                 feature_kind=self._feature_kind(dataset_label, feature),
             )

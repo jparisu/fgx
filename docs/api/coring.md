@@ -4,9 +4,9 @@ Turns a model and a dataset into explanations.
 An [`ExplanationConfiguration`][fgx.coring.configuring.ExplanationConfiguration.ExplanationConfiguration]
 holds the model and data, the studied features and the localities, and builds the virtual dataset of ICE points;
 an [`ExplanationContext`][fgx.coring.ExplanationContext.ExplanationContext]
-predicts it once and pairs it with the weights of each locality;
-and an [`ExplanationSummary`][fgx.coring.summarizing.ExplanationSummary.ExplanationSummary]
-reduces the result to curves and bands.
+predicts it once and pairs it with the weights of each locality, in an
+[`FGXplanation`][fgx.coring.FGXplanation.FGXplanation].
+[`fgx.explaining.summarizing`](explaining.md#summaries) reduces it to curves and bands.
 
 ```python
 from fgx.coring import ExplanationContext, FGXplanation
@@ -20,7 +20,6 @@ from fgx.coring.configuring.featuring import (
     NumericalFeatureConfiguration,
 )
 from fgx.coring.configuring.localiting import LocalityConfiguration, default_localities
-from fgx.coring.summarizing import ExplanationSummary
 ```
 
 ## Explanations
@@ -70,15 +69,3 @@ from fgx.coring.summarizing import ExplanationSummary
 ::: fgx.coring.configuring.localiting.default_localities.default_localities
     options:
       heading_level: 4
-
-## Summaries
-
-::: fgx.coring.summarizing.ExplanationSummary.ExplanationSummary
-
-::: fgx.coring.summarizing.Curve
-
-::: fgx.coring.summarizing.ICEBundle
-
-::: fgx.coring.summarizing.Band
-
-::: fgx.coring.summarizing.FeatureKind

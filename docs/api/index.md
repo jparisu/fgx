@@ -5,8 +5,8 @@ Most users only need `fgx.coring`, `fgx.explaining` and, for the bundled data an
 
 | Package | Role | Main entry points |
 |---------|------|-------------------|
-| [`fgx.coring`](coring.md) | Builds explanations from a model and a dataset. | `ExplanationConfiguration`, `ExplanationContext`, `ExplanationSummary` |
-| [`fgx.explaining`](explaining.md) | Draws explanations. | `ExplanationGridPlot`, `TechniqueRegistry` |
+| [`fgx.coring`](coring.md) | Builds explanations from a model and a dataset. | `ExplanationConfiguration`, `ExplanationContext`, `FGXplanation` |
+| [`fgx.explaining`](explaining.md) | Draws explanations and computes the statistics they show. | `ExplanationGridPlot`, `TechniqueRegistry`, `ExplanationSummary1D` |
 | [`fgx.datasetting`](datasetting.md) | Datasets, model presets and the training pipeline. | `DatasetPipeline`, `SklearnModelBuilder`, `load_dataset` |
 | [`fgx.mathing`](mathing.md) | Kernels, bandwidths, distributions, grids and random numbers. | `NormalizedGaussianKernel`, `Bandwidth`, `RandomGenerator` |
 | [`fgx.visualizing`](visualizing.md) | Backend-agnostic drawing on matplotlib and plotly. | `Line`, `MatplotlibCanvas`, `PlotlyCanvas` |
@@ -42,8 +42,8 @@ print(fgx.ExplanationGridPlot is ExplanationGridPlot)  # True: the same class
 ```
 
 They are `ExplanationContext`, `ExplanationConfiguration`, `FGXplanation`,
-the base, feature and locality configurations with `default_localities`, `ExplanationSummary`,
-`ExplanationGridPlot` and `FeatureDistributionSurfacePlot`,
+the base, feature and locality configurations with `default_localities`,
+`ExplanationGridPlot`, `FeatureDistributionSurfacePlot`, `ExplanationSummary` and `ExplanationSummary1D`,
 the localities and kernels with `ProductLocality` and `Bandwidth`, `RandomGenerator` and `set_seed`,
 the dataset assets, model builders and catalog functions with `DatasetPipeline`,
 and `run_application` with `ApplicationConfiguration`.

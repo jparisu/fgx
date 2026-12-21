@@ -9,6 +9,7 @@ from fgx.explaining.binding import (
 )
 from fgx.explaining.ExplanationGridPlot import ExplanationGridPlot
 from fgx.explaining.FeatureDistributionBox import FeatureDistributionBox
+from fgx.explaining.summarizing import ExplanationSummary, ExplanationSummary1D
 from fgx.explaining.surfacing import (
     FeatureDistributionSurface,
     FeatureDistributionSurfacePlot,
@@ -26,6 +27,8 @@ from fgx.explaining.techniquing import (
 __all__ = [
     "DatasetDimension",
     "ExplanationGridPlot",
+    "ExplanationSummary",
+    "ExplanationSummary1D",
     "FeatureDimension",
     "FeatureDistributionBox",
     "FeatureDistributionSurface",

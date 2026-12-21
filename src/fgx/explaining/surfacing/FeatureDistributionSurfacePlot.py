@@ -13,7 +13,6 @@ from fgx.coring.configuring.basing import BaseConfiguration
 from fgx.coring.configuring.featuring import FeatureConfiguration
 from fgx.coring.configuring.PredictionHyperPlane import PredictionHyperPlane
 from fgx.coring.FGXplanation import FGXplanation
-from fgx.coring.summarizing import ExplanationSummary
 from fgx.explaining._shared import (
     build_feature_configuration,
     class_key,
@@ -22,6 +21,7 @@ from fgx.explaining._shared import (
     feature_column,
     is_categorical_column,
 )
+from fgx.explaining.summarizing import ExplanationSummary1D
 from fgx.explaining.surfacing.FeatureDistributionSurface import FeatureDistributionSurface
 from fgx.visualizing import SurfaceFigureBuilder
 from fgx.visualizing.elementing.canvasing import Canvas
@@ -133,7 +133,7 @@ class FeatureDistributionSurfacePlot:
     def render(self) -> FeatureDistributionSurfacePlot:
         """Build the 3D scene and render the ridgeline. Returns ``self``."""
         explanation = self._context.generate(self._locality)
-        summary = ExplanationSummary(explanation, self._feature, self._class_selector)
+        summary = ExplanationSummary1D(explanation, self._class_selector)
         scalar = self._as_scalar(explanation)
         raw_x, raw_y = self._raw_points()
 

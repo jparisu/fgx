@@ -7,8 +7,8 @@ package "fgx.coring" {
     class FGXplanation
 }
 
-package "fgx.coring.summarizing" {
-    class ExplanationSummary
+package "fgx.explaining.summarizing" {
+    class ExplanationSummary1D
 }
 
 package "fgx.visualizing.surfacing" {
@@ -30,10 +30,10 @@ package "fgx.explaining.surfacing" {
 
 FeatureDistributionSurfacePlot --> ExplanationContext : generates
 FeatureDistributionSurfacePlot --> SurfaceFigureBuilder : builds 3D scene
-FeatureDistributionSurfacePlot --> ExplanationSummary : per feature
+FeatureDistributionSurfacePlot --> ExplanationSummary1D : per feature
 FeatureDistributionSurfacePlot --> FeatureDistributionSurface : renders
 FeatureDistributionSurface ..> FGXplanation : distributions("weighted_kde")
-FeatureDistributionSurface ..> ExplanationSummary : pdp_curve / feature_values
+FeatureDistributionSurface ..> ExplanationSummary1D : pdp_curve / feature_values
 FeatureDistributionSurface ..> RidgelinePlot : draws via surfacing
 
 note bottom of FeatureDistributionSurfacePlot

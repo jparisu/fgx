@@ -31,6 +31,7 @@ package "Facades  —  what end users call" as L3 #EAF2FB {
         [binding/\n<i>rows/cols ↔ technique, feature, dataset</i>] as EXP_BIND
         [techniquing/\n<i>PDP, l-PDP, m-PDP, class techniques</i>] as EXP_TECH
         [surfacing/\n<i>3D prediction-distribution plot</i>] as EXP_SURF
+        [summarizing/\n<i>PDP / ICE / band / reliability</i>] as EXP_SUM
     }
     package "fgx.validating\nsrc/fgx/validating/" as VALIDATING {
         [ValidationConfiguration\nValidationSuite\nValidationRunner] as VAL_ROOT
@@ -43,7 +44,6 @@ package "Domain  —  explanation model" as L2 #EAF7EA {
     package "fgx.coring\nsrc/fgx/coring/" as CORING {
         [ExplanationContext\nFGXplanation] as COR_ROOT
         [configuring/\n<i>virtual dataset + grid</i>\nbasing/  featuring/  localiting/] as COR_CONF
-        [summarizing/\n<i>PDP / ICE / band / reliability</i>] as COR_SUM
     }
     package "fgx.datasetting\nsrc/fgx/datasetting/" as DATASETTING {
         [DatasetAsset\nDatasetPipeline] as DS_ROOT

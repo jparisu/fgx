@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `ExplanationSummary1D` (also `fgx.ExplanationSummary1D`): the summary of an explanation with one studied
+  feature, as the curves a figure draws (`pdp_curve`, `ice_curves`, `band`, `normalization_factor`,
+  `reliability`, `feature_values`, `feature_kind`). It reads the studied feature from the explanation.
+
+### Changed
+
+- Breaking: `ExplanationSummary` moved from `fgx.coring.summarizing` to `fgx.explaining.summarizing`, together
+  with `Curve`, `ICEBundle`, `Band` and `FeatureKind`; `fgx.coring.summarizing` is removed. `ExplanationSummary`
+  now works with any number of studied features and returns `HyperPlane`s over them: `pdp()`, `ice()`,
+  `ice_weights()`, `band()` (lower and upper), `normalization_factor()` and `reliability()`. It no longer takes a
+  `study_feature` argument. For the previous one-feature curves, use
+  `ExplanationSummary1D(explanation, class_selector, feature_kind)`.
+
 ## [1.0.0] - 2026-12-18
 
 First public release, companion of the paper *Distribution-Aware Feature Response Explanations*.

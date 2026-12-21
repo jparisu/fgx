@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from fgx.coring.summarizing import FeatureKind
+from fgx.explaining.summarizing import FeatureKind
 from fgx.explaining.techniquing._shared import (
     TWO_CLASSES_NEEDED,
     RenderRequest,

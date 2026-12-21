@@ -6,8 +6,8 @@ from typing import Any
 
 import numpy as np
 
-from fgx.coring.summarizing import FeatureKind
 from fgx.explaining._shared import bar_edges, category_positions
+from fgx.explaining.summarizing import FeatureKind
 from fgx.explaining.techniquing._shared import (
     TWO_CLASSES_NEEDED,
     RenderRequest,

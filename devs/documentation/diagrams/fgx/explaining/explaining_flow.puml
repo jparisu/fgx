@@ -5,7 +5,7 @@ participant "ExplanationGridPlot" as Plot
 participant "GridBinding" as Binding
 participant "TechniqueRegistry" as Registry
 participant "ExplanationContext" as Ctx
-participant "ExplanationSummary" as Summary
+participant "ExplanationSummary1D" as Summary
 participant "FigureBuilder" as Builder
 participant "PanelGrid" as Grid
 participant "Technique" as Tech
@@ -28,7 +28,7 @@ loop each (row, col) cell
     Plot -> Ctx : generate(technique.locality_name())
     note right : the context of the cell's\n(dataset, feature)
     Ctx --> Plot : FGXplanation
-    Plot -> Summary : build(explanation, feature, class)
+    Plot -> Summary : build(explanation, class)
     Summary --> Plot : summary
     Plot -> Grid : cell(row, col)
     Grid --> Plot : Canvas

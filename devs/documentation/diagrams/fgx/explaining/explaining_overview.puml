@@ -95,11 +95,24 @@ package "fgx.explaining  (src/fgx/explaining/)" #EAF2FB {
             .. per-value weighted KDE ridges ..
         }
     }
+
+    package "summarizing/" {
+        class ExplanationSummary {
+            +pdp() / ice() / ice_weights()
+            +band(mode, k) / normalization_factor() / reliability()
+            .. HyperPlanes over the studied features ..
+        }
+        class ExplanationSummary1D {
+            +pdp_curve() / ice_curves() / band(mode, k)
+            +feature_values() / feature_kind() / reliability()
+            .. one studied feature ..
+        }
+    }
 }
 
 package "fgx.coring" #EAF7EA {
     class ExplanationContext
-    class ExplanationSummary
+    class FGXplanation
 }
 package "fgx.visualizing" #FFF6E5 {
     class "MatplotlibFigureBuilder · PlotlyFigureBuilder" as Builders
@@ -131,7 +144,9 @@ TechniqueRegistry ..> GenericRegistry : instance of
 TechniqueRegistry o-- Technique
 Technique ..> RenderRequest : receives
 RenderRequest --> SummarySource
-RenderRequest --> ExplanationSummary
+RenderRequest --> ExplanationSummary1D
+ExplanationSummary1D *-- ExplanationSummary : wraps
+ExplanationSummary --> FGXplanation : aggregates
 Technique ..> Plots : draws with
 
 ExplanationGridPlot --> "1..*" ExplanationContext : one per feature and dataset
@@ -145,7 +160,7 @@ FeatureDistributionBox ..> Plots
 
 FeatureDistributionSurfacePlot --> ExplanationContext : one feature
 FeatureDistributionSurfacePlot --> FeatureDistributionSurface
-FeatureDistributionSurface ..> ExplanationSummary
+FeatureDistributionSurface ..> ExplanationSummary1D
 FeatureDistributionSurface ..> Surf3D
 
 note right of ExplanationGridPlot
@@ -154,7 +169,7 @@ note right of ExplanationGridPlot
   2. Build a PanelGrid (+ optional distribution row).
   3. Per cell: take the context of its (dataset, feature),
      generate the FGXplanation for the technique's
-     locality, wrap it in ExplanationSummary,
+     locality, wrap it in ExplanationSummary1D,
      call Technique.render().
   Caches per (dataset, feature, locality);
   from_default builds one context per feature.
