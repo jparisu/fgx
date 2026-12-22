@@ -1,6 +1,6 @@
 # Installation
 
-fgx supports Python 3.11, 3.12, 3.13 and 3.14.
+fgx supports Python 3.12, 3.13 and 3.14.
 It is installed from GitHub; it is not on PyPI.
 
 ```bash

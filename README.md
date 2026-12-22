@@ -4,7 +4,7 @@
 [![Docs](https://readthedocs.org/projects/fgx/badge/?version=latest)](https://fgx.readthedocs.io/en/latest/)
 [![codecov](https://codecov.io/gh/jparisu/fgx/branch/main/graph/badge.svg)](https://codecov.io/gh/jparisu/fgx)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)](https://www.python.org/)
+[![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue)](https://www.python.org/)
 
 **Distribution-aware feature response explanations for any machine learning model.**
 
@@ -22,7 +22,7 @@ shows how spread out the predictions are, and marks the regions that have little
 pip install "git+https://github.com/jparisu/fgx.git"
 ```
 
-This installs the core library with the matplotlib backend; it needs Python 3.11 or later.
+This installs the core library with the matplotlib backend; it needs Python 3.12 or later.
 For the interactive plotly backend, use `pip install "fgx[plotly] @ git+https://github.com/jparisu/fgx.git"`.
 
 ## Example

@@ -7,7 +7,7 @@ name = "fgx"
 version = "1.0.0"
 description = "Distribution-aware feature response explanations (PDP, ICE and l-PDP) for any machine learning model"
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 # The code is MIT. The two bundled CSV datasets keep their licenses
 # (bike sharing: CC BY 4.0, penguins: CC0 1.0); DATASETS.md credits them.
 license = "MIT AND CC-BY-4.0 AND CC0-1.0"
@@ -33,7 +33,6 @@ classifiers = [
   "Operating System :: OS Independent",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3 :: Only",
-  "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
   "Programming Language :: Python :: 3.14",
@@ -152,7 +151,7 @@ exclude = [
 
 [tool.ruff]
 line-length = 100
-target-version = "py311"
+target-version = "py312"
 src = ["src", "tests"]
 # Jupyter notebooks are exploratory; import-ordering and line-length rules there
 # are noise, so they are excluded from linting and formatting consistently across
@@ -196,9 +195,7 @@ quote-style = "double"
 indent-style = "space"
 
 [tool.mypy]
-# The mypy pinned in .pre-commit-config.yaml (and run by CI) reads the numpy
-# stubs only with 3.12, as they use the ``type`` statement. The tests on
-# Python 3.11 and ruff's py311 target cover 3.11.
+# The oldest supported Python (requires-python).
 python_version = "3.12"
 strict = true
 warn_unused_configs = true

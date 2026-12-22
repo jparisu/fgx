@@ -13,7 +13,7 @@
       ui.table(
         ["Workflow", "When", "What it does"],
         [
-          ["<code>ci.yml</code>", "push to main, pull request", "pre-commit hooks; tests with Python 3.11 and 3.14 on Linux, and 3.14 on macOS and Windows; coverage; docs; web app tests; wheel build and smoke test"],
+          ["<code>ci.yml</code>", "push to main, pull request", "pre-commit hooks; tests with Python 3.12 and 3.14 on Linux, and 3.14 on macOS and Windows; coverage; docs; web app tests; wheel build and smoke test"],
           ["<code>pages.yml</code>", "push to main, pull request", "builds the " + ui.slide("web", "site") + " with a fresh wheel, the page data and the diagrams; deploys it to GitHub Pages from main"],
           ["<code>release.yml</code>", "tag <code>v*</code>", "checks the tag matches every version string, builds, and creates the GitHub release"],
         ]
