@@ -45,12 +45,16 @@ pipeline = fgx.DatasetPipeline(dataset, builder, test_size=1 / 3, rng=0).fit()
 month = fgx.NumericalFeatureConfiguration("mnth", np.arange(1, 13, dtype=float))  # whole months
 base = pipeline.base_configuration("test")
 
-points = {"show_points": True}
+points = ("raw", {"size": 12.0, "alpha": 0.4})  # the test rows, under the curves
 plot = fgx.ExplanationGridPlot.from_default(
     base,
     ["temp", "hum", month],
     cyclic_features={"mnth": 12},  # December and January are one month apart
-    techniques=[("PDP", points), ("m-PDP", points), ("l-PDP-std", points)],
+    techniques=[
+        [points, "ICE", "PDP"],
+        [points, "m-ICE", "m-PDP"],
+        [points, "l-PDP-std", "l-PDP"],
+    ],
     distribution_pdf=True,
     feature_bins={"mnth": 12},
     grid_size=120,
@@ -59,17 +63,19 @@ plot = fgx.ExplanationGridPlot.from_default(
     width=12.0,
     height=8.8,
     axis_font_size=13,
-    axis_labels={"l-PDP-std": "l-PDP ± std"},
+    axis_labels={
+        "raw + ICE + PDP": "PDP",
+        "raw + m-ICE + m-PDP": "m-PDP",
+        "raw + l-PDP-std + l-PDP": "l-PDP ± std",
+    },
     feature_ticks={"mnth": {2: "Feb", 5: "May", 8: "Aug", 11: "Nov"}},
 )
 plot.save("bike_sharing.png")
 ```
-PDP-std"],
-    cyclic_features={"mnth": 12},
-    distribution_reliability=True,
-)
-plot.save("bike_sharing.png")
-```
+
+Each row of `techniques` lists what one row of cells draws, bottom first:
+the data points, the ICE curves or the band, and the curve on top
+([Techniques](user-guide/techniques.md#rows-of-techniques)).
 
 ## Where to go next
 

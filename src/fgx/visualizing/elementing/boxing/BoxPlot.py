@@ -8,7 +8,7 @@ from typing import Any
 from fgx.visualizing._shared import require_plotly
 from fgx.visualizing.elementing.basing import DataPlotter, DataPlotterParameter
 from fgx.visualizing.elementing.boxing.BoxPlotParameter import BoxPlotParameter
-from fgx.visualizing.elementing.canvasing import MatplotlibCanvas, PlotlyCanvas
+from fgx.visualizing.elementing.paneling import MatplotlibPanel, PlotlyPanel
 
 
 class BoxPlot(DataPlotter):
@@ -45,7 +45,7 @@ class BoxPlot(DataPlotter):
 
     def render_matplotlib(
         self,
-        canvas: MatplotlibCanvas,
+        panel: MatplotlibPanel,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
         """Draw the box with ``Axes.boxplot`` at :attr:`position`.
@@ -54,7 +54,7 @@ class BoxPlot(DataPlotter):
         x tick label at the box position.
 
         Args:
-            canvas: Target matplotlib canvas.
+            panel: Target matplotlib panel.
             params: Optional call-site styling (a :class:`BoxPlotParameter` or a dict of
                 its attributes) overriding the stored params.
 
@@ -70,7 +70,7 @@ class BoxPlot(DataPlotter):
                 effective.alpha,
                 effective.show_outliers,
             )
-        ax = canvas.ax()
+        ax = panel.ax()
         kwargs: dict[str, Any] = {
             "positions": [self.position],
             "patch_artist": color is not None,
@@ -91,7 +91,7 @@ class BoxPlot(DataPlotter):
 
     def render_plotly(
         self,
-        canvas: PlotlyCanvas,
+        panel: PlotlyPanel,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
         """Add the data as one ``go.Box`` trace.
@@ -101,7 +101,7 @@ class BoxPlot(DataPlotter):
         places the box by its trace name.
 
         Args:
-            canvas: Target plotly canvas.
+            panel: Target plotly panel.
             params: Optional call-site styling (a :class:`BoxPlotParameter` or a dict of
                 its attributes) overriding the stored params.
 
@@ -122,4 +122,4 @@ class BoxPlot(DataPlotter):
                 trace_kwargs["opacity"] = effective.alpha
             if effective.show_outliers is not None:
                 trace_kwargs["boxpoints"] = "outliers" if effective.show_outliers else False
-        canvas.fig().add_trace(go.Box(**trace_kwargs))
+        panel.fig().add_trace(go.Box(**trace_kwargs))

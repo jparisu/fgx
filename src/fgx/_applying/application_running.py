@@ -61,7 +61,7 @@ from fgx.datasetting import (
     dataset_metadata,
 )
 from fgx.datasetting.modeling import default_hyperparameters
-from fgx.explaining import ExplanationGridPlot
+from fgx.explaining.gridding import ExplanationGridPlot
 from fgx.mathing.randoming import RandomGenerator
 
 _RESERVED_PARAMETERS = frozenset({"rng", "prediction_method", "categorical_features"})

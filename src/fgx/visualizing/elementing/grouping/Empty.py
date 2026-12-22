@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from fgx.visualizing.elementing.basing import DataPlotter, DataPlotterParameter
-from fgx.visualizing.elementing.canvasing import MatplotlibCanvas, PlotlyCanvas
+from fgx.visualizing.elementing.paneling import MatplotlibPanel, PlotlyPanel
 
 
 class Empty(DataPlotter):
@@ -21,14 +21,14 @@ class Empty(DataPlotter):
 
     def render_matplotlib(
         self,
-        canvas: MatplotlibCanvas,
+        panel: MatplotlibPanel,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
         """Render nothing."""
 
     def render_plotly(
         self,
-        canvas: PlotlyCanvas,
+        panel: PlotlyPanel,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
         """Render nothing."""

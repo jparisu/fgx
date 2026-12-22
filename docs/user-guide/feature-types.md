@@ -54,7 +54,7 @@ base = pipeline.base_configuration()
 plot = fgx.ExplanationGridPlot.from_default(
     base,
     ["season", "yr"],
-    techniques=["PDP", "l-PDP"],
+    techniques=[["ICE", "PDP"], ["l-ICE", "l-PDP"]],
     categorical_features=["yr"],   # yr holds the years 2011 and 2012
 )
 plot.save("categories.png")
@@ -127,7 +127,7 @@ base = pipeline.base_configuration()
 plot = fgx.ExplanationGridPlot.from_default(
     base,
     ["mnth", "weekday"],
-    techniques=["l-PDP-std"],
+    techniques=[["l-PDP-std", "l-PDP"]],
     cyclic_features={"mnth": 12, "weekday": 7},
 )
 plot.save("cyclic.png")

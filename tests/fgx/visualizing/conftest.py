@@ -12,7 +12,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import pytest  # noqa: E402
 
-from fgx.visualizing import Color, MatplotlibCanvas, PlotlyCanvas  # noqa: E402
+from fgx.visualizing import Color, MatplotlibPanel, PlotlyPanel  # noqa: E402
 
 
 @pytest.fixture
@@ -22,17 +22,17 @@ def go() -> ModuleType:
 
 
 @pytest.fixture
-def mpl_canvas() -> Iterator[MatplotlibCanvas]:
+def mpl_panel() -> Iterator[MatplotlibPanel]:
     fig, ax = plt.subplots()
     try:
-        yield MatplotlibCanvas(ax)
+        yield MatplotlibPanel(ax)
     finally:
         plt.close(fig)
 
 
 @pytest.fixture
-def plotly_canvas(go: ModuleType) -> PlotlyCanvas:
-    return PlotlyCanvas(go.Figure())
+def plotly_panel(go: ModuleType) -> PlotlyPanel:
+    return PlotlyPanel(go.Figure())
 
 
 @pytest.fixture(scope="session")

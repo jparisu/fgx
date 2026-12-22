@@ -11,7 +11,6 @@ from matplotlib.collections import LineCollection
 from fgx.visualizing._shared import as_float_array, finite_runs, require_plotly
 from fgx.visualizing.coloring import Color
 from fgx.visualizing.elementing.basing import DataPlotter, DataPlotterParameter
-from fgx.visualizing.elementing.canvasing import MatplotlibCanvas, PlotlyCanvas
 from fgx.visualizing.elementing.lining._shared import (
     MAX_PLOTLY_LEVELS,
     as_segment_list,
@@ -20,6 +19,7 @@ from fgx.visualizing.elementing.lining._shared import (
     quantize_levels,
 )
 from fgx.visualizing.elementing.lining.LineParameter import LineParameter
+from fgx.visualizing.elementing.paneling import MatplotlibPanel, PlotlyPanel
 
 _DEFAULT_COLOR = Color((0.0, 0.0, 0.0, 1.0))
 
@@ -109,13 +109,13 @@ class LineBundle(DataPlotter):
 
     def render_matplotlib(
         self,
-        canvas: MatplotlibCanvas,
+        panel: MatplotlibPanel,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
         """Draw the bundle as one ``LineCollection``.
 
         Args:
-            canvas: Target matplotlib canvas.
+            panel: Target matplotlib panel.
             params: Optional call-site styling overriding the stored params.
         """
         effective = self._effective_params(params)
@@ -135,19 +135,19 @@ class LineBundle(DataPlotter):
             if linewidth is not None:
                 kwargs["linewidths"] = [linewidth]
             collection = LineCollection(paths, **kwargs)
-        ax = canvas.ax()
+        ax = panel.ax()
         ax.add_collection(collection)
         ax.autoscale_view()
 
     def render_plotly(
         self,
-        canvas: PlotlyCanvas,
+        panel: PlotlyPanel,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
         """Draw the bundle as one trace, or one trace per width level with ``widths``.
 
         Args:
-            canvas: Target plotly canvas.
+            panel: Target plotly panel.
             params: Optional call-site styling overriding the stored params.
 
         Raises:
@@ -196,4 +196,4 @@ class LineBundle(DataPlotter):
                     showlegend=False,
                 )
             )
-        canvas.fig().add_traces(traces)
+        panel.fig().add_traces(traces)

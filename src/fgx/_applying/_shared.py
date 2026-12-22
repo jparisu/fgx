@@ -122,7 +122,25 @@ TECHNIQUES: Mapping[str, tuple[tuple[str, str, bool], ...]] = {
         ("raw", "Probability of one class for each row", False),
     ),
 }
-"""Techniques offered per task: ``(registry name, label, used by default)``."""
+"""Techniques offered per task: ``(technique name, label, used by default)``."""
+
+TECHNIQUE_ROWS: Mapping[str, list[Any]] = {
+    "PDP": ["ICE", "PDP"],
+    "m-PDP": ["m-ICE", "m-PDP"],
+    "l-PDP": ["l-ICE", "l-PDP"],
+    "l-PDP-std": ["l-PDP-std", "l-PDP"],
+    "all": [("raw", {"size": 12.0}), "PDP", "m-PDP", "l-PDP"],
+    "raw": ["raw"],
+    "class-dist": ["class-dist"],
+    "PDP-class": ["PDP-class"],
+    "l-PDP-class": ["l-PDP-class"],
+    "class-violin": ["class-violin"],
+    "class-box": ["class-box"],
+}
+"""The grid row each technique draws: layer registry names, drawn in one cell in order."""
+
+TECHNIQUE_ALIASES: Mapping[str, tuple[str, ...]] = {"all": ("comparison",)}
+"""Other names of the techniques that are not a layer name; the others take the layer aliases."""
 
 MODEL_LABELS: Mapping[str, str] = {
     "random_forest": "Random forest",
@@ -306,11 +324,11 @@ def plot_options(plan: RunPlan) -> dict[str, Any]:
     """Return the keyword arguments of ``ExplanationGridPlot.from_default`` besides the features.
 
     Arguments equal to the plot defaults are left out, except ``techniques``
-    and ``grid_size``. The kernel is its class (see :data:`KERNELS`). When the
-    figure mixes categorical and numerical features, ``class-dist`` draws the
-    class shares of each category instead of its counts: the row shares one y
-    range, on which the counts would flatten the numerical densities (they peak
-    at 1).
+    (one row per technique, see :data:`TECHNIQUE_ROWS`) and ``grid_size``.
+    The kernel is its class (see :data:`KERNELS`). When the figure mixes
+    categorical and numerical features, ``class-dist`` draws the class shares
+    of each category instead of its counts: the row shares one y range, on
+    which the counts would flatten the numerical densities (they peak at 1).
 
     Args:
         plan: The run.
@@ -319,8 +337,10 @@ def plot_options(plan: RunPlan) -> dict[str, Any]:
         The keyword arguments.
     """
     mixed = 0 < len(plan.explained_categorical) < len(plan.features)
-    techniques: list[str | tuple[str, dict[str, Any]]] = [
-        ("class-dist", {"categorical_counts": False}) if mixed and name == "class-dist" else name
+    techniques: list[list[Any]] = [
+        [("class-dist", {"categorical_counts": False})]
+        if mixed and name == "class-dist"
+        else list(TECHNIQUE_ROWS[name])
         for name in plan.techniques
     ]
     options: dict[str, Any] = {"techniques": techniques}

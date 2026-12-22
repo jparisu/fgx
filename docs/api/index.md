@@ -6,10 +6,10 @@ Most users only need `fgx.coring`, `fgx.explaining` and, for the bundled data an
 | Package | Role | Main entry points |
 |---------|------|-------------------|
 | [`fgx.coring`](coring.md) | Builds explanations from a model and a dataset. | `ExplanationConfiguration`, `ExplanationContext`, `FGXplanation` |
-| [`fgx.explaining`](explaining.md) | Draws explanations and computes the statistics they show. | `ExplanationGridPlot`, `TechniqueRegistry`, `ExplanationSummary1D` |
+| [`fgx.explaining`](explaining.md) | Draws explanations and computes the statistics they show. | `ExplanationGridPlot`, `Canvas`, `LayerRegistry`, `ExplanationSummary1D` |
 | [`fgx.datasetting`](datasetting.md) | Datasets, model presets and the training pipeline. | `DatasetPipeline`, `SklearnModelBuilder`, `load_dataset` |
 | [`fgx.mathing`](mathing.md) | Kernels, bandwidths, distributions, grids and random numbers. | `NormalizedGaussianKernel`, `Bandwidth`, `RandomGenerator` |
-| [`fgx.visualizing`](visualizing.md) | Backend-agnostic drawing on matplotlib and plotly. | `Line`, `MatplotlibCanvas`, `PlotlyCanvas` |
+| [`fgx.visualizing`](visualizing.md) | Backend-agnostic drawing on matplotlib and plotly. | `Line`, `MatplotlibPanel`, `PlotlyPanel` |
 | [`fgx.utilizing`](utilizing.md) | Registries and an image helper. | `GenericRegistry`, `trim_white_borders` |
 
 ### Work in progress
@@ -22,8 +22,9 @@ their API may change or go away without notice.
 | [`fgx._validating`](validating.md) | Measures how well a locality predicts the model on held-out rows. | `ValidationSuite`, `ValidationRunner` |
 | [`fgx._applying`](applying.md) | One call from data to figure: the engine of the command line and the web app. | `run_application`, `ApplicationConfiguration`, `read_table`, `json_api` |
 | [`fgx._commanding`](commanding.md) | The `fgx` command line. | `main` |
+| [`fgx.explaining._surfacing`](surfacing.md) | A 3D ridgeline of the prediction distribution along one feature, with its 3D elements in `fgx.visualizing._surfacing`. | `FeatureDistributionSurfacePlot`, `SurfaceFigureBuilder` |
 
-## Layers
+## Dependencies
 
 The packages depend on each other in one direction, from the bottom up:
 
@@ -51,7 +52,7 @@ print(fgx.ExplanationGridPlot is ExplanationGridPlot)  # True: the same class
 
 They are `ExplanationContext`, `ExplanationConfiguration`, `FGXplanation`,
 the base, feature and locality configurations with `default_localities`,
-`ExplanationGridPlot`, `FeatureDistributionSurfacePlot`, `ExplanationSummary` and `ExplanationSummary1D`,
+`Canvas`, `ExplanationGridPlot`, `ExplanationSummary` and `ExplanationSummary1D`,
 the localities and kernels with `ProductLocality` and `Bandwidth`, `RandomGenerator` and `set_seed`,
 and the dataset assets, model builders and catalog functions with `DatasetPipeline`.
 `dir(fgx)` lists them.
@@ -62,7 +63,7 @@ so its full path repeats the name (`fgx.coring.ExplanationContext.ExplanationCon
 but every package exports its classes:
 
 ```python
-from fgx.explaining import TechniqueRegistry
+from fgx.explaining import LayerRegistry
 from fgx.mathing.localiting import silverman_bandwidth
-from fgx.visualizing import Line, MatplotlibCanvas
+from fgx.visualizing import Line, MatplotlibPanel
 ```

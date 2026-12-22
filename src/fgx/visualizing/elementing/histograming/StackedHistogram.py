@@ -9,11 +9,11 @@ import numpy as np
 
 from fgx.visualizing._shared import as_float_array, require_plotly
 from fgx.visualizing.elementing.basing import DataPlotter, DataPlotterParameter
-from fgx.visualizing.elementing.canvasing import MatplotlibCanvas, PlotlyCanvas
 from fgx.visualizing.elementing.histograming._shared import plotly_bar_marker
 from fgx.visualizing.elementing.histograming.StackedHistogramParameter import (
     StackedHistogramParameter,
 )
+from fgx.visualizing.elementing.paneling import MatplotlibPanel, PlotlyPanel
 
 
 class StackedHistogram(DataPlotter):
@@ -77,13 +77,13 @@ class StackedHistogram(DataPlotter):
 
     def render_matplotlib(
         self,
-        canvas: MatplotlibCanvas,
+        panel: MatplotlibPanel,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
         """Draw the stacked histogram with ``Axes.hist(..., stacked=True)``.
 
         Args:
-            canvas: Target matplotlib canvas.
+            panel: Target matplotlib panel.
             params: Optional call-site styling overriding the stored params.
 
         Raises:
@@ -104,7 +104,7 @@ class StackedHistogram(DataPlotter):
             kwargs["weights"] = [list(w) for w in self.weights]
         if self.labels is not None:
             kwargs["label"] = self.labels
-        canvas.ax().hist(
+        panel.ax().hist(
             [list(series) for series in self.datasets],
             bins=self.bins,
             stacked=True,
@@ -135,13 +135,13 @@ class StackedHistogram(DataPlotter):
 
     def render_plotly(
         self,
-        canvas: PlotlyCanvas,
+        panel: PlotlyPanel,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
         """Draw one ``go.Bar`` trace per series and stack them.
 
         Args:
-            canvas: Target plotly canvas.
+            panel: Target plotly panel.
             params: Optional call-site styling overriding the stored params.
 
         Raises:
@@ -179,6 +179,6 @@ class StackedHistogram(DataPlotter):
                 label = self.labels[index]
                 trace_kwargs.update(name=label, legendgroup=label, showlegend=True)
             traces.append(go.Bar(x=centers, y=series_heights, width=widths, **trace_kwargs))
-        figure = canvas.fig()
+        figure = panel.fig()
         figure.add_traces(traces)
         figure.update_layout(barmode="stack")

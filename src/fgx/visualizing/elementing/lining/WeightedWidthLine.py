@@ -11,17 +11,18 @@ from matplotlib.collections import LineCollection
 from fgx.visualizing._shared import as_float_array, require_plotly
 from fgx.visualizing.coloring import Color
 from fgx.visualizing.elementing.basing import DataPlotter, DataPlotterParameter
-from fgx.visualizing.elementing.canvasing import MatplotlibCanvas, PlotlyCanvas
 from fgx.visualizing.elementing.lining._shared import (
     MAX_PLOTLY_LEVELS,
     as_segment_list,
     joined_path,
     polyline_segments,
     quantize_levels,
+    segment_values,
 )
 from fgx.visualizing.elementing.lining.WeightedWidthLineParameter import (
     WeightedWidthLineParameter,
 )
+from fgx.visualizing.elementing.paneling import MatplotlibPanel, PlotlyPanel
 
 
 class WeightedWidthLine(DataPlotter):
@@ -48,21 +49,21 @@ class WeightedWidthLine(DataPlotter):
         Args:
             x: Vertex x coordinates.
             y: Vertex y coordinates.
-            widths: Absolute line width for each segment (``len(x) - 1`` values).
+            widths: Absolute line width for each segment (``len(x) - 1`` values),
+                or for each point (``len(x)`` values; a segment takes the mean of
+                its two points).
             params: Optional default styling.
 
         Raises:
             ValueError: If ``x`` and ``y`` differ in length, or if ``widths``
-                does not have ``len(x) - 1`` values.
+                has neither ``len(x) - 1`` nor ``len(x)`` values.
         """
         super().__init__(params)
         if len(x) != len(y):
             raise ValueError("x and y must have the same length")
-        if len(widths) != len(x) - 1:
-            raise ValueError("widths must have length len(x) - 1")
         self.x = x
         self.y = y
-        self.widths = widths
+        self.widths = segment_values(widths, len(x), "widths")
 
     def _segments(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """Return the drawable segments, their continuity flags and their widths."""
@@ -78,13 +79,13 @@ class WeightedWidthLine(DataPlotter):
 
     def render_matplotlib(
         self,
-        canvas: MatplotlibCanvas,
+        panel: MatplotlibPanel,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
         """Draw the segments as one ``LineCollection`` with per-segment widths.
 
         Args:
-            canvas: Target matplotlib canvas.
+            panel: Target matplotlib panel.
             params: Optional call-site styling overriding the stored params.
         """
         effective = self._effective_params(params)
@@ -98,19 +99,19 @@ class WeightedWidthLine(DataPlotter):
         if alpha is not None:
             kwargs["alpha"] = alpha
         collection = LineCollection(as_segment_list(segments), **kwargs)
-        ax = canvas.ax()
+        ax = panel.ax()
         ax.add_collection(collection)
         ax.autoscale_view()
 
     def render_plotly(
         self,
-        canvas: PlotlyCanvas,
+        panel: PlotlyPanel,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
         """Draw at most 16 traces, one per width level.
 
         Args:
-            canvas: Target plotly canvas.
+            panel: Target plotly panel.
             params: Optional call-site styling overriding the stored params.
 
         Raises:
@@ -143,4 +144,4 @@ class WeightedWidthLine(DataPlotter):
                     showlegend=False,
                 )
             )
-        canvas.fig().add_traces(traces)
+        panel.fig().add_traces(traces)

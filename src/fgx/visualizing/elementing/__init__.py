@@ -7,12 +7,7 @@ from fgx.visualizing.elementing.boxing import (
     ViolinPlot,
     ViolinPlotParameter,
 )
-from fgx.visualizing.elementing.canvasing import (
-    Canvas,
-    MatplotlibCanvas,
-    PlotlyCanvas,
-)
-from fgx.visualizing.elementing.grouping import Collection, Empty
+from fgx.visualizing.elementing.grouping import Collection, Empty, GroupedDistribution
 from fgx.visualizing.elementing.histograming import (
     Histogram,
     HistogramParameter,
@@ -22,6 +17,7 @@ from fgx.visualizing.elementing.histograming import (
 from fgx.visualizing.elementing.lining import (
     Line,
     LineBundle,
+    LineCloud,
     LineParameter,
     SegmentedLine,
     WeightedOpacityLine,
@@ -29,11 +25,13 @@ from fgx.visualizing.elementing.lining import (
     WeightedWidthLine,
     WeightedWidthLineParameter,
 )
+from fgx.visualizing.elementing.paneling import MatplotlibPanel, Panel, PlotlyPanel
 from fgx.visualizing.elementing.pointing import (
     ErrorBar,
     ErrorBarParameter,
     Point,
     PointParameter,
+    Rug,
     Scatter,
     ScatterParameter,
 )
@@ -50,20 +48,22 @@ __all__ = [
     # basing
     "DataPlotter",
     "DataPlotterParameter",
-    # canvasing
-    "Canvas",
-    "MatplotlibCanvas",
-    "PlotlyCanvas",
+    # paneling
+    "Panel",
+    "MatplotlibPanel",
+    "PlotlyPanel",
     # pointing
     "Point",
     "PointParameter",
     "Scatter",
     "ScatterParameter",
+    "Rug",
     "ErrorBar",
     "ErrorBarParameter",
     # lining
     "Line",
     "LineBundle",
+    "LineCloud",
     "SegmentedLine",
     "LineParameter",
     "WeightedWidthLine",
@@ -90,4 +90,5 @@ __all__ = [
     # grouping
     "Collection",
     "Empty",
+    "GroupedDistribution",
 ]

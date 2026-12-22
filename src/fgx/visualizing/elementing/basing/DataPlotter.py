@@ -6,11 +6,11 @@ from abc import ABC, abstractmethod
 from typing import Any
 
 from fgx.visualizing.elementing.basing.DataPlotterParameter import DataPlotterParameter
-from fgx.visualizing.elementing.canvasing import MatplotlibCanvas, PlotlyCanvas
+from fgx.visualizing.elementing.paneling import MatplotlibPanel, PlotlyPanel
 
 
 class DataPlotter(ABC):
-    """Base for elements that draw fixed data onto a :class:`Canvas`.
+    """Base for elements that draw fixed data onto a :class:`Panel`.
 
     Element data is fixed at construction; the optional styling parameter is
     mutable via its own ``update``. Subclasses set :attr:`_param_class` to their
@@ -27,18 +27,18 @@ class DataPlotter(ABC):
     @abstractmethod
     def render_matplotlib(
         self,
-        canvas: MatplotlibCanvas,
+        panel: MatplotlibPanel,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
-        """Draw the element onto a matplotlib canvas."""
+        """Draw the element onto a matplotlib panel."""
 
     @abstractmethod
     def render_plotly(
         self,
-        canvas: PlotlyCanvas,
+        panel: PlotlyPanel,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
-        """Draw the element onto a plotly canvas."""
+        """Draw the element onto a plotly panel."""
 
     def _effective_params(
         self,

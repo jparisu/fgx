@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from fgx.visualizing.elementing.basing import DataPlotter, DataPlotterParameter
-from fgx.visualizing.elementing.canvasing import MatplotlibCanvas, PlotlyCanvas
+from fgx.visualizing.elementing.paneling import MatplotlibPanel, PlotlyPanel
 
 
 class Collection(DataPlotter):
@@ -27,13 +27,13 @@ class Collection(DataPlotter):
 
     def render_matplotlib(
         self,
-        canvas: MatplotlibCanvas,
+        panel: MatplotlibPanel,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
-        """Render every element on the matplotlib canvas, in insertion order.
+        """Render every element on the matplotlib panel, in insertion order.
 
         Args:
-            canvas: Target matplotlib canvas.
+            panel: Target matplotlib panel.
             params: Optional call-site styling forwarded unchanged to every
                 element, where it overrides the element's own params.
 
@@ -42,17 +42,17 @@ class Collection(DataPlotter):
             TypeError: If a ``params`` dict holds a value of the wrong type.
         """
         for element in self.elements:
-            element.render_matplotlib(canvas, params)
+            element.render_matplotlib(panel, params)
 
     def render_plotly(
         self,
-        canvas: PlotlyCanvas,
+        panel: PlotlyPanel,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
-        """Render every element on the plotly canvas, in insertion order.
+        """Render every element on the plotly panel, in insertion order.
 
         Args:
-            canvas: Target plotly canvas.
+            panel: Target plotly panel.
             params: Optional call-site styling forwarded unchanged to every
                 element, where it overrides the element's own params.
 
@@ -62,4 +62,4 @@ class Collection(DataPlotter):
             TypeError: If a ``params`` dict holds a value of the wrong type.
         """
         for element in self.elements:
-            element.render_plotly(canvas, params)
+            element.render_plotly(panel, params)

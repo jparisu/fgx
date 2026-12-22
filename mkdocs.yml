@@ -122,6 +122,7 @@ nav:
           - fgx._validating: api/validating.md
           - fgx._applying: api/applying.md
           - fgx._commanding: api/commanding.md
+          - fgx.explaining._surfacing: api/surfacing.md
   - Contributing: contributing.md
   - Changelog: changelog.md
   - License: license.md

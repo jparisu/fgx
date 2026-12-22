@@ -154,3 +154,30 @@ def as_segment_list(segments: np.ndarray) -> Sequence[np.ndarray]:
         A list with one ``(2, 2)`` array view per segment (no data copy).
     """
     return list(segments)
+
+
+def segment_values(values: Sequence[float], point_count: int, name: str) -> Sequence[float]:
+    """Return one value per segment of a polyline of ``point_count`` points.
+
+    Values given per segment (``point_count - 1``) are returned as they are;
+    values given per point (``point_count``) become the mean of the two end
+    points of each segment.
+
+    Args:
+        values: One value per segment or one per point.
+        point_count: Number of polyline points.
+        name: Argument name, for the error message.
+
+    Returns:
+        The per-segment values.
+
+    Raises:
+        ValueError: If ``values`` has neither ``point_count - 1`` nor
+            ``point_count`` entries.
+    """
+    if len(values) == point_count - 1:
+        return values
+    if len(values) == point_count:
+        array = np.asarray(values, dtype=float)
+        return list((array[:-1] + array[1:]) / 2.0)
+    raise ValueError(f"{name} must have length len(x) - 1 (per segment) or len(x) (per point)")

@@ -9,7 +9,7 @@ from fgx.visualizing.composing.PanelGrid import PanelGrid
 
 
 class FigureBuilder(ABC):
-    """Build a :class:`PanelGrid` of cell canvases from a :class:`GridShape`."""
+    """Build a :class:`PanelGrid` of cell panels from a :class:`GridShape`."""
 
     @abstractmethod
     def build(self, shape: GridShape) -> PanelGrid:

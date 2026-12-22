@@ -18,12 +18,13 @@ from fgx._applying._shared import (
     MISSING_STRATEGIES,
     PROBLEM_TYPES,
     TASKS,
+    TECHNIQUE_ALIASES,
     check_techniques,
     json_value,
     technique_names,
 )
 from fgx.datasetting import MODEL_PRESETS, dataset_names
-from fgx.explaining.techniquing import TechniqueRegistry
+from fgx.explaining.layering import LayerRegistry
 
 
 @dataclass(frozen=True)
@@ -255,7 +256,8 @@ def _canonical_technique(technique: str) -> str:
     """Return the registry name of a technique offered for some task, or raise."""
     offered = set(technique_names("regression")) | set(technique_names("classification"))
     for canonical in sorted(offered):
-        if technique == canonical or technique in TechniqueRegistry.aliases(canonical):
+        aliases = TECHNIQUE_ALIASES.get(canonical) or LayerRegistry.aliases(canonical)
+        if technique == canonical or technique in aliases:
             return canonical
     raise ValueError(f"Unknown technique {technique!r}; choose among {sorted(offered)}")
 

@@ -1,23 +1,23 @@
 # fgx.visualizing
 
 Backend-agnostic drawing. Every element renders on a matplotlib axes or a
-plotly figure through a [`Canvas`][fgx.visualizing.elementing.canvasing.Canvas.Canvas].
+plotly figure through a [`Panel`][fgx.visualizing.elementing.paneling.Panel.Panel].
 The package does not know about explanations; [`fgx.explaining`](explaining.md)
 builds on it.
 
 ```python
 import matplotlib.pyplot as plt
 
-from fgx.visualizing import Color, Line, LineParameter, MatplotlibCanvas
+from fgx.visualizing import Color, Line, LineParameter, MatplotlibPanel
 
 fig, ax = plt.subplots()
-canvas = MatplotlibCanvas(ax)
+panel = MatplotlibPanel(ax)
 Line(
     x=[0, 1, 2, 3],
     y=[0, 1, 0, 1],
     params=LineParameter(color=Color.from_name("teal"), linewidth=2.0),
-).render_matplotlib(canvas)
-canvas.save("line.png")
+).render_matplotlib(panel)
+panel.save("line.png")
 ```
 
 ## Colors
@@ -38,37 +38,17 @@ canvas.save("line.png")
 
 ::: fgx.visualizing.composing.PanelGrid.PanelGrid
 
-## Canvases
+::: fgx.visualizing.composing.MatplotlibPanelGrid.MatplotlibPanelGrid
 
-::: fgx.visualizing.elementing.canvasing.Canvas.Canvas
+::: fgx.visualizing.composing.PlotlyPanelGrid.PlotlyPanelGrid
 
-::: fgx.visualizing.elementing.canvasing.MatplotlibCanvas.MatplotlibCanvas
+## Panels
 
-::: fgx.visualizing.elementing.canvasing.PlotlyCanvas.PlotlyCanvas
+::: fgx.visualizing.elementing.paneling.Panel.Panel
 
-## Plotters
+::: fgx.visualizing.elementing.paneling.MatplotlibPanel.MatplotlibPanel
 
-Composite plots built from the elements below.
-
-::: fgx.visualizing.plotting.LinePlot.LinePlot
-
-::: fgx.visualizing.plotting.MultiLinePlot.MultiLinePlot
-
-::: fgx.visualizing.plotting.LineCloudPlot.LineCloudPlot
-
-::: fgx.visualizing.plotting.WeightedLinePlot.WeightedLinePlot
-
-::: fgx.visualizing.plotting.FilledLinePlot.FilledLinePlot
-
-::: fgx.visualizing.plotting.BandPlot.BandPlot
-
-::: fgx.visualizing.plotting.DistributionPlot.DistributionPlot
-
-::: fgx.visualizing.plotting.GroupedDistributionPlot.GroupedDistributionPlot
-
-::: fgx.visualizing.plotting.RugPlot.RugPlot
-
-::: fgx.visualizing.plotting.ScatterPlot.ScatterPlot
+::: fgx.visualizing.elementing.paneling.PlotlyPanel.PlotlyPanel
 
 ## Elements
 
@@ -108,6 +88,10 @@ Composite plots built from the elements below.
     options:
       heading_level: 4
 
+::: fgx.visualizing.elementing.pointing.Rug.Rug
+    options:
+      heading_level: 4
+
 ### Lines
 
 ::: fgx.visualizing.elementing.lining.Line.Line
@@ -119,6 +103,10 @@ Composite plots built from the elements below.
       heading_level: 4
 
 ::: fgx.visualizing.elementing.lining.LineBundle.LineBundle
+    options:
+      heading_level: 4
+
+::: fgx.visualizing.elementing.lining.LineCloud.LineCloud
     options:
       heading_level: 4
 
@@ -214,16 +202,6 @@ Composite plots built from the elements below.
     options:
       heading_level: 4
 
-## 3D elements
-
-::: fgx.visualizing.surfacing.SurfaceFigureBuilder.SurfaceFigureBuilder
-
-::: fgx.visualizing.surfacing.RidgelinePlot.RidgelinePlot
-
-::: fgx.visualizing.surfacing.RidgeArea.RidgeArea
-
-::: fgx.visualizing.surfacing.WallArea.WallArea
-
-::: fgx.visualizing.surfacing.Line3D.Line3D
-
-::: fgx.visualizing.surfacing.Scatter3D.Scatter3D
+::: fgx.visualizing.elementing.grouping.GroupedDistribution.GroupedDistribution
+    options:
+      heading_level: 4

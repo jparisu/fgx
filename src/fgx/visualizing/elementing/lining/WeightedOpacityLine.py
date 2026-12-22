@@ -11,17 +11,18 @@ from matplotlib.collections import LineCollection
 from fgx.visualizing._shared import as_float_array, require_plotly
 from fgx.visualizing.coloring import Color
 from fgx.visualizing.elementing.basing import DataPlotter, DataPlotterParameter
-from fgx.visualizing.elementing.canvasing import MatplotlibCanvas, PlotlyCanvas
 from fgx.visualizing.elementing.lining._shared import (
     MAX_PLOTLY_LEVELS,
     as_segment_list,
     joined_path,
     polyline_segments,
     quantize_levels,
+    segment_values,
 )
 from fgx.visualizing.elementing.lining.WeightedOpacityLineParameter import (
     WeightedOpacityLineParameter,
 )
+from fgx.visualizing.elementing.paneling import MatplotlibPanel, PlotlyPanel
 
 _DEFAULT_COLOR = Color((0.0, 0.0, 0.0, 1.0))
 
@@ -50,21 +51,21 @@ class WeightedOpacityLine(DataPlotter):
         Args:
             x: Vertex x coordinates.
             y: Vertex y coordinates.
-            weights: Opacity in [0, 1] for each segment (``len(x) - 1`` values).
+            weights: Opacity in [0, 1] for each segment (``len(x) - 1`` values),
+                or for each point (``len(x)`` values; a segment takes the mean of
+                its two points).
             params: Optional default styling.
 
         Raises:
             ValueError: If ``x`` and ``y`` differ in length, or if ``weights``
-                does not have ``len(x) - 1`` values.
+                has neither ``len(x) - 1`` nor ``len(x)`` values.
         """
         super().__init__(params)
         if len(x) != len(y):
             raise ValueError("x and y must have the same length")
-        if len(weights) != len(x) - 1:
-            raise ValueError("weights must have length len(x) - 1")
         self.x = x
         self.y = y
-        self.weights = weights
+        self.weights = segment_values(weights, len(x), "weights")
 
     def _segments(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """Return the drawable segments, their continuity flags and their opacities."""
@@ -79,13 +80,13 @@ class WeightedOpacityLine(DataPlotter):
 
     def render_matplotlib(
         self,
-        canvas: MatplotlibCanvas,
+        panel: MatplotlibPanel,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
         """Draw the segments as one ``LineCollection`` with per-segment opacity.
 
         Args:
-            canvas: Target matplotlib canvas.
+            panel: Target matplotlib panel.
             params: Optional call-site styling overriding the stored params.
         """
         effective = self._effective_params(params)
@@ -100,19 +101,19 @@ class WeightedOpacityLine(DataPlotter):
         if isinstance(effective, WeightedOpacityLineParameter) and effective.linewidth is not None:
             kwargs["linewidths"] = effective.linewidth
         collection = LineCollection(as_segment_list(segments), **kwargs)
-        ax = canvas.ax()
+        ax = panel.ax()
         ax.add_collection(collection)
         ax.autoscale_view()
 
     def render_plotly(
         self,
-        canvas: PlotlyCanvas,
+        panel: PlotlyPanel,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
         """Draw at most 16 traces, one per opacity level.
 
         Args:
-            canvas: Target plotly canvas.
+            panel: Target plotly panel.
             params: Optional call-site styling overriding the stored params.
 
         Raises:
@@ -148,4 +149,4 @@ class WeightedOpacityLine(DataPlotter):
                     showlegend=False,
                 )
             )
-        canvas.fig().add_traces(traces)
+        panel.fig().add_traces(traces)

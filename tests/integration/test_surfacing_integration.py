@@ -16,7 +16,7 @@ from fgx.coring import ExplanationContext  # noqa: E402
 from fgx.coring.configuring import ExplanationConfiguration  # noqa: E402
 from fgx.coring.configuring.basing import RegressionBaseConfiguration  # noqa: E402
 from fgx.coring.configuring.featuring import NumericalFeatureConfiguration  # noqa: E402
-from fgx.explaining import FeatureDistributionSurfacePlot  # noqa: E402
+from fgx.explaining._surfacing import FeatureDistributionSurfacePlot  # noqa: E402
 
 N_BINS = 10
 
@@ -41,7 +41,7 @@ def test_surface_matplotlib_round_trip(technique: str, tmp_path: Path) -> None:
     path = tmp_path / f"surface_{technique}.png"
     plot.save(str(path))
     assert path.exists() and path.stat().st_size > 0
-    matplotlib.pyplot.close(plot.canvas().ax().get_figure())
+    matplotlib.pyplot.close(plot.panel().ax().get_figure())
 
 
 @pytest.mark.plotly
@@ -51,7 +51,7 @@ def test_surface_plotly_structure(technique: str) -> None:
     plot = FeatureDistributionSurfacePlot(
         _context(), technique=technique, backend="plotly"
     ).render()
-    figure = plot.canvas().fig()
+    figure = plot.panel().fig()
     # mesh + outline per ridge, plus ground scatter, ground line, and the
     # normalization-factor wall (mesh + line).
     assert len(figure.data) == 2 * N_BINS + 4
@@ -82,4 +82,4 @@ def test_surface_m_pdp_with_empty_bins_round_trip(backend: str) -> None:
     data = plot.to_bytes("png" if backend == "matplotlib" else "html")
     assert len(data) > 0
     if backend == "matplotlib":
-        matplotlib.pyplot.close(plot.canvas().ax().get_figure())
+        matplotlib.pyplot.close(plot.panel().ax().get_figure())

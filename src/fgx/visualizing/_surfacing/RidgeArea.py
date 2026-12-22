@@ -1,0 +1,126 @@
+"""Filled vertical area standing at a fixed position along a 3D ridge axis."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from typing import Any
+
+import numpy as np
+from mpl_toolkits.mplot3d.art3d import Poly3DCollection  # type: ignore[import-untyped]
+
+from fgx.visualizing._shared import as_float_array, require_plotly
+from fgx.visualizing._surfacing._shared import curtain_mesh, curtain_polygons
+from fgx.visualizing.elementing.basing import DataPlotter, DataPlotterParameter
+from fgx.visualizing.elementing.paneling import MatplotlibPanel, PlotlyPanel
+from fgx.visualizing.elementing.spanning.AreaParameter import AreaParameter
+
+
+class RidgeArea(DataPlotter):
+    """Render a filled area between a curve and a baseline at a fixed ridge position.
+
+    The area stands in the ``(y, z)`` plane at a constant coordinate ``position``
+    along the ridge (x) axis, so several ridges rendered at increasing positions
+    form the parallel-areas ridgeline plot.
+    """
+
+    _param_class = AreaParameter
+
+    def __init__(
+        self,
+        position: float,
+        y: Sequence[float],
+        z: Sequence[float],
+        baseline: float = 0.0,
+        params: AreaParameter | None = None,
+    ) -> None:
+        """Store the ridge position, the curve, the baseline and optional styling.
+
+        Args:
+            position: Constant coordinate on the ridge (x) axis for this area.
+            y: Curve coordinates on the y axis (shared prediction grid).
+            z: Curve heights on the z axis (probability); one per ``y``.
+            baseline: Constant lower boundary on the z axis; defaults to ``0.0``.
+            params: Optional default styling.
+
+        Raises:
+            ValueError: If ``y`` and ``z`` differ in length.
+        """
+        super().__init__(params)
+        if len(y) != len(z):
+            raise ValueError("y and z must have the same length")
+        self.position = position
+        self.y = y
+        self.z = z
+        self.baseline = baseline
+
+    def render_matplotlib(
+        self,
+        panel: MatplotlibPanel,
+        params: DataPlotterParameter | dict[str, Any] | None = None,
+    ) -> None:
+        """Draw the area as a ``Poly3DCollection`` (one polygon per finite run).
+
+        Args:
+            panel: Target matplotlib 3D panel.
+            params: Optional call-site styling overriding the stored params.
+        """
+        effective = self._effective_params(params)
+        polygons = self._polygons()
+        if not polygons:
+            return
+        polygon = Poly3DCollection(polygons)
+        if isinstance(effective, AreaParameter):
+            if effective.color is not None:
+                polygon.set_facecolor(effective.color.to_rgba())
+            if effective.alpha is not None:
+                polygon.set_alpha(effective.alpha)
+            polygon.set_edgecolor(
+                effective.edge_color.to_rgba() if effective.edge_color is not None else "none"
+            )
+            if effective.edge_width is not None:
+                polygon.set_linewidth(effective.edge_width)
+        panel.ax().add_collection3d(polygon)  # type: ignore[attr-defined]
+
+    def render_plotly(
+        self,
+        panel: PlotlyPanel,
+        params: DataPlotterParameter | dict[str, Any] | None = None,
+    ) -> None:
+        """Draw the area as one ``go.Mesh3d`` trace.
+
+        Args:
+            panel: Target plotly 3D panel.
+            params: Optional call-site styling overriding the stored params.
+
+        Raises:
+            ImportError: If plotly is not installed.
+        """
+        go = require_plotly()
+        effective = self._effective_params(params)
+        xs, ys, zs, i, j, k = self._mesh()
+        mesh_kwargs: dict[str, Any] = {"i": i, "j": j, "k": k, "hoverinfo": "skip"}
+        if isinstance(effective, AreaParameter):
+            fillcolor = effective.plotly_fillcolor()
+            if fillcolor is not None:
+                mesh_kwargs["color"] = fillcolor
+            if effective.alpha is not None:
+                mesh_kwargs["opacity"] = effective.alpha
+        panel.fig().add_trace(go.Mesh3d(x=xs, y=ys, z=zs, **mesh_kwargs))
+
+    def _polygons(self) -> list[np.ndarray]:
+        """Return one closed ``(x, y, z)`` polygon per run of finite curve points."""
+        return [
+            np.column_stack((np.full(len(outline), float(self.position)), outline))
+            for outline in curtain_polygons(
+                as_float_array(self.y), as_float_array(self.z), self.baseline
+            )
+        ]
+
+    def _mesh(
+        self,
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+        """Return mesh coordinates and triangle indices for the filled band."""
+        ys, zs, i, j, k = curtain_mesh(
+            as_float_array(self.y), as_float_array(self.z), self.baseline
+        )
+        return np.full(ys.size, float(self.position)), ys, zs, i, j, k

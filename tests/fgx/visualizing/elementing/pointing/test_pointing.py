@@ -10,8 +10,8 @@ from fgx.visualizing.coloring import Color
 from fgx.visualizing.elementing import (
     ErrorBar,
     ErrorBarParameter,
-    MatplotlibCanvas,
-    PlotlyCanvas,
+    MatplotlibPanel,
+    PlotlyPanel,
     Point,
     PointParameter,
     Scatter,
@@ -27,26 +27,26 @@ BLUE = Color.from_name("blue")
 # ---------------------------------------------------------------------------
 
 
-def test_point_render_matplotlib_adds_line(mpl_canvas: MatplotlibCanvas) -> None:
-    Point(1.0, 2.0, PointParameter(color=RED, marker="o", size=5.0)).render_matplotlib(mpl_canvas)
-    assert len(mpl_canvas.ax().lines) == 1
+def test_point_render_matplotlib_adds_line(mpl_panel: MatplotlibPanel) -> None:
+    Point(1.0, 2.0, PointParameter(color=RED, marker="o", size=5.0)).render_matplotlib(mpl_panel)
+    assert len(mpl_panel.ax().lines) == 1
 
 
-def test_point_render_plotly_adds_marker_trace(plotly_canvas: PlotlyCanvas) -> None:
-    Point(1.0, 2.0, PointParameter(color=RED, size=5.0)).render_plotly(plotly_canvas)
-    trace = plotly_canvas.fig().data[0]
+def test_point_render_plotly_adds_marker_trace(plotly_panel: PlotlyPanel) -> None:
+    Point(1.0, 2.0, PointParameter(color=RED, size=5.0)).render_plotly(plotly_panel)
+    trace = plotly_panel.fig().data[0]
     assert trace.mode == "markers"
     assert trace.marker.color.startswith("rgba(")
 
 
-def test_point_render_with_call_site_params(plotly_canvas: PlotlyCanvas) -> None:
-    Point(0.0, 0.0).render_plotly(plotly_canvas, {"color": BLUE})
-    assert plotly_canvas.fig().data[0].marker.color.startswith("rgba(")
+def test_point_render_with_call_site_params(plotly_panel: PlotlyPanel) -> None:
+    Point(0.0, 0.0).render_plotly(plotly_panel, {"color": BLUE})
+    assert plotly_panel.fig().data[0].marker.color.startswith("rgba(")
 
 
-def test_point_no_params_renders_without_error(mpl_canvas: MatplotlibCanvas) -> None:
-    Point(0.0, 0.0).render_matplotlib(mpl_canvas)
-    assert len(mpl_canvas.ax().lines) == 1
+def test_point_no_params_renders_without_error(mpl_panel: MatplotlibPanel) -> None:
+    Point(0.0, 0.0).render_matplotlib(mpl_panel)
+    assert len(mpl_panel.ax().lines) == 1
 
 
 # ---------------------------------------------------------------------------
@@ -54,15 +54,15 @@ def test_point_no_params_renders_without_error(mpl_canvas: MatplotlibCanvas) -> 
 # ---------------------------------------------------------------------------
 
 
-def test_scatter_render_matplotlib_adds_collection(mpl_canvas: MatplotlibCanvas) -> None:
-    Scatter([1, 2, 3], [3, 2, 1]).render_matplotlib(mpl_canvas)
-    assert len(mpl_canvas.ax().collections) == 1
+def test_scatter_render_matplotlib_adds_collection(mpl_panel: MatplotlibPanel) -> None:
+    Scatter([1, 2, 3], [3, 2, 1]).render_matplotlib(mpl_panel)
+    assert len(mpl_panel.ax().collections) == 1
 
 
-def test_scatter_per_point_colors_plotly(plotly_canvas: PlotlyCanvas) -> None:
+def test_scatter_per_point_colors_plotly(plotly_panel: PlotlyPanel) -> None:
     params = ScatterParameter(colors=[RED, BLUE], sizes=[25.0, 100.0])
-    Scatter([1, 2], [2, 1], params).render_plotly(plotly_canvas)
-    marker = plotly_canvas.fig().data[0].marker
+    Scatter([1, 2], [2, 1], params).render_plotly(plotly_panel)
+    marker = plotly_panel.fig().data[0].marker
     assert len(marker.color) == 2
     # Matplotlib areas (points^2) become plotly diameters (pixels at 100 dpi).
     assert tuple(marker.size) == pytest.approx((5.0 * 100 / 72, 10.0 * 100 / 72))
@@ -117,27 +117,27 @@ def test_scatter_colors_length_mismatch_raises() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_errorbar_render_matplotlib(mpl_canvas: MatplotlibCanvas) -> None:
+def test_errorbar_render_matplotlib(mpl_panel: MatplotlibPanel) -> None:
     ErrorBar(
         [1, 2],
         [2, 1],
         xerr=[0.1, 0.2],
         yerr=0.3,
         params=ErrorBarParameter(color=RED, linewidth=2.0, capsize=4.0),
-    ).render_matplotlib(mpl_canvas)
-    assert len(mpl_canvas.ax().containers) == 1
+    ).render_matplotlib(mpl_panel)
+    assert len(mpl_panel.ax().containers) == 1
 
 
-def test_errorbar_render_plotly_array_and_scalar(plotly_canvas: PlotlyCanvas) -> None:
-    ErrorBar([1, 2], [2, 1], xerr=[0.1, 0.2], yerr=0.3).render_plotly(plotly_canvas)
-    trace = plotly_canvas.fig().data[0]
+def test_errorbar_render_plotly_array_and_scalar(plotly_panel: PlotlyPanel) -> None:
+    ErrorBar([1, 2], [2, 1], xerr=[0.1, 0.2], yerr=0.3).render_plotly(plotly_panel)
+    trace = plotly_panel.fig().data[0]
     assert tuple(trace.error_x.array) == (0.1, 0.2)
     assert trace.error_y.value == 0.3
 
 
-def test_errorbar_no_errors_still_renders(plotly_canvas: PlotlyCanvas) -> None:
-    ErrorBar([1, 2], [2, 1]).render_plotly(plotly_canvas)
-    assert len(plotly_canvas.fig().data) == 1
+def test_errorbar_no_errors_still_renders(plotly_panel: PlotlyPanel) -> None:
+    ErrorBar([1, 2], [2, 1]).render_plotly(plotly_panel)
+    assert len(plotly_panel.fig().data) == 1
 
 
 def test_errorbar_xerr_length_mismatch_raises() -> None:

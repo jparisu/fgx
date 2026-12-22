@@ -12,6 +12,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - `ExplanationSummary1D` (also `fgx.ExplanationSummary1D`): the summary of an explanation with one studied
   feature, as the curves a figure draws (`pdp_curve`, `ice_curves`, `band`, `normalization_factor`,
   `reliability`, `feature_values`, `feature_kind`). It reads the studied feature from the explanation.
+- `fgx.explaining.layering`: layers, the pieces of an explanation panel. A `Layer` reads an `ExplanationContext`
+  and draws one piece on a panel: `PointsLayer`, `IceLayer`, `MeanLayer`, `BandLayer`, `ClassStackLayer`,
+  `ClassDensityLayer`, `ClassDistributionLayer` and `DistributionLayer`. Its look is a dict of params, e.g.
+  `IceLayer("kernel", {"alpha": 0.3})`; an unknown param is an error. `LayerRegistry` names one layer of one
+  locality per name: `PDP` / `m-PDP` / `l-PDP` (the mean), `ICE` / `m-ICE` / `l-ICE` (the ICE curves),
+  `PDP-std` / `m-PDP-std` / `l-PDP-std` (the spread band), `raw`, `PDP-class`, `l-PDP-class`, `class-dist`,
+  `class-violin`, `class-box` and `distribution`; the previous aliases stay as names.
+- `fgx.Canvas` (`fgx.explaining.canvasing`): one explanation figure of one feature, from a context (or
+  `Canvas.from_default(base, feature, techniques)`) and a list of techniques drawn in order, e.g.
+  `["l-ICE", "l-PDP"]`. It draws on a new figure (`figure`, `save`, `to_bytes`, `show`, with `backend=`) or on a
+  figure of your own (`draw` on matplotlib axes, or on a plotly figure and its `row`, `col`). Its `context()`
+  gives the explanations. `ExplanationGridPlot.canvas(row, col)` returns the canvas of a cell.
+- `Panel` methods that draw and set the axes on either backend (`draw`, `set_x_ticks`, `set_x_limits`,
+  `hide_ticks`, `hide_y_ticks`, `add_headroom`, `add_color_legend`, `close`, `backend_figure`), and
+  `MatplotlibPanelGrid` / `PlotlyPanelGrid`, the grids the figure builders return, with the figure decorations
+  (`share_distribution_y`, `gather_legend`, `resize_legends`, `set_panel_labels`, `set_column_titles`).
+  `PlotlyFigureBuilder.merge_cell` copies a figure into a cell of a subplot figure.
+- `WeightedWidthLine` and `WeightedOpacityLine` also take one width or weight per point (a segment takes the
+  mean of its two points).
 
 ### Changed
 
@@ -26,6 +45,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   `fgx.run_application` and `fgx.ApplicationConfiguration` are no longer exported from `fgx`; import them
   from `fgx._applying`. The `fgx` command line, `fgx-trim-borders`, `python -m fgx` and the web app work as
   before; the command line is documented as work in progress.
+- Breaking: `fgx.explaining` is split by job: `summarizing` (numbers), `layering` (pieces of a panel),
+  `canvasing` (one figure) and `gridding` (`ExplanationGridPlot`). The techniques (`PDPTechnique`,
+  `LocalPDPTechnique`, `MarginalPDPTechnique`, `LocalStdTechnique`, `ExpectationTechnique`,
+  `ComparisonTechnique`, `RawDataTechnique`, the class techniques), `TechniqueRegistry`, `RenderRequest`,
+  `SummarySource`, the grid binding classes and `FeatureDistributionBox` are removed; use the layers and
+  `LayerRegistry`.
+- Breaking: a technique name is one layer. `"PDP"`, `"m-PDP"` and `"l-PDP"` draw only the mean, and
+  `"l-PDP-std"` only the band; `"all"` (`"comparison"`) is removed. `ExplanationGridPlot` takes rows of
+  techniques, each drawn in one cell, and a technique alone is a row of one. The previous looks:
+  `"PDP"` is `["ICE", "PDP"]` (the same for m- and l-), `"l-PDP-std"` is `["l-PDP-std", "l-PDP"]`, `"all"` is
+  `[("raw", {"size": 12.0}), "PDP", "m-PDP", "l-PDP"]`, and `show_points` is a `("raw", {"size": 12.0,
+  "alpha": 0.4})` first in the row. The default rows are `[["ICE", "PDP"], ["l-ICE", "l-PDP"], ["m-ICE",
+  "m-PDP"]]`. A row label is its names joined with `" + "` (`axis_labels` maps it). Params lost their prefix:
+  `ice_alpha` is the `alpha` of an ICE layer, `line_color` the `color` of a mean layer, `band_mode` the `mode`
+  of a band layer, and so on.
+- Breaking: `fgx.visualizing` `Canvas`, `MatplotlibCanvas` and `PlotlyCanvas` are renamed `Panel`,
+  `MatplotlibPanel` and `PlotlyPanel` (module `elementing.paneling`), and the render methods take `panel`.
+  `PanelGrid.canvas()` is `PanelGrid.figure_panel()`.
+- Breaking: `fgx.visualizing.plotting` is removed. `LinePlot`, `ScatterPlot`, `MultiLinePlot`, `BandPlot`,
+  `DistributionPlot`, `FilledLinePlot` and `WeightedLinePlot` only wrapped elements: use `Line`, `Scatter`, a
+  `Collection`, `Area`, `Histogram`, `AreaUnderCurve` with `Line`, `WeightedWidthLine` /
+  `WeightedOpacityLine`. `LineCloudPlot`, `RugPlot` and `GroupedDistributionPlot` are now the elements
+  `LineCloud`, `Rug` and `GroupedDistribution`.
+- Breaking: the 3D ridgeline (`FeatureDistributionSurfacePlot`, `FeatureDistributionSurface` and
+  `fgx.visualizing.surfacing`) is private work in progress: `fgx.explaining._surfacing` and
+  `fgx.visualizing._surfacing`. `fgx.FeatureDistributionSurfacePlot` is no longer exported.
 
 ## [1.0.0] - 2026-12-18
 
@@ -95,7 +140,7 @@ It contains breaking changes with respect to 0.5.0; they are listed below.
   generator with seed 2, they are the point clouds of its figures.
 - Reproducibility: `RandomGenerator` wraps NumPy's PCG64 generator, with `set_seed`, `get_default_rng`,
   `resolve_rng`, `truncated_normal` (redraws, never clips) and `derive_seed`.
-- `Canvas.to_bytes()` and suffix-based `Canvas.save()` on both backends. Saving the same figure twice gives the
+- `Panel.to_bytes()` and suffix-based `Panel.save()` on both backends. Saving the same figure twice gives the
   same bytes in PNG, SVG and PDF (matplotlib) and HTML (plotly).
 - A warning when the model returns NaN or infinite predictions.
 - Tests that check every paper equation against an independent NumPy formula.

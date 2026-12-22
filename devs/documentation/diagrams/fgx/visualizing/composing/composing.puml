@@ -2,12 +2,12 @@
 
 skinparam classAttributeIconSize 0
 
-package "fgx.visualizing.elementing.canvasing" {
-    abstract class Canvas
-    class MatplotlibCanvas
-    class PlotlyCanvas
-    Canvas <|-- MatplotlibCanvas
-    Canvas <|-- PlotlyCanvas
+package "fgx.visualizing.elementing.paneling" {
+    abstract class Panel
+    class MatplotlibPanel
+    class PlotlyPanel
+    Panel <|-- MatplotlibPanel
+    Panel <|-- PlotlyPanel
 }
 
 package "fgx.visualizing.composing" {
@@ -18,37 +18,64 @@ package "fgx.visualizing.composing" {
         + distribution_row : bool
         + row_heights : sequence
         + shared_x : bool
+        + shared_y : bool | str
+        + figsize
+        + col_labels / row_labels
     }
 
-    class PanelGrid {
-        + cell(row, col) : Canvas
-        + distribution_cell(col) : Canvas?
-        + canvas() : Canvas
+    abstract class PanelGrid {
+        + rows() / cols()
+        + cell(row, col) : Panel
+        + distribution_cell(col) : Panel?
+        + all_cells() / first_column()
+        + figure_panel() : Panel
+        + save(path) / to_bytes() / show()
+        + {abstract} share_distribution_y(factor)
+        + {abstract} gather_legend(row, col)
+        + {abstract} resize_legends(size)
+        + {abstract} set_panel_labels(texts, size)
+        + {abstract} set_column_titles(titles, size)
     }
+    class MatplotlibPanelGrid
+    class PlotlyPanelGrid
 
     abstract class FigureBuilder {
         + build(shape: GridShape) : PanelGrid
     }
 
     class MatplotlibFigureBuilder
-    class PlotlyFigureBuilder
+    class PlotlyFigureBuilder {
+        + {static} merge_cell(master, staging, row, col)
+    }
 
     FigureBuilder <|-- MatplotlibFigureBuilder
     FigureBuilder <|-- PlotlyFigureBuilder
+    PanelGrid <|-- MatplotlibPanelGrid
+    PanelGrid <|-- PlotlyPanelGrid
     FigureBuilder ..> GridShape : consumes
-    FigureBuilder ..> PanelGrid : produces
-    PanelGrid o--> Canvas : cells
+    MatplotlibFigureBuilder ..> MatplotlibPanelGrid : produces
+    PlotlyFigureBuilder ..> PlotlyPanelGrid : produces
+    PanelGrid o--> Panel : cells
 }
+
+MatplotlibPanelGrid o--> MatplotlibPanel
+PlotlyPanelGrid o--> PlotlyPanel
 
 note bottom of PlotlyFigureBuilder
   make_subplots master figure.
-  Each cell = staging PlotlyCanvas;
-  traces merged into master at (row,col).
+  Each cell = staging PlotlyPanel;
+  traces merged into master at (row,col)
+  by merge_cell when figure_panel() is asked.
 end note
 
 note bottom of MatplotlibFigureBuilder
   GridSpec; each cell is a real Axes
-  wrapped in MatplotlibCanvas directly.
+  wrapped in MatplotlibPanel directly.
+end note
+
+note right of PanelGrid
+  Figure decorations that span several cells
+  live in the backend subclasses.
 end note
 
 @enduml

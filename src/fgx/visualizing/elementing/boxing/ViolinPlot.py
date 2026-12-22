@@ -8,7 +8,7 @@ from typing import Any, cast
 from fgx.visualizing._shared import require_plotly
 from fgx.visualizing.elementing.basing import DataPlotter, DataPlotterParameter
 from fgx.visualizing.elementing.boxing.ViolinPlotParameter import ViolinPlotParameter
-from fgx.visualizing.elementing.canvasing import MatplotlibCanvas, PlotlyCanvas
+from fgx.visualizing.elementing.paneling import MatplotlibPanel, PlotlyPanel
 
 
 class ViolinPlot(DataPlotter):
@@ -42,7 +42,7 @@ class ViolinPlot(DataPlotter):
 
     def render_matplotlib(
         self,
-        canvas: MatplotlibCanvas,
+        panel: MatplotlibPanel,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
         """Draw the violin with ``Axes.violinplot`` at :attr:`position`.
@@ -52,7 +52,7 @@ class ViolinPlot(DataPlotter):
         wide) and ``label`` becomes the x tick label.
 
         Args:
-            canvas: Target matplotlib canvas.
+            panel: Target matplotlib panel.
             params: Optional call-site styling (a :class:`ViolinPlotParameter` or a dict of
                 its attributes) overriding the stored params.
 
@@ -64,7 +64,7 @@ class ViolinPlot(DataPlotter):
         color = alpha = show_box = None
         if isinstance(effective, ViolinPlotParameter):
             color, alpha, show_box = effective.color, effective.alpha, effective.show_box
-        ax = canvas.ax()
+        ax = panel.ax()
         violin_kwargs: dict[str, Any] = {"positions": [self.position]}
         if self.width is not None:
             violin_kwargs["widths"] = self.width
@@ -92,7 +92,7 @@ class ViolinPlot(DataPlotter):
 
     def render_plotly(
         self,
-        canvas: PlotlyCanvas,
+        panel: PlotlyPanel,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
         """Add the data as one ``go.Violin`` trace that ends at the data extrema.
@@ -102,7 +102,7 @@ class ViolinPlot(DataPlotter):
         are not applied: plotly places the violin by its trace name.
 
         Args:
-            canvas: Target plotly canvas.
+            panel: Target plotly panel.
             params: Optional call-site styling (a :class:`ViolinPlotParameter` or a dict of
                 its attributes) overriding the stored params.
 
@@ -124,4 +124,4 @@ class ViolinPlot(DataPlotter):
                 trace_kwargs["opacity"] = effective.alpha
             if effective.show_box is not None:
                 trace_kwargs["box_visible"] = effective.show_box
-        canvas.fig().add_trace(go.Violin(**trace_kwargs))
+        panel.fig().add_trace(go.Violin(**trace_kwargs))

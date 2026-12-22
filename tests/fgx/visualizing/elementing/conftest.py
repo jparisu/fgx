@@ -13,23 +13,23 @@ import matplotlib.pyplot as plt  # noqa: E402
 import pytest  # noqa: E402
 
 from fgx.visualizing.coloring import Color  # noqa: E402
-from fgx.visualizing.elementing import MatplotlibCanvas, PlotlyCanvas  # noqa: E402
+from fgx.visualizing.elementing import MatplotlibPanel, PlotlyPanel  # noqa: E402
 
 
 @pytest.fixture
-def mpl_canvas() -> Iterator[MatplotlibCanvas]:
-    """Provide a fresh matplotlib canvas and close its figure afterwards."""
+def mpl_panel() -> Iterator[MatplotlibPanel]:
+    """Provide a fresh matplotlib panel and close its figure afterwards."""
     fig, ax = plt.subplots()
     try:
-        yield MatplotlibCanvas(ax)
+        yield MatplotlibPanel(ax)
     finally:
         plt.close(fig)
 
 
 @pytest.fixture
-def plotly_canvas(go: ModuleType) -> PlotlyCanvas:
-    """Provide a fresh plotly canvas wrapping an empty figure (skipped without plotly)."""
-    return PlotlyCanvas(go.Figure())
+def plotly_panel(go: ModuleType) -> PlotlyPanel:
+    """Provide a fresh plotly panel wrapping an empty figure (skipped without plotly)."""
+    return PlotlyPanel(go.Figure())
 
 
 @pytest.fixture

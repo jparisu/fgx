@@ -1,0 +1,69 @@
+@startuml surfacing
+
+skinparam classAttributeIconSize 0
+
+package "fgx.visualizing.coloring" {
+    class Color
+}
+
+package "fgx.visualizing.elementing.basing" {
+    abstract class DataPlotter
+}
+
+package "fgx.visualizing.elementing.paneling" {
+    abstract class Panel
+    class MatplotlibPanel
+    class PlotlyPanel
+}
+
+package "fgx.visualizing.elementing" {
+    class AreaParameter
+    class LineParameter
+    class ScatterParameter
+}
+
+package "fgx.visualizing._surfacing" {
+    class SurfaceFigureBuilder {
+        + build(backend, figsize) : Panel
+        + set_labels(panel, backend, x, y, z)
+        + set_title(panel, backend, title)
+    }
+    class RidgeArea
+    class WallArea
+    class Line3D
+    class Scatter3D
+    class RidgelinePlot {
+        + positions
+        + y_grid
+        + z
+        + palette
+    }
+
+    DataPlotter <|-- RidgeArea
+    DataPlotter <|-- WallArea
+    DataPlotter <|-- Line3D
+    DataPlotter <|-- Scatter3D
+    DataPlotter <|-- RidgelinePlot
+}
+
+RidgeArea ..> AreaParameter : styled by
+WallArea ..> AreaParameter : styled by
+Line3D ..> LineParameter : styled by
+Scatter3D ..> ScatterParameter : styled by
+
+RidgelinePlot ..> RidgeArea : builds many
+RidgelinePlot ..> WallArea : back wall
+RidgelinePlot ..> Line3D : outlines + ground line
+RidgelinePlot ..> Scatter3D : ground scatter
+RidgelinePlot ..> Color : palette per ridge
+
+SurfaceFigureBuilder ..> MatplotlibPanel : Axes3D scene
+SurfaceFigureBuilder ..> PlotlyPanel : 3D scene
+
+note bottom of RidgelinePlot
+  A 3D ridgeline for any data:
+  one ridge per position, styled
+  with the 2D parameter classes.
+end note
+
+@enduml

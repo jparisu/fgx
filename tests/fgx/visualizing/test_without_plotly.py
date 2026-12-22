@@ -84,17 +84,17 @@ def test_matplotlib_render_and_png_export_without_plotly() -> None:
         """
         import json
         from fgx.visualizing import (
-            GridShape, LineCloudPlot, LinePlot, MatplotlibFigureBuilder, StackedArea,
+            GridShape, LineCloud, Line, MatplotlibFigureBuilder, StackedArea,
         )
         panel = MatplotlibFigureBuilder().build(GridShape(rows=2, cols=1, distribution_row=True))
-        LinePlot([0, 1, 2], [0, float("nan"), 1]).render_matplotlib(panel.cell(0, 0))
-        LineCloudPlot([[0, 1, 2], [1, 0, 1]], widths=[[1, 2, 1], [2, 1, 2]]).render_matplotlib(
+        Line([0, 1, 2], [0, float("nan"), 1]).render_matplotlib(panel.cell(0, 0))
+        LineCloud([[0, 1, 2], [1, 0, 1]], widths=[[1, 2, 1], [2, 1, 2]]).render_matplotlib(
             panel.cell(1, 0)
         )
         StackedArea([0, 1], [[0.5, 0.5], [0.5, 0.5]]).render_matplotlib(
             panel.distribution_cell(0)
         )
-        png = panel.canvas().to_bytes("png")
+        png = panel.figure_panel().to_bytes("png")
         print(json.dumps({"png": png[:8].hex(), "size": len(png)}))
         """
     )
@@ -107,16 +107,15 @@ def test_matplotlib_render_and_png_export_without_plotly() -> None:
     [
         "PlotlyFigureBuilder().build(GridShape(rows=1, cols=1))",
         "SurfaceFigureBuilder().build('plotly')",
-        "LinePlot([0, 1], [0, 1]).render_plotly(PlotlyCanvas(None))",
+        "Line([0, 1], [0, 1]).render_plotly(PlotlyPanel(None))",
     ],
 )
 def test_choosing_plotly_raises_with_install_hint(call: str) -> None:
     result = _run(
         f"""
         import json
-        from fgx.visualizing import (
-            GridShape, LinePlot, PlotlyCanvas, PlotlyFigureBuilder, SurfaceFigureBuilder,
-        )
+        from fgx.visualizing import GridShape, Line, PlotlyPanel, PlotlyFigureBuilder
+        from fgx.visualizing._surfacing import SurfaceFigureBuilder
         try:
             {call}
         except ImportError as error:

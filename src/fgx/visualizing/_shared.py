@@ -129,3 +129,17 @@ def as_float_array(values: Sequence[float] | np.ndarray) -> np.ndarray:
         else values,
         dtype=float,
     ).reshape(-1)
+
+
+def finite_max(values: Sequence[float] | np.ndarray) -> float:
+    """Return the largest finite value, or ``0.0`` when there is none.
+
+    Args:
+        values: Numbers (NaN and infinities are ignored).
+
+    Returns:
+        The largest finite value.
+    """
+    array = np.asarray(values, dtype=float).reshape(-1)
+    finite = array[np.isfinite(array)]
+    return float(finite.max()) if finite.size else 0.0

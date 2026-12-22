@@ -42,7 +42,8 @@ plot.save("bike_sharing.png")
 ```
 
 This trains a random forest on the bundled bike-sharing data and writes the figure above:
-one column per feature, one row per technique (PDP, l-PDP, m-PDP) and the data distribution at the bottom.
+one column per feature, one row per technique (PDP, l-PDP and m-PDP, each over its ICE curves)
+and the data distribution at the bottom.
 To explain your own fitted model, pass its prediction function and your DataFrame `X`
 (for a classifier, `predict_proba` and `ClassificationBaseConfiguration`):
 
@@ -53,6 +54,15 @@ fgx.ExplanationGridPlot.from_default(base, ["feature_a", "feature_b"]).save("my_
 
 For a classifier, line techniques such as PDP draw one class: the first by default,
 or the one `class_selector` picks. The row label names it.
+
+One cell on its own is a `Canvas`. Save it, or draw it in your own matplotlib axes or plotly subplot:
+
+```python
+import matplotlib.pyplot as plt
+
+fig, ax = plt.subplots()
+fgx.Canvas.from_default(base, "feature_a", ["l-ICE", "l-PDP"]).draw(ax)
+```
 
 **Command line (work in progress):** `fgx plot --dataset penguins` trains, explains and saves the figure in one command
 (`--csv FILE --target COLUMN` for your own data); `fgx datasets` lists the bundled datasets.

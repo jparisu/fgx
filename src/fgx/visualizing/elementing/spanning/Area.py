@@ -7,7 +7,7 @@ from typing import Any
 
 from fgx.visualizing._shared import as_float_array, require_plotly
 from fgx.visualizing.elementing.basing import DataPlotter, DataPlotterParameter
-from fgx.visualizing.elementing.canvasing import MatplotlibCanvas, PlotlyCanvas
+from fgx.visualizing.elementing.paneling import MatplotlibPanel, PlotlyPanel
 from fgx.visualizing.elementing.spanning._shared import band_polygons
 from fgx.visualizing.elementing.spanning.AreaParameter import AreaParameter
 
@@ -50,27 +50,27 @@ class Area(DataPlotter):
 
     def render_matplotlib(
         self,
-        canvas: MatplotlibCanvas,
+        panel: MatplotlibPanel,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
         """Fill between the curves with ``Axes.fill_between`` (NaN leaves a gap).
 
         Args:
-            canvas: Target matplotlib canvas.
+            panel: Target matplotlib panel.
             params: Optional call-site styling overriding the stored params.
         """
         effective = self._effective_params(params)
-        canvas.ax().fill_between(self.x, self.y1, self.y2, **effective.to_matplotlib())
+        panel.ax().fill_between(self.x, self.y1, self.y2, **effective.to_matplotlib())
 
     def render_plotly(
         self,
-        canvas: PlotlyCanvas,
+        panel: PlotlyPanel,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
         """Fill between the curves with one ``fill="toself"`` trace.
 
         Args:
-            canvas: Target plotly canvas.
+            panel: Target plotly panel.
             params: Optional call-site styling overriding the stored params.
 
         Raises:
@@ -99,4 +99,4 @@ class Area(DataPlotter):
             edge_line = effective.plotly_edge_line()
             if edge_line:
                 trace_kwargs["line"] = edge_line
-        canvas.fig().add_trace(go.Scatter(x=xs, y=ys, **trace_kwargs))
+        panel.fig().add_trace(go.Scatter(x=xs, y=ys, **trace_kwargs))

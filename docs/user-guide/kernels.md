@@ -77,7 +77,7 @@ for label, factor in (("h / 4", 0.25), ("h (Silverman)", 1.0), ("4 h", 4.0)):
     contexts[label] = fgx.ExplanationContext(configuration)
 
 plot = fgx.ExplanationGridPlot(
-    contexts, techniques=["l-PDP-std"], cols="dataset", column_titles=list(contexts)
+    contexts, techniques=[["l-PDP-std", "l-PDP"]], cols="dataset", column_titles=list(contexts)
 )
 plot.save("bandwidths.png")
 ```

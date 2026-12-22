@@ -105,10 +105,10 @@ plot.save("penguins_scaled_stack.png")
 
 ## One class at a time
 
-`class_selector` picks the class that the line techniques (`PDP`, `m-PDP`, `l-PDP`, `l-PDP-std`, `all`, `raw`) draw.
+`class_selector` picks the class that the line techniques (`ICE`, `PDP` and `PDP-std`, their `m-` and `l-` versions, and `raw`) draw.
 The y axis is then the probability of that class.
 By default it is the first class.
-Their row label names it, as in `PDP: P(Gentoo)`.
+Their row label names it, as in `ICE + PDP: P(Gentoo)`.
 
 ```python
 import fgx
@@ -121,7 +121,7 @@ base = pipeline.base_configuration()
 plot = fgx.ExplanationGridPlot.from_default(
     base,
     ["bill_length_mm", "island"],
-    techniques=["PDP", "l-PDP-std"],
+    techniques=[["ICE", "PDP"], ["l-PDP-std", "l-PDP"]],
     class_selector="Gentoo",
 )
 plot.save("gentoo.png")

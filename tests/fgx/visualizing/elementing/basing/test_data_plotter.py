@@ -21,10 +21,10 @@ class StubParameter(DataPlotterParameter):
 class StubPlotter(DataPlotter):
     _param_class = StubParameter
 
-    def render_matplotlib(self, canvas: Any, params: Any = None) -> None:  # pragma: no cover
+    def render_matplotlib(self, panel: Any, params: Any = None) -> None:  # pragma: no cover
         pass
 
-    def render_plotly(self, canvas: Any, params: Any = None) -> None:  # pragma: no cover
+    def render_plotly(self, panel: Any, params: Any = None) -> None:  # pragma: no cover
         pass
 
 

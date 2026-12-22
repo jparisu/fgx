@@ -23,6 +23,7 @@ from fgx.coring.configuring.featuring import (  # noqa: E402
     NumericalFeatureConfiguration,
 )
 from fgx.explaining import ExplanationGridPlot  # noqa: E402
+from fgx.explaining.layering._shared import explanation_summary  # noqa: E402
 from fgx.mathing.localiting.kerneling import (  # noqa: E402
     Bandwidth,
     CategoricalKernel,
@@ -81,7 +82,7 @@ def test_reference_layout_round_trip(backend: str, tmp_path: Path) -> None:
 def test_plotly_grid_has_expected_structure() -> None:
     pytest.importorskip("plotly")
     plot = ExplanationGridPlot(_context(), techniques=["PDP", "l-PDP"], backend="plotly").render()
-    figure = plot.panel().canvas().fig()
+    figure = plot.panel().figure_panel().fig()
     # PDP (ICE bundle + curve) + l-PDP (bundled l-ICE + mean) + distribution (hist + rug).
     assert len(figure.data) > 3
 
@@ -136,10 +137,10 @@ def test_penguins_string_island_end_to_end(backend: str) -> None:
         backend=backend,
     ).render()
 
-    configuration = plot._feature_configuration("dataset", "island")
+    configuration = plot.canvas(0, 1).context().configuration.feature_configurations[0]
     assert isinstance(configuration, CategoricalFeatureConfiguration)
     assert list(configuration.feature_values) == ["Biscoe", "Dream", "Torgersen"]
-    kernel = plot._feature_context("dataset", "island").configuration.locality("kernel").locality
+    kernel = plot.canvas(0, 1).context().configuration.locality("kernel").locality
     assert isinstance(kernel, CategoricalKernel)
     classes = context.configuration.base_configuration.classes()
     assert classes == ["Adelie", "Chinstrap", "Gentoo"]
@@ -203,7 +204,7 @@ def test_bikes_like_cyclic_month(backend: str) -> None:
     plot = ExplanationGridPlot.from_default(
         _bikes_like_context().configuration.base_configuration,
         features=["temp", "hum", "mnth"],
-        techniques=[("PDP", {"show_points": True}), "l-PDP", "m-PDP", "l-PDP-std"],
+        techniques=[["raw", "ICE", "PDP"], "l-PDP", "m-PDP", ["l-PDP-std", "l-PDP"]],
         cyclic_features={"mnth": 12},
         feature_ticks={"mnth": {2: "Feb", 5: "May", 8: "Aug", 11: "Nov"}},
         distribution_pdf=True,
@@ -211,11 +212,12 @@ def test_bikes_like_cyclic_month(backend: str) -> None:
         backend=backend,
     ).render()
 
-    kernel = plot._feature_context("dataset", "mnth").configuration.locality("kernel").locality
+    month = plot.canvas(0, 2).context()
+    kernel = month.configuration.locality("kernel").locality
     assert isinstance(kernel, CyclicKernel) and kernel.periods == (12.0,)
     january = kernel.locality(np.array([1.0]), np.array([12.0]))
     assert january == pytest.approx(kernel.locality(np.array([1.0]), np.array([2.0])))
-    curve = plot._summary("dataset", "mnth", "kernel", None).pdp_curve()
+    curve = explanation_summary(month, "kernel").pdp_curve()
     assert np.isfinite(curve.y).all()
 
     if backend == "matplotlib":
@@ -259,11 +261,11 @@ def test_nan_gaps_render_on_every_technique(backend: str) -> None:
         _gap_context().configuration.base_configuration,
         features="x1",
         techniques=[
-            "PDP",
-            "l-PDP",
-            "l-PDP-std",
-            "m-PDP",
-            "all",
+            ["ICE", "PDP"],
+            ["l-ICE", "l-PDP"],
+            ["l-PDP-std", "l-PDP"],
+            ["m-ICE", "m-PDP"],
+            ["raw", "PDP", "m-PDP", "l-PDP"],
             ("l-PDP-class", {"show_boundary_std": True}),
         ],
         localities={"kernel": EpanechnikovKernel(Bandwidth.from_value(0.09))},
@@ -272,7 +274,7 @@ def test_nan_gaps_render_on_every_technique(backend: str) -> None:
         backend=backend,
     ).render()
     for locality in ("kernel", "marginal"):
-        curve = plot._summary("dataset", "x1", locality, None).pdp_curve()
+        curve = explanation_summary(plot.canvas(0, 0).context(), locality).pdp_curve()
         gap = (curve.x > 2.0) & (curve.x < 3.0)
         assert np.isnan(curve.y[gap]).all()
     assert plot.to_bytes("png" if backend == "matplotlib" else "html")

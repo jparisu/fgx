@@ -41,7 +41,8 @@ What each step does:
    The plot calls the model once per feature, on every ICE point,
    and every technique reuses those predictions.
 6. `ExplanationGridPlot` draws one column per feature and one row per technique.
-   The default rows are PDP, l-PDP and m-PDP; the bottom row is the distribution of each feature.
+   The default rows are PDP, l-PDP and m-PDP, each over its ICE curves;
+   the bottom row is the distribution of each feature.
 
 The month column shows why l-PDP exists. PDP is almost flat: it averages over
 every row, so each month is mixed with temperatures from the whole year.
@@ -122,7 +123,7 @@ plot.save("my_classifier.png")
 ```
 
 `PDP-class` and `l-PDP-class` stack every class.
-Line techniques such as `PDP` draw one class, the first by default (`class_selector` picks another),
+Line techniques such as `PDP` and `ICE` draw one class, the first by default (`class_selector` picks another),
 and their row label names it: `PDP: P(no)`.
 
 The model can be anything callable: a scikit-learn pipeline, a wrapper around a

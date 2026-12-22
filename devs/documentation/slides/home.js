@@ -76,8 +76,8 @@
     {
       title: "Figure",
       where: "explaining · visualizing",
-      text: "<code>ExplanationGridPlot</code> draws one row per technique (PDP, l-PDP, m-PDP, …) and one column per feature, from one context per feature; <code>from_default</code> builds them. The techniques live in <code>explaining.techniquing</code>; <code>visualizing</code> draws with matplotlib or plotly.",
-      pages: ["src/explaining/ExplanationGridPlot", "src/explaining/techniquing", "src/visualizing"],
+      text: "Each technique name is one layer of one locality: <code>[\"l-ICE\", \"l-PDP\"]</code> draws the l-ICE curves under the l-PDP. <code>Canvas</code> draws the layers of one feature on one figure; <code>ExplanationGridPlot</code> crosses rows of techniques with features in a grid that shares its axes, one canvas per cell, and <code>from_default</code> builds one context per feature. <code>visualizing</code> draws with matplotlib or plotly.",
+      pages: ["src/explaining/layering", "src/explaining/canvasing/Canvas", "src/explaining/gridding/ExplanationGridPlot", "src/visualizing"],
     },
   ];
 

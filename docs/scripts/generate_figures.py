@@ -18,6 +18,7 @@ import re
 import sys
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 os.environ.setdefault("MPLBACKEND", "Agg")
 
@@ -97,12 +98,16 @@ def example_bike_sharing() -> ExplanationGridPlot:
     dataset = BikeSharingDatasetAsset(features=_PAPER_BIKE_SHARING_FEATURES)
     pipeline = DatasetPipeline(dataset, builder, test_size=1 / 3, rng=0).fit()
     month = NumericalFeatureConfiguration("mnth", np.arange(1, 13, dtype=float))
-    with_points = {"show_points": True}
+    points = ("raw", {"size": 12.0, "alpha": 0.4})
     return ExplanationGridPlot.from_default(
         pipeline.base_configuration("test"),
         ["temp", "hum", month],
         cyclic_features={"mnth": 12},
-        techniques=[("PDP", with_points), ("m-PDP", with_points), ("l-PDP-std", with_points)],
+        techniques=[
+            [points, "ICE", "PDP"],
+            [points, "m-ICE", "m-PDP"],
+            [points, "l-PDP-std", "l-PDP"],
+        ],
         distribution_pdf=True,
         feature_bins={"mnth": 12},
         grid_size=120,
@@ -111,7 +116,11 @@ def example_bike_sharing() -> ExplanationGridPlot:
         width=12.0,
         height=8.8,
         axis_font_size=13,
-        axis_labels={"l-PDP-std": "l-PDP ± std"},
+        axis_labels={
+            "raw + ICE + PDP": "PDP",
+            "raw + m-ICE + m-PDP": "m-PDP",
+            "raw + l-PDP-std + l-PDP": "l-PDP ± std",
+        },
         feature_ticks={"mnth": {2: "Feb", 5: "May", 8: "Aug", 11: "Nov"}},
     )
 
@@ -132,15 +141,22 @@ def quickstart_classification() -> ExplanationGridPlot:
 
 
 def techniques() -> ExplanationGridPlot:
-    """Techniques: every regression technique on the correlated toy data."""
-    techniques = ["raw", "PDP", "m-PDP", "l-PDP-std", "all"]
+    """Techniques: rows of regression techniques on the correlated toy data."""
+    techniques: list[Any] = [
+        "raw",
+        ["ICE", "PDP"],
+        ["m-ICE", "m-PDP"],
+        ["l-PDP-std", "l-PDP"],
+        [("raw", {"size": 12.0}), "PDP", "m-PDP", "l-PDP"],
+    ]
+    titles = ["raw", "ICE + PDP", "m-ICE + m-PDP", "l-PDP-std + l-PDP", "raw + PDP + m-PDP + l-PDP"]
     return ExplanationGridPlot.from_default(
         _toy_base(),
         "x1",
         techniques=techniques,
         rows="feature",
         cols="technique",
-        column_titles=techniques,
+        column_titles=titles,
     )
 
 
@@ -149,7 +165,7 @@ def feature_types_categorical() -> ExplanationGridPlot:
     return ExplanationGridPlot.from_default(
         _bike_sharing_base(),
         ["season", "yr"],
-        techniques=["PDP", "l-PDP"],
+        techniques=[["ICE", "PDP"], ["l-ICE", "l-PDP"]],
         categorical_features=["yr"],
     )
 
@@ -164,7 +180,7 @@ def kernels_bandwidth() -> ExplanationGridPlot:
         localities = default_localities(data, [x1], bandwidth_factor=factor)
         contexts[label] = ExplanationContext(ExplanationConfiguration(base, [x1], localities))
     return ExplanationGridPlot(
-        contexts, techniques=["l-PDP-std"], cols="dataset", column_titles=list(contexts)
+        contexts, techniques=[["l-PDP-std", "l-PDP"]], cols="dataset", column_titles=list(contexts)
     )
 
 
@@ -184,7 +200,7 @@ def plotting_synthetic() -> ExplanationGridPlot:
     return ExplanationGridPlot.from_default(
         bases,
         "x1",
-        techniques=["raw", "PDP", "l-PDP-std"],
+        techniques=["raw", ["ICE", "PDP"], ["l-PDP-std", "l-PDP"]],
         cols="dataset",
         column_titles=["Uniform", "Non-uniform $x_2$", "Non-uniform $x_1$", "Correlation"],
         panel_labels=True,

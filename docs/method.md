@@ -225,7 +225,7 @@ The weighted ICE curves are the l-ICE curves.
 [`ExplanationContext.generate`][fgx.coring.ExplanationContext.ExplanationContext.generate]
 with the `"kernel"` locality pairs each prediction with its weight, and
 [`ExplanationSummary.pdp`][fgx.explaining.summarizing.ExplanationSummary.ExplanationSummary.pdp]
-computes the ratio. The `l-PDP` and `l-PDP-std` techniques draw it.
+computes the ratio. The `l-PDP` technique draws it, and `l-ICE` the weighted ICE curves.
 
 **Verified by**
 
@@ -342,7 +342,7 @@ keeps one prediction per class,
 [`FGXplanation.for_class`][fgx.coring.FGXplanation.FGXplanation.for_class] selects one, and
 [`ExplanationSummary.pdp`][fgx.explaining.summarizing.ExplanationSummary.ExplanationSummary.pdp]
 averages it.
-[`StackedClassificationTechnique`][fgx.explaining.techniquing.StackedClassificationTechnique.StackedClassificationTechnique]
+[`ClassStackLayer`][fgx.explaining.layering.ClassStackLayer.ClassStackLayer]
 stacks the classes (`PDP-class`, `l-PDP-class`).
 
 **Verified by**

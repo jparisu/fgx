@@ -27,11 +27,11 @@ package "Entry points  —  one call does it all" as L4 #FDF1EC {
 
 package "Facades  —  what end users call" as L3 #EAF2FB {
     package "fgx.explaining\nsrc/fgx/explaining/" as EXPLAINING {
-        [ExplanationGridPlot\nFeatureDistributionBox] as EXP_ROOT
-        [binding/\n<i>rows/cols ↔ technique, feature, dataset</i>] as EXP_BIND
-        [techniquing/\n<i>PDP, l-PDP, m-PDP, class techniques</i>] as EXP_TECH
-        [surfacing/\n<i>3D prediction-distribution plot</i>] as EXP_SURF
+        [gridding/\n<i>ExplanationGridPlot: the shared grid</i>] as EXP_GRID
+        [canvasing/\n<i>Canvas: one feature, one figure</i>] as EXP_CANVAS
+        [layering/\n<i>layers + LayerRegistry (PDP, l-ICE, …)</i>] as EXP_LAYER
         [summarizing/\n<i>PDP / ICE / band / reliability</i>] as EXP_SUM
+        [_surfacing/\n<i>3D prediction-distribution plot</i>] as EXP_SURF
     }
     package "fgx._validating\nsrc/fgx/_validating/" as VALIDATING {
         [ValidationConfiguration\nValidationSuite\nValidationRunner] as VAL_ROOT
@@ -55,10 +55,9 @@ package "Domain  —  explanation model" as L2 #EAF7EA {
 package "Generic layers  —  maths and drawing" as L1 #FFF6E5 {
     package "fgx.visualizing\nsrc/fgx/visualizing/" as VISUALIZING {
         [coloring/] as VIS_COL
-        [elementing/\n<i>backend-agnostic primitives</i>] as VIS_ELEM
-        [plotting/\n<i>composite plots</i>] as VIS_PLOT
+        [elementing/\n<i>elements and the panels they draw on</i>] as VIS_ELEM
         [composing/\n<i>figure grids</i>] as VIS_COMP
-        [surfacing/\n<i>3D primitives</i>] as VIS_SURF
+        [_surfacing/\n<i>3D primitives</i>] as VIS_SURF
     }
     package "fgx.mathing\nsrc/fgx/mathing/" as MATHING {
         [dataholding/\n<i>Grid, HyperPlane</i>] as M_DATA
@@ -77,7 +76,6 @@ package "Foundation" as L0 #F3EEF8 {
 
 ' Module-level dependencies, from the import graph of src/fgx.
 COMMANDING --> APPLYING
-COMMANDING --> CORING
 COMMANDING --> DATASETTING
 COMMANDING --> UTILIZING
 APPLYING --> EXPLAINING
@@ -93,8 +91,6 @@ VALIDATING --> MATHING
 DATASETTING --> CORING
 DATASETTING --> MATHING
 CORING --> MATHING
-CORING --> UTILIZING
-VISUALIZING --> MATHING
 VISUALIZING --> UTILIZING
 
 ' Applications

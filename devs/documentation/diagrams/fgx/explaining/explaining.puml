@@ -12,77 +12,72 @@ package "fgx.explaining.summarizing" {
     class ExplanationSummary1D
 }
 
-package "fgx.visualizing.plotting" {
-    class LinePlot
-    class BandPlot
-    class WeightedLinePlot
-    class ScatterPlot
-    class DistributionPlot
-    class RugPlot
-}
-
-package "fgx.visualizing.composing" {
-    class PanelGrid
-    abstract class FigureBuilder
-}
-
-package "fgx.explaining.binding" {
-    abstract class PlotDimension
-    class TechniqueDimension
-    class FeatureDimension
-    class DatasetDimension
-    class GridBinding
-    PlotDimension <|-- TechniqueDimension
-    PlotDimension <|-- FeatureDimension
-    PlotDimension <|-- DatasetDimension
-    GridBinding o--> PlotDimension : row + col
-}
-
-package "fgx.explaining.techniquing" {
-    abstract class Technique {
-        + locality_name() : str
+package "fgx.explaining.layering" {
+    abstract class Layer {
+        + locality() : str | None
         + default_params() : dict
-        + render(summary, canvas, backend, params)
+        + draw(context, panel, class_selector)
     }
-    class PDPTechnique
-    class LocalPDPTechnique
-    class MarginalPDPTechnique
-    class RawDataTechnique
-    class TechniqueRegistry
-    Technique <|-- PDPTechnique
-    Technique <|-- LocalPDPTechnique
-    Technique <|-- MarginalPDPTechnique
-    Technique <|-- RawDataTechnique
-    TechniqueRegistry o--> Technique
+    class MeanLayer
+    class IceLayer
+    class BandLayer
+    class "PointsLayer · ClassStackLayer · ClassDensityLayer\nClassDistributionLayer · DistributionLayer" as OtherLayers
+    class LayerRegistry
+    Layer <|-- MeanLayer
+    Layer <|-- IceLayer
+    Layer <|-- BandLayer
+    Layer <|-- OtherLayers
+    LayerRegistry o--> Layer : by name
 }
 
-package "fgx.explaining" {
+package "fgx.explaining.canvasing" {
+    class Canvas {
+        + draw(target, row?, col?)
+        + figure(backend)
+        + save(path) / show()
+    }
+}
+
+package "fgx.explaining.gridding" {
     class ExplanationGridPlot {
         + {static} from_default(base, features, …) : ExplanationGridPlot
+        + canvas(row, col) : Canvas
         + save(path)
         + show()
     }
-    class FeatureDistributionBox
 }
 
-ExplanationGridPlot --> GridBinding : uses
-ExplanationGridPlot --> TechniqueRegistry : resolves names
+package "fgx.visualizing" {
+    abstract class Panel
+    class PanelGrid
+    abstract class FigureBuilder
+    abstract class DataPlotter
+}
+
+ExplanationGridPlot --> "1..*" ExplanationContext : one per feature and dataset
 ExplanationGridPlot --> FigureBuilder : builds grid
 ExplanationGridPlot --> PanelGrid : renders into
-ExplanationGridPlot --> "1..*" ExplanationContext : one per feature and dataset
-ExplanationGridPlot ..> FGXplanation : consumes
-ExplanationGridPlot --> ExplanationSummary1D : per cell
+ExplanationGridPlot ..> Canvas : one per cell
+Canvas --> ExplanationContext : one feature
+Canvas o--> "1..*" Layer : techniques
+Canvas ..> LayerRegistry : resolves names
+Canvas ..> Panel : draws on
+Layer ..> ExplanationContext : generate(locality)
+ExplanationContext ..> FGXplanation : creates
+Layer ..> ExplanationSummary1D : reads
 ExplanationSummary1D *-- ExplanationSummary : wraps
-ExplanationGridPlot --> FeatureDistributionBox : per column
-Technique ..> ExplanationSummary1D : reads
-Technique ..> LinePlot : draws via plotting
-Technique ..> BandPlot : draws via plotting
-FeatureDistributionBox ..> DistributionPlot : draws via plotting
+Layer ..> DataPlotter : builds
+Layer ..> Panel : draws on
+PanelGrid o--> Panel : cells
 
 note bottom of ExplanationGridPlot
-  Top-level facade (fgx.explaining).
-  Where domain meets visualization;
-  reuses visualizing.plotting for all drawing.
+  Rows of techniques crossed with features or datasets;
+  every axis is shared. Each cell is a Canvas.
+end note
+
+note bottom of Canvas
+  One feature, one figure: a new one, your matplotlib
+  axes, or a cell of your plotly figure.
 end note
 
 @enduml

@@ -1,4 +1,4 @@
-"""The built grid: the canvas of each cell, the distribution row, and one export for all."""
+"""The built grid: the panel of each cell, the distribution row, and one export for all."""
 
 import numpy as np
 

@@ -2,9 +2,9 @@
 
 import matplotlib.pyplot as plt
 
-from fgx.visualizing.elementing.canvasing import MatplotlibCanvas
 from fgx.visualizing.elementing.grouping import Empty
+from fgx.visualizing.elementing.paneling import MatplotlibPanel
 
 _, ax = plt.subplots()
-Empty().render_matplotlib(MatplotlibCanvas(ax))
+Empty().render_matplotlib(MatplotlibPanel(ax))
 print(len(ax.lines), len(ax.patches), len(ax.collections))

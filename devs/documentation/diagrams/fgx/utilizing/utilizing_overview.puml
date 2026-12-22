@@ -36,7 +36,7 @@ package "fgx.utilizing  (src/fgx/utilizing/)" #F3EEF8 {
 }
 
 package "users" #FFFFFF {
-    class "TechniqueRegistry\n(Technique)" as U2
+    class "LayerRegistry\n(Layer)" as U2
     class "ColorRegistry\n(RGBA tuple)" as U3
     class "fgx trim-borders\n(_commanding)" as U4
 }

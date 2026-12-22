@@ -23,8 +23,16 @@ from fgx.datasetting.synthetic_scenarios import (
 from fgx.explaining import ExplanationGridPlot
 
 SCENARIOS = ["uniform", "correlation"]
-REGRESSION = ["raw", "PDP", "m-PDP", "l-PDP", "l-PDP-std", "all"]
-CLASSIFICATION = ["class-dist", "PDP-class", "l-PDP-class"]
+# Each technique is a row of layers drawn in one panel, named by its layers.
+REGRESSION = {
+    "raw": ["raw"],
+    "ICE + PDP": ["ICE", "PDP"],
+    "m-ICE + m-PDP": ["m-ICE", "m-PDP"],
+    "l-ICE + l-PDP": ["l-ICE", "l-PDP"],
+    "l-PDP-std + l-PDP": ["l-PDP-std", "l-PDP"],
+    "raw + PDP + m-PDP + l-PDP": ["raw", "PDP", "m-PDP", "l-PDP"],
+}
+CLASSIFICATION = {name: [name] for name in ("class-dist", "PDP-class", "l-PDP-class")}
 
 
 def as_data_uri(png: bytes) -> str:
@@ -43,32 +51,33 @@ def techniques() -> dict[str, Any]:
         regression = RegressionBaseConfiguration(toy_regression_model, data)
         classification = ClassificationBaseConfiguration(toy_classification_model, data)
         images[scenario] = {}
-        for base, names in ((regression, REGRESSION), (classification, CLASSIFICATION)):
+        for base, rows in ((regression, REGRESSION), (classification, CLASSIFICATION)):
             x1 = NumericalFeatureConfiguration.from_default(data, "x1")
             context = ExplanationContext(ExplanationConfiguration(base, [x1]))
-            for name in names:
-                plot = ExplanationGridPlot(context, [name], width=5.0)
+            for name, row in rows.items():
+                plot = ExplanationGridPlot(context, [row], width=5.0)
                 images[scenario][name] = as_data_uri(plot.to_bytes())
                 plot.close()
-    return {"scenarios": SCENARIOS, "techniques": REGRESSION + CLASSIFICATION, "images": images}
+    techniques = [*REGRESSION, *CLASSIFICATION]
+    return {"scenarios": SCENARIOS, "techniques": techniques, "images": images}
 
 
 FIGURE = techniques
 CLASSES = {
-    "PDPTechnique": "PDP",
-    "MarginalPDPTechnique": "m-PDP",
-    "LocalPDPTechnique": "l-PDP",
-    "LocalStdTechnique": "l-PDP-std",
-    "ExpectationTechnique": "l-PDP",
-    "ComparisonTechnique": "all",
-    "RawDataTechnique": "raw",
-    "ClassDensityTechnique": "class-dist",
-    "StackedClassificationTechnique": "l-PDP-class",
+    "PointsLayer": "raw",
+    "IceLayer": "l-ICE + l-PDP",
+    "MeanLayer": "raw + PDP + m-PDP + l-PDP",
+    "BandLayer": "l-PDP-std + l-PDP",
+    "ClassStackLayer": "l-PDP-class",
+    "ClassDensityLayer": "class-dist",
 }
-# The package pages compare two techniques; a technique page starts on its own.
+# The package pages compare two techniques; a layer page starts on its own.
 PAGES = {
     "": ("compare", {}),
-    "ExplanationGridPlot": ("compare", {}),
-    "techniquing": ("compare", {}),
-    **{f"techniquing/{name}": ("one", {"technique": key}) for name, key in CLASSES.items()},
+    "gridding": ("compare", {}),
+    "gridding/ExplanationGridPlot": ("compare", {}),
+    "canvasing": ("one", {"technique": "l-ICE + l-PDP"}),
+    "canvasing/Canvas": ("one", {"technique": "l-ICE + l-PDP"}),
+    "layering": ("compare", {}),
+    **{f"layering/{name}": ("one", {"technique": key}) for name, key in CLASSES.items()},
 }

@@ -12,5 +12,6 @@ base = RegressionBaseConfiguration(toy_regression_model, data)
 x1 = NumericalFeatureConfiguration.from_default(data, "x1")
 context = ExplanationContext(ExplanationConfiguration(base, [x1]))  # explains x1 only
 
-plot = ExplanationGridPlot(context, ["PDP", "m-PDP", "l-PDP-std"], width=5.0)
+rows = [["ICE", "PDP"], ["m-ICE", "m-PDP"], ["l-PDP-std", "l-PDP"]]
+plot = ExplanationGridPlot(context, rows, width=5.0)
 plot.save("techniques.png")

@@ -13,7 +13,7 @@ import pytest
 
 from fgx._applying import _shared
 from fgx.datasetting import DatasetMetadata, PenguinsDatasetAsset, SyntheticRegressionDatasetAsset
-from fgx.explaining.techniquing import TechniqueRegistry
+from fgx.explaining.layering import LayerRegistry
 from fgx.mathing.localiting.kerneling import UniformKernel
 from fgx.mathing.randoming import RandomGenerator
 
@@ -26,10 +26,12 @@ RunPlanFactory = Callable[..., _shared.RunPlan]
 # ---------------------------------------------------------------------------
 
 
-def test_techniques_per_task_are_registered_and_have_the_task_defaults() -> None:
+def test_techniques_per_task_draw_registered_layers_and_have_the_task_defaults() -> None:
     for problem_type in _shared.PROBLEM_TYPES:
         for name in _shared.technique_names(problem_type):
-            assert TechniqueRegistry.contains(name)
+            for entry in _shared.TECHNIQUE_ROWS[name]:
+                layer_name = entry[0] if isinstance(entry, tuple) else entry
+                assert LayerRegistry.contains(layer_name)
     assert _shared.default_techniques("regression") == ("PDP", "m-PDP", "l-PDP")
     assert _shared.default_techniques("classification") == (
         "class-dist",
@@ -206,7 +208,7 @@ def test_builder_and_pipeline_options(table_plan: TablePlanFactory) -> None:
 
 def test_plot_options_leave_out_the_plot_defaults(run_plan: RunPlanFactory) -> None:
     assert _shared.plot_options(run_plan(features=("temp",))) == {
-        "techniques": ["PDP", "l-PDP"],
+        "techniques": [["ICE", "PDP"], ["l-ICE", "l-PDP"]],
         "grid_size": 50,
     }
     options = _shared.plot_options(
@@ -225,9 +227,9 @@ CLASSIFICATION_TECHNIQUES = ("class-dist", "PDP-class", "l-PDP-class")
 def test_plot_options_draw_class_shares_when_features_mix_kinds(run_plan: RunPlanFactory) -> None:
     options = _shared.plot_options(run_plan(techniques=CLASSIFICATION_TECHNIQUES))
     assert options["techniques"] == [
-        ("class-dist", {"categorical_counts": False}),
-        "PDP-class",
-        "l-PDP-class",
+        [("class-dist", {"categorical_counts": False})],
+        ["PDP-class"],
+        ["l-PDP-class"],
     ]
 
 
@@ -236,14 +238,23 @@ def test_plot_options_keep_class_counts_with_one_feature_kind(run_plan: RunPlanF
         options = _shared.plot_options(
             run_plan(features=features, techniques=CLASSIFICATION_TECHNIQUES)
         )
-        assert options["techniques"] == list(CLASSIFICATION_TECHNIQUES)
+        assert options["techniques"] == [[name] for name in CLASSIFICATION_TECHNIQUES]
 
 
 def test_plot_options_leave_other_techniques_unchanged_edge_case(
     run_plan: RunPlanFactory,
 ) -> None:
     options = _shared.plot_options(run_plan(techniques=("PDP-class", "class-violin")))
-    assert options["techniques"] == ["PDP-class", "class-violin"]
+    assert options["techniques"] == [["PDP-class"], ["class-violin"]]
+
+
+def test_plot_options_draw_each_mean_over_its_ice_curves(run_plan: RunPlanFactory) -> None:
+    options = _shared.plot_options(run_plan(techniques=("PDP", "l-PDP-std", "all")))
+    assert options["techniques"] == [
+        ["ICE", "PDP"],
+        ["l-PDP-std", "l-PDP"],
+        [("raw", {"size": 12.0}), "PDP", "m-PDP", "l-PDP"],
+    ]
 
 
 def test_plot_options_reject_a_plan_that_is_not_a_run_plan_error() -> None:

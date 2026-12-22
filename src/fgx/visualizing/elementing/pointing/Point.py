@@ -6,7 +6,7 @@ from typing import Any
 
 from fgx.visualizing._shared import require_plotly
 from fgx.visualizing.elementing.basing import DataPlotter, DataPlotterParameter
-from fgx.visualizing.elementing.canvasing import MatplotlibCanvas, PlotlyCanvas
+from fgx.visualizing.elementing.paneling import MatplotlibPanel, PlotlyPanel
 from fgx.visualizing.elementing.pointing.PointParameter import PointParameter
 
 
@@ -34,7 +34,7 @@ class Point(DataPlotter):
 
     def render_matplotlib(
         self,
-        canvas: MatplotlibCanvas,
+        panel: MatplotlibPanel,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
         """Draw the point with ``Axes.plot`` as a one-vertex line.
@@ -42,7 +42,7 @@ class Point(DataPlotter):
         Set a ``marker`` in the styling: a one-vertex line alone draws nothing.
 
         Args:
-            canvas: Target matplotlib canvas.
+            panel: Target matplotlib panel.
             params: Optional call-site styling (a :class:`PointParameter` or a dict of
                 its attributes) overriding the stored params.
 
@@ -51,17 +51,17 @@ class Point(DataPlotter):
             TypeError: If a ``params`` dict holds a value of the wrong type.
         """
         effective = self._effective_params(params)
-        canvas.ax().plot([self.x], [self.y], **effective.to_matplotlib())
+        panel.ax().plot([self.x], [self.y], **effective.to_matplotlib())
 
     def render_plotly(
         self,
-        canvas: PlotlyCanvas,
+        panel: PlotlyPanel,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
         """Add the point as one ``go.Scatter`` trace in ``markers`` mode.
 
         Args:
-            canvas: Target plotly canvas.
+            panel: Target plotly panel.
             params: Optional call-site styling (a :class:`PointParameter` or a dict of
                 its attributes) overriding the stored params.
 
@@ -72,6 +72,6 @@ class Point(DataPlotter):
         """
         go = require_plotly()
         effective = self._effective_params(params)
-        canvas.fig().add_trace(
+        panel.fig().add_trace(
             go.Scatter(x=[self.x], y=[self.y], mode="markers", **effective.to_plotly())
         )

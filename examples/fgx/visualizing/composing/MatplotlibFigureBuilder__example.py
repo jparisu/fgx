@@ -1,4 +1,4 @@
-"""A grid of panels on matplotlib, each one a canvas to draw on."""
+"""A grid of panels on matplotlib, each one a panel to draw on."""
 
 import numpy as np
 

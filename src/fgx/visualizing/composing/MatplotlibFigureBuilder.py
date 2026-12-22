@@ -6,30 +6,30 @@ from typing import TYPE_CHECKING, Any
 
 from fgx.visualizing.composing.FigureBuilder import FigureBuilder
 from fgx.visualizing.composing.GridShape import GridShape
-from fgx.visualizing.composing.PanelGrid import PanelGrid
-from fgx.visualizing.elementing.canvasing import Canvas, MatplotlibCanvas
+from fgx.visualizing.composing.MatplotlibPanelGrid import MatplotlibPanelGrid
+from fgx.visualizing.elementing.paneling import MatplotlibPanel, Panel
 
 if TYPE_CHECKING:
     from matplotlib.axes import Axes
 
 
 class MatplotlibFigureBuilder(FigureBuilder):
-    """Build a grid of :class:`MatplotlibCanvas` cells backed by one figure.
+    """Build a grid of :class:`MatplotlibPanel` cells backed by one figure.
 
     Cells in a column share the x axis and (optionally) cells in a main row share
     the y axis; inner tick labels are hidden so only the outer plots carry ticks
     and axis labels. The figure uses constrained layout for tight spacing.
     """
 
-    def build(self, shape: GridShape) -> PanelGrid:
-        """Create the figure and return its grid of :class:`MatplotlibCanvas` cells.
+    def build(self, shape: GridShape) -> MatplotlibPanelGrid:
+        """Create the figure and return its grid of :class:`MatplotlibPanel` cells.
 
         Args:
             shape: Grid description (rows, columns, distribution row, sharing,
                 size and labels).
 
         Returns:
-            The :class:`PanelGrid` over one pyplot figure.
+            The :class:`MatplotlibPanelGrid` over one pyplot figure.
         """
         import matplotlib.pyplot as plt
 
@@ -40,8 +40,8 @@ class MatplotlibFigureBuilder(FigureBuilder):
         grid_spec = figure.add_gridspec(total_rows, shape.cols, height_ratios=heights)
 
         axes_by_cell: dict[tuple[int, int], Axes] = {}
-        cells: dict[tuple[int, int], Canvas] = {}
-        distribution_cells: dict[int, Canvas] = {}
+        cells: dict[tuple[int, int], Panel] = {}
+        distribution_cells: dict[int, Panel] = {}
         column_anchors: list[Axes | None] = [None] * shape.cols
         row_anchors: list[Axes | None] = [None] * shape.rows
 
@@ -56,20 +56,20 @@ class MatplotlibFigureBuilder(FigureBuilder):
                 column_anchors[col] = column_anchors[col] or axes
                 row_anchors[row] = row_anchors[row] or axes
                 axes_by_cell[(row, col)] = axes
-                cells[(row, col)] = MatplotlibCanvas(axes)
+                cells[(row, col)] = MatplotlibPanel(axes)
             if shape.distribution_row:
                 share_x = column_anchors[col] if shape.shared_x else None
                 axes = figure.add_subplot(grid_spec[total_rows - 1, col], sharex=share_x)
                 axes_by_cell[(total_rows - 1, col)] = axes
-                distribution_cells[col] = MatplotlibCanvas(axes)
+                distribution_cells[col] = MatplotlibPanel(axes)
 
         _apply_labels(axes_by_cell, shape, total_rows)
         reference = axes_by_cell[(0, 0)]
 
-        return PanelGrid(
+        return MatplotlibPanelGrid(
             cells=cells,
             distribution_cells=distribution_cells,
-            canvas_factory=lambda: MatplotlibCanvas(reference),
+            panel_factory=lambda: MatplotlibPanel(reference),
         )
 
 

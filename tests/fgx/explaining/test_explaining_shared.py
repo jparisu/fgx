@@ -14,69 +14,9 @@ from fgx.coring.configuring.featuring import (
     NumericalFeatureConfiguration,
 )
 from fgx.explaining import _shared
-from fgx.explaining.techniquing import build_default_registry
 from fgx.mathing.localiting import UniformLocality
 from fgx.mathing.localiting.kerneling import Bandwidth, GaussianKernel
 from fgx.mathing.localiting.marginalizing import MarginalLocality
-
-# ---------------------------------------------------------------------------
-# Text
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.parametrize(
-    ("text", "expected"),
-    [
-        (r"\texttt{a_b}", r"$\mathtt{a\_b}$"),
-        (r"$\textbf{x}_1$", r"$\mathbf{x}_1$"),
-        (r"\textit{two words}", r"$\mathit{two\ words}$"),
-        (r"\textsf{l-PDP}", r"$\mathsf{l\text{-}PDP}$"),
-    ],
-)
-def test_latex_text_to_mathtext_rewrites_font_commands(text: str, expected: str) -> None:
-    assert _shared.latex_text_to_mathtext(text, "label") == expected
-
-
-def test_latex_text_to_mathtext_keeps_plain_and_odd_dollar_text() -> None:
-    assert _shared.latex_text_to_mathtext("plain_name", "label") == "plain_name"
-    assert _shared.latex_text_to_mathtext(r"cost $ \texttt{x}", "label") == r"cost $ \texttt{x}"
-
-
-def test_latex_text_to_mathtext_unclosed_command_raises() -> None:
-    with pytest.raises(ValueError, match="label"):
-        _shared.latex_text_to_mathtext(r"\texttt{open", "label")
-
-
-def test_resolve_axis_labels_and_feature_ticks() -> None:
-    assert _shared.resolve_axis_labels(None) == {}
-    assert _shared.resolve_axis_labels({"x": r"\texttt{x}"}) == {"x": r"$\mathtt{x}$"}
-    assert _shared.resolve_feature_ticks({"m": {1: "Jan"}}) == {"m": {1.0: "Jan"}}
-    assert _shared.resolve_feature_ticks(None) == {}
-    with pytest.raises(TypeError, match="axis_labels"):
-        _shared.resolve_axis_labels({"x": 1})  # type: ignore[dict-item]
-    with pytest.raises(TypeError, match="feature_ticks"):
-        _shared.resolve_feature_ticks({"m": {True: "yes"}})
-
-
-@pytest.mark.parametrize(("index", "label"), [(0, "a)"), (2, "c)"), (25, "z)"), (26, "aa)")])
-def test_panel_letter(index: int, label: str) -> None:
-    assert _shared.panel_letter(index) == label
-
-
-def test_panel_letter_after_two_letters() -> None:
-    assert _shared.panel_letter(26 + 26 * 26) == "aaa)"
-
-
-# ---------------------------------------------------------------------------
-# Option validation
-# ---------------------------------------------------------------------------
-
-
-def test_validate_font_size() -> None:
-    _shared.validate_font_size("size", None)
-    _shared.validate_font_size("size", 9.5)
-    with pytest.raises(ValueError, match="size"):
-        _shared.validate_font_size("size", 0.0)
 
 
 def test_validate_choice() -> None:
@@ -145,32 +85,6 @@ def test_resolve_localities_rejects(localities: object, error: type[Exception]) 
         _shared.resolve_localities(localities)  # type: ignore[arg-type]
 
 
-def test_resolve_panel_labels_and_column_titles() -> None:
-    assert _shared.resolve_panel_labels(True) is True
-    assert _shared.resolve_panel_labels(False) is False
-    assert _shared.resolve_panel_labels(["(1)", r"\textbf{2}"]) == ["(1)", r"$\mathbf{2}$"]
-    assert _shared.resolve_column_titles(None) is None
-    assert _shared.resolve_column_titles(("A", "B")) == ["A", "B"]
-    assert _shared.resolve_column_titles([]) == []
-    with pytest.raises(TypeError, match="panel_labels"):
-        _shared.resolve_panel_labels("ab")
-    with pytest.raises(TypeError, match=r"column_titles\[1\]"):
-        _shared.resolve_column_titles(["A", 2])  # type: ignore[list-item]
-
-
-def test_resolve_legend_cell_and_index() -> None:
-    assert _shared.resolve_legend_cell(None) is None
-    assert _shared.resolve_legend_cell("auto") == (0, -1)
-    assert _shared.resolve_legend_cell((0, -1)) == (0, -1)
-    assert _shared.resolve_legend_cell([np.int64(1), 2]) == (1, 2)  # type: ignore[arg-type]
-    assert _shared.resolve_index(-1, 3, "col") == 2
-    assert _shared.resolve_index(0, 1, "col") == 0
-    with pytest.raises(TypeError, match="legend_cell"):
-        _shared.resolve_legend_cell((0, 1.0))  # type: ignore[arg-type]
-    with pytest.raises(ValueError, match="col index 3"):
-        _shared.resolve_index(3, 3, "col")
-
-
 def test_class_key_and_selector_validation() -> None:
     keys = ["a", "b", "c"]
     assert _shared.class_key(keys, None) == "a"
@@ -186,11 +100,6 @@ def test_class_key_and_selector_validation() -> None:
         _shared.validate_class_selector(True, keys)
 
 
-# ---------------------------------------------------------------------------
-# Categories
-# ---------------------------------------------------------------------------
-
-
 @pytest.mark.parametrize(
     ("column", "categorical"),
     [
@@ -204,14 +113,6 @@ def test_class_key_and_selector_validation() -> None:
 )
 def test_is_categorical_column(column: pd.Series, categorical: bool) -> None:
     assert _shared.is_categorical_column(column) is categorical
-
-
-def test_observed_categories() -> None:
-    assert _shared.observed_categories(["b", "a", "b"]) == ["a", "b"]
-    assert _shared.observed_categories(np.array([3.0, 1.0, 3.0])) == [1.0, 3.0]
-    assert _shared.observed_categories([]) == []
-    # Unsortable mixtures keep their first-appearance order.
-    assert _shared.observed_categories(["b", 1, "a"]) == ["b", 1, "a"]
 
 
 def test_category_positions() -> None:
@@ -237,11 +138,6 @@ def test_bar_edges() -> None:
     assert _shared.bar_edges(0, 0.8) == pytest.approx([-0.4])
 
 
-# ---------------------------------------------------------------------------
-# Contexts and data
-# ---------------------------------------------------------------------------
-
-
 def _context(features: list[str] | None = None) -> ExplanationContext:
     dataset = pd.DataFrame({"x": np.linspace(0.0, 1.0, 12), "g": ["a", "b", "c"] * 4})
     base = RegressionBaseConfiguration(
@@ -254,22 +150,6 @@ def _context(features: list[str] | None = None) -> ExplanationContext:
         for feature in features or []
     ]
     return ExplanationContext(ExplanationConfiguration(base, configurations))
-
-
-def test_normalize_techniques() -> None:
-    names, params = _shared.normalize_techniques(["PDP", ("l-PDP", {"linewidth": 1.0})])
-    assert names == ["PDP", "l-PDP"]
-    assert params == {"PDP": None, "l-PDP": {"linewidth": 1.0}}
-
-
-def test_normalize_techniques_wraps_a_single_name() -> None:
-    assert _shared.normalize_techniques("l-PDP") == (["l-PDP"], {"l-PDP": None})
-    assert _shared.normalize_techniques(("PDP",)) == (["PDP"], {"PDP": None})
-
-
-def test_normalize_techniques_rejects_no_technique() -> None:
-    with pytest.raises(ValueError, match="give at least one technique"):
-        _shared.normalize_techniques([])
 
 
 @pytest.mark.parametrize(
@@ -314,39 +194,6 @@ def test_feature_column_rejects_missing_and_duplicated_columns() -> None:
         _shared.feature_column(pd.DataFrame([[1.0, 2.0]], columns=["x", "x"]), "x")
 
 
-def test_normalize_contexts_by_dataset_and_feature() -> None:
-    x, g = _context(["x"]), _context(["g"])
-    assert _shared.normalize_contexts(x) == ({"dataset": {"x": x}}, ["x"])
-    assert _shared.normalize_contexts([g, x]) == ({"dataset": {"g": g, "x": x}}, ["g", "x"])
-    other = _context(["x"])
-    contexts, features = _shared.normalize_contexts({"a": x, "b": [other]})
-    assert contexts == {"a": {"x": x}, "b": {"x": other}}
-    assert features == ["x"]
-
-
-def test_normalize_contexts_orders_features_by_the_first_dataset_edge_case() -> None:
-    x, g = _context(["x"]), _context(["g"])
-    _, features = _shared.normalize_contexts({"a": [g, x], "b": [x, g]})
-    assert features == ["g", "x"]
-
-
-def test_normalize_contexts_rejects_invalid_sources() -> None:
-    with pytest.raises(ValueError, match="empty"):
-        _shared.normalize_contexts({})
-    with pytest.raises(ValueError, match="no context"):
-        _shared.normalize_contexts([])
-    with pytest.raises(TypeError, match="ExplanationContext"):
-        _shared.normalize_contexts(_context(["x"]).generate("uniform"))
-    with pytest.raises(TypeError, match="ExplanationContext"):
-        _shared.normalize_contexts({"a": ["x"]})
-    with pytest.raises(ValueError, match="exactly one feature"):
-        _shared.normalize_contexts(_context())
-    with pytest.raises(ValueError, match="twice"):
-        _shared.normalize_contexts([_context(["x"]), _context(["x"])])
-    with pytest.raises(ValueError, match="same features"):
-        _shared.normalize_contexts({"a": _context(["x"]), "b": _context(["g"])})
-
-
 def test_dataframe_of() -> None:
     context = _context()
     base = context.configuration.base_configuration
@@ -377,202 +224,6 @@ def test_finite_max() -> None:
         _shared.finite_max(["a"])
 
 
-# ---------------------------------------------------------------------------
-# Name validation
-# ---------------------------------------------------------------------------
-
-
-def test_validate_techniques() -> None:
-    registry = build_default_registry()
-    _shared.validate_techniques(["PDP", "lpdp"], registry)  # names and aliases
-    _shared.validate_techniques([], registry)
-    with pytest.raises(ValueError, match="registered techniques: PDP"):
-        _shared.validate_techniques(["PDP", "nope"], registry)
-
-
-def test_validate_technique_params_accepts_default_param_names() -> None:
-    registry = build_default_registry()
-    params = {
-        "PDP": {"show_ice": False, "line_color": "black"},
-        "lpdp": {"ice_mode": "width"},  # an alias
-        "l-PDP-class": {"scale_by_reliability": True},
-        "raw": None,
-    }
-    _shared.validate_technique_params(params, registry)
-    _shared.validate_technique_params({"PDP": {}}, registry)
-
-
-def test_validate_technique_params_names_the_unknown_and_valid_params() -> None:
-    registry = build_default_registry()
-    with pytest.raises(ValueError, match=r"unknown param\(s\) \['show_ices'\] for technique 'PDP'"):
-        _shared.validate_technique_params({"PDP": {"show_ices": False}}, registry)
-    with pytest.raises(ValueError, match="valid params: alpha, color, palette, size"):
-        _shared.validate_technique_params({"raw": {"colour": "red"}}, registry)
-
-
-def test_validate_technique_params_rejects_params_that_are_not_a_mapping() -> None:
-    with pytest.raises(TypeError, match="must be a dict"):
-        _shared.validate_technique_params({"PDP": ["show_ice"]}, build_default_registry())  # type: ignore[dict-item]
-
-
-# ---------------------------------------------------------------------------
-# Figure decorations
-# ---------------------------------------------------------------------------
-
-import matplotlib.pyplot as plt  # noqa: E402
-
-from fgx.visualizing.elementing.canvasing import MatplotlibCanvas, PlotlyCanvas  # noqa: E402
-
-
-@pytest.fixture
-def axes_pair():  # type: ignore[no-untyped-def]
-    figure, (left, right) = plt.subplots(1, 2)
-    yield MatplotlibCanvas(left), MatplotlibCanvas(right)
-    plt.close(figure)
-
-
-def test_set_x_ticks_matplotlib(axes_pair) -> None:  # type: ignore[no-untyped-def]
-    left, _ = axes_pair
-    _shared.set_x_ticks(left, {0.0: "a", 2.0: "c"})
-    assert list(left.ax().get_xticks()) == [0.0, 2.0]
-    assert [tick.get_text() for tick in left.ax().get_xticklabels()] == ["a", "c"]
-    _shared.set_x_ticks(left, {})
-    assert list(left.ax().get_xticks()) == []
-
-
-@pytest.mark.plotly
-def test_set_x_ticks_plotly() -> None:
-    go = pytest.importorskip("plotly.graph_objects")
-    canvas = PlotlyCanvas(go.Figure())
-    _shared.set_x_ticks(canvas, {1.0: "Jan"})
-    assert canvas.fig().layout.xaxis.tickvals == (1.0,)
-    assert canvas.fig().layout.xaxis.ticktext == ("Jan",)
-
-
-def test_matplotlib_axes_skips_other_canvases(axes_pair) -> None:  # type: ignore[no-untyped-def]
-    left, right = axes_pair
-    assert _shared.matplotlib_axes([left, None, right]) == [left.ax(), right.ax()]
-    assert _shared.matplotlib_axes([]) == []
-
-
-def test_resize_legend(axes_pair) -> None:  # type: ignore[no-untyped-def]
-    left, right = axes_pair
-    left.ax().plot([0, 1], [0, 1], label="line")
-    left.ax().legend(title="t")
-    _shared.resize_legend(left.ax(), 15.0)
-    legend = left.ax().get_legend()
-    assert legend.get_texts()[0].get_fontsize() == 15.0
-    assert legend.get_title().get_fontsize() == 15.0
-    _shared.resize_legend(right.ax(), 15.0)  # no legend: nothing to do
-    assert right.ax().get_legend() is None
-
-
-def test_single_matplotlib_legend_gathers_unique_entries(axes_pair) -> None:  # type: ignore[no-untyped-def]
-    left, right = axes_pair
-    left.ax().plot([0, 1], [0, 1], label="a")
-    left.ax().legend()
-    right.ax().fill_between([0, 1], [0, 0], [1, 1], label="b")
-    right.ax().plot([0, 1], [1, 0], label="a")
-    _shared.single_matplotlib_legend([left, right], right)
-    assert left.ax().get_legend() is None
-    texts = [text.get_text() for text in right.ax().get_legend().get_texts()]
-    assert texts == ["a", "b"]
-
-
-def test_single_matplotlib_legend_without_entries(axes_pair) -> None:  # type: ignore[no-untyped-def]
-    left, right = axes_pair
-    left.ax().plot([0, 1], [0, 1])
-    _shared.single_matplotlib_legend([left, right], left)
-    assert left.ax().get_legend() is None and right.ax().get_legend() is None
-
-
-def test_matplotlib_panel_labels(axes_pair) -> None:  # type: ignore[no-untyped-def]
-    left, right = axes_pair
-    _shared.matplotlib_panel_labels([left, None, right], ["a)", "b)", "c)", "d)"], 14.0)
-    assert left.ax().get_ylabel() == "a)"
-    assert right.ax().get_ylabel() == "c)"
-    assert left.ax().yaxis.label.get_rotation() == 0.0
-    _shared.matplotlib_panel_labels([left], [], "large")
-    assert left.ax().get_ylabel() == "a)"
-
-
-def test_share_distribution_y_matplotlib(axes_pair) -> None:  # type: ignore[no-untyped-def]
-    left, right = axes_pair
-    left.ax().bar([0], [4.0])
-    right.ax().bar([0], [8.0])
-    _shared.share_distribution_y_matplotlib([left, right, None], 0.2)
-    assert left.ax().get_ylim() == right.ax().get_ylim() == pytest.approx((0.0, 10.0))
-    _shared.share_distribution_y_matplotlib([left], 0.0)  # no headroom
-    assert left.ax().get_ylim() == pytest.approx((0.0, 4.0))
-
-
-def test_share_distribution_y_matplotlib_empty_cells_keep_limits(axes_pair) -> None:  # type: ignore[no-untyped-def]
-    left, _ = axes_pair
-    before = left.ax().get_ylim()
-    _shared.share_distribution_y_matplotlib([left], 0.1)  # nothing drawn
-    assert left.ax().get_ylim() == before
-    _shared.share_distribution_y_matplotlib([object()], 0.1)  # type: ignore[list-item]  # ignored
-
-
-@pytest.mark.plotly
-def test_share_distribution_y_plotly() -> None:
-    go = pytest.importorskip("plotly.graph_objects")
-    first, second, empty = (PlotlyCanvas(go.Figure()) for _ in range(3))
-    first.fig().update_yaxes(range=[0.0, 3.0])
-    second.fig().update_yaxes(range=[0.0, 7.0])
-    _shared.share_distribution_y_plotly([first, second, empty, None])
-    assert first.fig().layout.yaxis.range == (0.0, 7.0)
-    assert empty.fig().layout.yaxis.range == (0.0, 7.0)
-    lone = PlotlyCanvas(go.Figure())
-    _shared.share_distribution_y_plotly([lone])  # no range anywhere: unchanged
-    assert lone.fig().layout.yaxis.range is None
-
-
-@pytest.mark.plotly
-def test_plotly_figure_decorations() -> None:
-    pytest.importorskip("plotly")
-    from plotly.subplots import make_subplots
-
-    figure = make_subplots(rows=2, cols=2)
-    _shared.place_plotly_legend(figure, (0, 1))
-    top_right = figure.get_subplot(1, 2)
-    assert figure.layout.legend.x == pytest.approx(top_right.xaxis.domain[1])
-    _shared.plotly_panel_labels(figure, ["a)", "b)"], 15.0)
-    _shared.plotly_column_titles(figure, ["L", "R"], 15.0)
-    annotations = figure.layout.annotations
-    assert [annotation.text for annotation in annotations] == ["a)", "b)", "L", "R"]
-    assert annotations[1].yref == "y3 domain" and annotations[3].xref == "x2 domain"
-    assert figure.layout.margin.l >= 90 and figure.layout.margin.t >= 25
-    _shared.plotly_column_titles(figure, [], 15.0)
-    assert len(figure.layout.annotations) == 4
-    with pytest.raises(ValueError):  # plotly rejects a cell outside the grid
-        _shared.place_plotly_legend(figure, (5, 5))
-
-
-def test_close_figure_closes_the_pyplot_figure() -> None:
-    figure, axes = plt.subplots()
-    assert _shared.close_figure(MatplotlibCanvas(axes)) is True
-    assert not plt.fignum_exists(figure.number)
-
-
-def test_close_figure_of_a_closed_figure_edge_case() -> None:
-    figure, axes = plt.subplots()
-    plt.close(figure)
-    assert _shared.close_figure(MatplotlibCanvas(axes)) is True
-    assert not plt.fignum_exists(figure.number)
-
-
-@pytest.mark.plotly
-def test_close_figure_leaves_plotly_alone() -> None:
-    go = pytest.importorskip("plotly.graph_objects")
-    assert _shared.close_figure(PlotlyCanvas(go.Figure())) is False
-
-
-# ---------------------------------------------------------------------------
-# Kernel options
-# ---------------------------------------------------------------------------
-
-
 @pytest.mark.parametrize("factor", [1, 0.25, 4.0])
 def test_validate_bandwidth_factor_returns_a_float(factor: float) -> None:
     value = _shared.validate_bandwidth_factor(factor)
@@ -599,3 +250,73 @@ def test_validate_bandwidth_factor_rejects_invalid_values(
 ) -> None:
     with pytest.raises(error, match="bandwidth_factor"):
         _shared.validate_bandwidth_factor(factor)
+
+
+# ---------------------------------------------------------------------------
+# What a context studies
+# ---------------------------------------------------------------------------
+
+
+def _classifier_context() -> ExplanationContext:
+    from fgx.coring.configuring.basing import ClassificationBaseConfiguration
+
+    dataset = pd.DataFrame({"x": np.linspace(0.0, 1.0, 12)})
+
+    def model(frame: pd.DataFrame) -> np.ndarray:
+        values = frame["x"].to_numpy(float)
+        return np.column_stack([values, 1.0 - values])
+
+    base = ClassificationBaseConfiguration(model=model, dataset=dataset, class_names=["yes", "no"])
+    configuration = NumericalFeatureConfiguration.from_default(dataset, "x", n_points=4)
+    return ExplanationContext(ExplanationConfiguration(base, [configuration]))
+
+
+def test_study_feature_kind_and_configuration_of_a_numerical_context() -> None:
+    context = _context(["x"])
+    assert _shared.study_feature(context) == "x"
+    assert _shared.feature_kind(context) is _shared.FeatureKind.NUMERICAL
+    assert len(_shared.feature_configuration(context).feature_values) == 5
+    assert _shared.category_ticks(context) is None
+
+
+def test_categories_and_ticks_of_a_categorical_context() -> None:
+    context = _context(["g"])
+    assert _shared.feature_kind(context) is _shared.FeatureKind.CATEGORICAL
+    assert _shared.categories(context) == ["a", "b", "c"]
+    assert _shared.category_ticks(context) == {0.0: "a", 1.0: "b", 2.0: "c"}
+
+
+def test_study_feature_needs_one_feature_and_a_context() -> None:
+    with pytest.raises(ValueError, match="exactly one feature"):
+        _shared.study_feature(_context(["x", "g"]))
+    with pytest.raises(TypeError, match="ExplanationContext"):
+        _shared.study_feature("x")  # type: ignore[arg-type]
+
+
+def test_class_names_and_base_dataframe() -> None:
+    assert _shared.class_names(_context(["x"])) == []
+    assert _shared.class_names(_classifier_context()) == ["yes", "no"]
+    assert list(_shared.base_dataframe(_context(["x"])).columns) == ["x", "g"]
+
+
+def test_default_context_studies_one_feature_with_the_default_localities() -> None:
+    base = _context(["x"]).configuration.base_configuration
+    context = _shared.default_context(base, "x", grid_size=7)
+    assert _shared.study_feature(context) == "x"
+    assert len(_shared.feature_configuration(context).feature_values) == 7
+    assert set(context.configuration.locality_configurations) == {"uniform", "marginal", "kernel"}
+
+
+def test_default_context_reads_text_columns_as_categories_and_adds_localities() -> None:
+    base = _context(["g"]).configuration.base_configuration
+    context = _shared.default_context(base, "g", localities={"flat": UniformLocality()})
+    assert _shared.feature_kind(context) is _shared.FeatureKind.CATEGORICAL
+    assert "flat" in context.configuration.locality_configurations
+
+
+def test_default_context_rejects_a_missing_or_cyclic_categorical_feature() -> None:
+    base = _context(["x"]).configuration.base_configuration
+    with pytest.raises(ValueError, match="not in the dataset"):
+        _shared.default_context(base, "missing")
+    with pytest.raises(ValueError, match="cyclic"):
+        _shared.default_context(base, "g", period=3.0)

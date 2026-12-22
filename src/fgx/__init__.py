@@ -38,7 +38,7 @@ if TYPE_CHECKING:
         dataset_names,
         load_dataset,
     )
-    from fgx.explaining import ExplanationGridPlot, FeatureDistributionSurfacePlot
+    from fgx.explaining import Canvas, ExplanationGridPlot
     from fgx.explaining.summarizing import ExplanationSummary, ExplanationSummary1D
     from fgx.mathing.localiting import ProductLocality, UniformLocality
     from fgx.mathing.localiting.kerneling import (
@@ -67,8 +67,8 @@ _EXPORTS: dict[str, str] = {
     "LocalityConfiguration": "fgx.coring.configuring.localiting",
     "default_localities": "fgx.coring.configuring.localiting",
     # Plots and the statistics they draw
+    "Canvas": "fgx.explaining",
     "ExplanationGridPlot": "fgx.explaining",
-    "FeatureDistributionSurfacePlot": "fgx.explaining",
     "ExplanationSummary": "fgx.explaining.summarizing",
     "ExplanationSummary1D": "fgx.explaining.summarizing",
     # Localities and kernels
@@ -112,8 +112,8 @@ __all__ = [
     "CategoricalFeatureConfiguration",
     "LocalityConfiguration",
     "default_localities",
+    "Canvas",
     "ExplanationGridPlot",
-    "FeatureDistributionSurfacePlot",
     "ExplanationSummary",
     "ExplanationSummary1D",
     "UniformLocality",

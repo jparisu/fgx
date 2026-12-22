@@ -7,8 +7,8 @@ from typing import Any
 
 from fgx.visualizing._shared import require_plotly
 from fgx.visualizing.elementing.basing import DataPlotter, DataPlotterParameter
-from fgx.visualizing.elementing.canvasing import MatplotlibCanvas, PlotlyCanvas
 from fgx.visualizing.elementing.lining.LineParameter import LineParameter
+from fgx.visualizing.elementing.paneling import MatplotlibPanel, PlotlyPanel
 
 
 class Line(DataPlotter):
@@ -40,13 +40,13 @@ class Line(DataPlotter):
 
     def render_matplotlib(
         self,
-        canvas: MatplotlibCanvas,
+        panel: MatplotlibPanel,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
         """Draw the polyline with ``Axes.plot``.
 
         Args:
-            canvas: Target matplotlib canvas.
+            panel: Target matplotlib panel.
             params: Optional call-site styling (a :class:`LineParameter` or a dict of
                 its attributes) overriding the stored params.
 
@@ -55,17 +55,17 @@ class Line(DataPlotter):
             TypeError: If a ``params`` dict holds a value of the wrong type.
         """
         effective = self._effective_params(params)
-        canvas.ax().plot(self.x, self.y, **effective.to_matplotlib())
+        panel.ax().plot(self.x, self.y, **effective.to_matplotlib())
 
     def render_plotly(
         self,
-        canvas: PlotlyCanvas,
+        panel: PlotlyPanel,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
         """Add the polyline as one ``go.Scatter`` trace in ``lines`` mode.
 
         Args:
-            canvas: Target plotly canvas.
+            panel: Target plotly panel.
             params: Optional call-site styling (a :class:`LineParameter` or a dict of
                 its attributes) overriding the stored params.
 
@@ -76,6 +76,4 @@ class Line(DataPlotter):
         """
         go = require_plotly()
         effective = self._effective_params(params)
-        canvas.fig().add_trace(
-            go.Scatter(x=self.x, y=self.y, mode="lines", **effective.to_plotly())
-        )
+        panel.fig().add_trace(go.Scatter(x=self.x, y=self.y, mode="lines", **effective.to_plotly()))

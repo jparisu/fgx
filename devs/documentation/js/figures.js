@@ -936,11 +936,19 @@
 
   /* ---------- explaining ---------- */
 
-  /** Figures drawn by ExplanationGridPlot. "one": a technique; "compare": two side by side. */
+  /** The techniques of one grid row as Python: "PDP" is ["PDP"], "ICE + PDP" is [["ICE", "PDP"]]. */
+  function techniqueRow(t) {
+    const names = t.split(" + ").map((name) => `"${name}"`);
+    return names.length === 1 ? `[${names[0]}]` : `[[${names.join(", ")}]]`;
+  }
+
+  /** Figures drawn by ExplanationGridPlot. "one": a technique row; "compare": two side by side. */
   function explaining(container, data, preset, mode) {
     const NAMES = { uniform: "independent features", correlation: "correlated features" };
-    const state = { scenario: "correlation", technique: "PDP", other: "l-PDP" };
+    const state = { scenario: "correlation", technique: "ICE + PDP", other: "l-ICE + l-PDP" };
     Object.assign(state, preset || {});
+    if (!data.techniques.includes(state.technique)) state.technique = data.techniques[0];
+    if (!data.techniques.includes(state.other)) state.other = data.techniques[data.techniques.length > 1 ? 1 : 0];
     const { root, controls } = frameFor(container);
     const options = data.techniques.map((t) => [t, t]);
     choice(controls, "data", data.scenarios.map((s) => [s, NAMES[s] || s]), state.scenario, (v) => { state.scenario = v; draw(); });
@@ -956,7 +964,7 @@
         `data = sample_scenario("${state.scenario}", n=300, rng=0)`,
         'x1 = NumericalFeatureConfiguration.from_default(data, "x1")',
         "context = ExplanationContext(ExplanationConfiguration(base, [x1]))",
-        ...shown.map((t) => `ExplanationGridPlot(context, ["${t}"], width=5.0)`),
+        ...shown.map((t) => `ExplanationGridPlot(context, ${techniqueRow(t)}, width=5.0)`),
       ]);
     }
     draw();

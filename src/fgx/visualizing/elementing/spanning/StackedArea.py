@@ -9,7 +9,7 @@ import numpy as np
 
 from fgx.visualizing._shared import as_float_array, require_plotly
 from fgx.visualizing.elementing.basing import DataPlotter, DataPlotterParameter
-from fgx.visualizing.elementing.canvasing import MatplotlibCanvas, PlotlyCanvas
+from fgx.visualizing.elementing.paneling import MatplotlibPanel, PlotlyPanel
 from fgx.visualizing.elementing.spanning._shared import band_polygons
 from fgx.visualizing.elementing.spanning.StackedAreaParameter import StackedAreaParameter
 
@@ -67,13 +67,13 @@ class StackedArea(DataPlotter):
 
     def render_matplotlib(
         self,
-        canvas: MatplotlibCanvas,
+        panel: MatplotlibPanel,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
         """Draw one ``fill_between`` band per series.
 
         Args:
-            canvas: Target matplotlib canvas.
+            panel: Target matplotlib panel.
             params: Optional call-site styling overriding the stored params.
 
         Raises:
@@ -82,7 +82,7 @@ class StackedArea(DataPlotter):
         effective = self._effective_params(params)
         colors = self._resolved_colors(effective)
         alpha = effective.alpha if isinstance(effective, StackedAreaParameter) else None
-        ax = canvas.ax()
+        ax = panel.ax()
         lower = [0.0] * len(self.x)
         for index, series in enumerate(self.ys):
             upper = [lo + value for lo, value in zip(lower, series, strict=True)]
@@ -98,13 +98,13 @@ class StackedArea(DataPlotter):
 
     def render_plotly(
         self,
-        canvas: PlotlyCanvas,
+        panel: PlotlyPanel,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
         """Draw one ``fill="toself"`` trace per series.
 
         Args:
-            canvas: Target plotly canvas.
+            panel: Target plotly panel.
             params: Optional call-site styling overriding the stored params.
 
         Raises:
@@ -138,4 +138,4 @@ class StackedArea(DataPlotter):
                 label = self.labels[index]
                 trace_kwargs.update(name=label, legendgroup=label, showlegend=True)
             traces.append(go.Scatter(x=xs, y=ys, **trace_kwargs))
-        canvas.fig().add_traces(traces)
+        panel.fig().add_traces(traces)

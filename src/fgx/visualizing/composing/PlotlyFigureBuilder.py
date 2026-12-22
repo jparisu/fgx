@@ -7,8 +7,8 @@ from typing import Any
 from fgx.visualizing._shared import require_make_subplots, require_plotly
 from fgx.visualizing.composing.FigureBuilder import FigureBuilder
 from fgx.visualizing.composing.GridShape import GridShape
-from fgx.visualizing.composing.PanelGrid import PanelGrid
-from fgx.visualizing.elementing.canvasing import Canvas, PlotlyCanvas
+from fgx.visualizing.composing.PlotlyPanelGrid import PlotlyPanelGrid
+from fgx.visualizing.elementing.paneling import Panel, PlotlyPanel
 
 _PIXELS_PER_INCH = 100.0
 """Plotly pixels per ``GridShape.figsize`` inch (matplotlib's default dpi)."""
@@ -36,12 +36,12 @@ _TICK_KEYS = ("tickmode", "tickvals", "ticktext")
 
 
 class PlotlyFigureBuilder(FigureBuilder):
-    """Build a grid of staging :class:`PlotlyCanvas` cells merged into one figure.
+    """Build a grid of staging :class:`PlotlyPanel` cells merged into one figure.
 
     Because elementing's plotly elements add traces to a whole figure, each cell
     renders into its own staging figure; the merge into the master
     ``make_subplots`` figure at the correct ``(row, col)`` happens during
-    :meth:`PanelGrid.canvas`. The merge keeps the per-cell layout that matters:
+    :meth:`PanelGrid.figure_panel`. The merge keeps the per-cell layout that matters:
 
     - every trace, placed in its cell;
     - figure-wide grouping settings (``barmode``, ``boxmode``, ``violinmode``
@@ -65,7 +65,7 @@ class PlotlyFigureBuilder(FigureBuilder):
     ``GridShape.figsize`` (inches) sets the figure size at 100 pixels per inch.
     """
 
-    def build(self, shape: GridShape) -> PanelGrid:
+    def build(self, shape: GridShape) -> PlotlyPanelGrid:
         """Create the master figure and return its grid of staging cells.
 
         Args:
@@ -73,7 +73,7 @@ class PlotlyFigureBuilder(FigureBuilder):
                 size and labels).
 
         Returns:
-            The :class:`PanelGrid`; its :meth:`PanelGrid.canvas` merges the cells.
+            The :class:`PanelGrid`; its :meth:`PanelGrid.figure_panel` merges the cells.
 
         Raises:
             ImportError: If plotly is not installed.
@@ -107,18 +107,18 @@ class PlotlyFigureBuilder(FigureBuilder):
 
         staging: dict[tuple[int, int], Any] = {}
         distribution_staging: dict[int, Any] = {}
-        cells: dict[tuple[int, int], Canvas] = {}
-        distribution_cells: dict[int, Canvas] = {}
+        cells: dict[tuple[int, int], Panel] = {}
+        distribution_cells: dict[int, Panel] = {}
 
         for col in range(shape.cols):
             for row in range(shape.rows):
                 figure = go.Figure()
                 staging[(row, col)] = figure
-                cells[(row, col)] = PlotlyCanvas(figure)
+                cells[(row, col)] = PlotlyPanel(figure)
             if shape.distribution_row:
                 figure = go.Figure()
                 distribution_staging[col] = figure
-                distribution_cells[col] = PlotlyCanvas(figure)
+                distribution_cells[col] = PlotlyPanel(figure)
 
         def finalize() -> None:
             placed = [(figure, row + 1, col + 1) for (row, col), figure in staging.items()]
@@ -132,12 +132,34 @@ class PlotlyFigureBuilder(FigureBuilder):
             _apply_labels(master, shape, total_rows)
             master.update_layout(showlegend=any(trace.showlegend for trace in master.data))
 
-        return PanelGrid(
+        return PlotlyPanelGrid(
             cells=cells,
             distribution_cells=distribution_cells,
-            canvas_factory=lambda: PlotlyCanvas(master),
+            panel_factory=lambda: PlotlyPanel(master),
             finalize=finalize,
         )
+
+    @staticmethod
+    def merge_cell(master: Any, staging: Any, row: int, col: int) -> None:
+        """Copy a figure drawn on its own into one cell of a subplot figure.
+
+        The traces, the figure-wide grouping settings and the axis settings of
+        ``staging`` go to the cell ``(row, col)`` of ``master`` (a figure made
+        with ``make_subplots``), as the cells of a built grid do. A trace joins
+        the legend only when it asks to and its legend group is not listed yet.
+
+        Args:
+            master: The subplot figure that receives the cell.
+            staging: The figure drawn on its own.
+            row: One-based row of the cell, as plotly counts.
+            col: One-based column of the cell, as plotly counts.
+        """
+        listed = {
+            trace.legendgroup if trace.legendgroup is not None else trace.name
+            for trace in master.data
+            if trace.showlegend is True
+        }
+        _merge(master, staging, row, col, {str(key) for key in listed if key is not None})
 
 
 def _merge(master: Any, staging: Any, row: int, col: int, legend_keys: set[str]) -> None:

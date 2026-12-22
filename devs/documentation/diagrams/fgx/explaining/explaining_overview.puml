@@ -1,98 +1,65 @@
 @startuml explaining_overview
 ' fgx.explaining — module design overview.
-' Companion to explaining.puml. That older diagram shows only four
-' techniques deriving straight from Technique; the code adds the
-' ExpectationTechnique layer and seven more techniques.
+' Four steps, one submodule each; a submodule imports only the steps before it:
+' summarizing <- layering <- canvasing <- gridding.
+' All backend code lives in fgx.visualizing (Panel and PanelGrid subclasses).
 
 skinparam packageStyle rectangle
 skinparam classAttributeIconSize 0
 skinparam shadowing false
 hide empty members
 
-title fgx.explaining — explanation figures (domain meets visualizing)
+title fgx.explaining — explanations drawn as figures
 
 package "fgx.explaining  (src/fgx/explaining/)" #EAF2FB {
 
-    class ExplanationGridPlot {
-        +__init__(contexts, techniques,
-          rows, cols, distribution…, backend,
-          registry, …)
-        +{static} from_default(base, features,
-          cyclic_features, kernel, localities, …)
-        +render() : ExplanationGridPlot
-        +panel() : PanelGrid
-        +save(path)
-        +show()
-    }
-
-    class FeatureDistributionBox {
-        +default_params() : dict
-        +render(values, canvas, backend, feature_kind, params)
-        .. histogram + rug + optional KDE / K line ..
-    }
-
-    package "binding/" {
-        abstract class PlotDimension {
-            +kind() : str
-            +entries() / size() / label()
+    package "gridding/" {
+        class ExplanationGridPlot {
+            +__init__(contexts, techniques, rows, cols, backend, …)
+            +{static} from_default(base, features, cyclic_features, …)
+            +render() : ExplanationGridPlot
+            +canvas(row, col) : Canvas
+            +panel() : PanelGrid
+            +figure
+            +save(path) / to_bytes() / show() / close()
         }
-        class TechniqueDimension
-        class FeatureDimension
-        class DatasetDimension
-        class GridBinding {
-            +rows() / cols()
-            +coordinate(row, col) : Coordinate
-            +row_labels() / col_labels()
-        }
-        class Coordinate <<frozen dataclass>> {
-            technique
-            feature
-            dataset
+        class "Binding · Coordinate" as Binding <<_shared.py>> {
+            rows bound to technique, feature or dataset
+            +coordinate(row, col) : (technique row, feature, dataset)
         }
     }
 
-    package "techniquing/" {
-        abstract class Technique {
-            +{abstract} locality_name() : str | None
+    package "canvasing/" {
+        class Canvas {
+            +__init__(context, techniques, class_selector, registry, band_mode)
+            +{static} from_default(base, feature, techniques, …)
+            +context() : ExplanationContext
+            +feature() / layers() / label()
+            +draw(target, row?, col?)
+            +figure(backend) / save(path) / to_bytes() / show()
+        }
+        class "LayerEntry" as LayerEntry <<_shared.py>> {
+            name | (name, params) | Layer
+        }
+    }
+
+    package "layering/" {
+        abstract class Layer {
+            +__init__(locality, params)
+            +locality() / params() / style()
+            +with_params(params) : Layer
+            +label() / draws_one_class()
             +{abstract} default_params() : dict
-            +{abstract} render(request, canvas, backend, params)
+            +{abstract} draw(context, panel, class_selector)
         }
-        class ExpectationTechnique {
-            ICE lines + mean curve + band
-        }
-        class PDPTechnique <<PDP · uniform>>
-        class LocalPDPTechnique <<l-PDP · kernel>>
-        class LocalStdTechnique <<l-PDP-std>>
-        class MarginalPDPTechnique <<m-PDP · marginal>>
-        class ComparisonTechnique <<all>>
-        class RawDataTechnique <<raw>>
-        class ClassDensityTechnique <<class-dist>>
-        class ClassDistributionTechnique <<class-violin · class-box>>
-        class StackedClassificationTechnique <<PDP-class · l-PDP-class>>
-
-        class TechniqueRegistry <<module instance>> {
-            build_default_registry()
-        }
-        class RenderRequest <<dataclass, _shared.py>> {
-            summary, source, raw_x, raw_y,
-            classes, raw_probabilities, feature_kind
-        }
-        class SummarySource <<_shared.py>> {
-            +summary(locality, class)
-            +classes()
-        }
-    }
-
-    package "surfacing/" {
-        class FeatureDistributionSurfacePlot {
-            +__init__(context, technique, backend, …)
-            +{static} from_default(base, feature, …)
-            +render() / canvas() / save(path) / show()
-        }
-        class FeatureDistributionSurface {
-            +default_params() : dict
-            +render(explanation, summary, raw_x, raw_y, canvas, backend)
-            .. per-value weighted KDE ridges ..
+        class "MeanLayer · IceLayer · BandLayer\nClassStackLayer · DistributionLayer" as LocalLayers <<one locality>>
+        class "PointsLayer · ClassDensityLayer\nClassDistributionLayer" as DataLayers <<the data>>
+        class LayerRegistry <<GenericRegistry instance>> {
+            PDP · m-PDP · l-PDP · ICE · m-ICE · l-ICE
+            PDP-std · m-PDP-std · l-PDP-std · raw
+            PDP-class · l-PDP-class · class-dist
+            class-violin · class-box · distribution
+            +build_default_registry()
         }
     }
 
@@ -108,71 +75,75 @@ package "fgx.explaining  (src/fgx/explaining/)" #EAF2FB {
             .. one studied feature ..
         }
     }
+
+    package "_surfacing/  (3D)" {
+        class FeatureDistributionSurfacePlot
+        class FeatureDistributionSurface
+    }
 }
 
 package "fgx.coring" #EAF7EA {
-    class ExplanationContext
+    class ExplanationContext {
+        +generate(locality) : FGXplanation
+    }
     class FGXplanation
 }
 package "fgx.visualizing" #FFF6E5 {
+    abstract class Panel {
+        +draw(plotter)
+        +set_x_ticks() / set_x_limits() / hide_ticks() …
+    }
+    class "MatplotlibPanel · PlotlyPanel" as Panels
+    abstract class PanelGrid {
+        +cell(row, col) / distribution_cell(col)
+        +figure_panel() : Panel
+        +gather_legend() / set_panel_labels() / …
+    }
     class "MatplotlibFigureBuilder · PlotlyFigureBuilder" as Builders
-    class PanelGrid
-    class "plotting/*  (LinePlot, BandPlot, LineCloudPlot, …)" as Plots
-    class "surfacing/*  (SurfaceFigureBuilder, RidgelinePlot, …)" as Surf3D
+    class "LineCloud · Line · WeightedWidthLine · Area · Scatter\nStackedArea · GroupedDistribution · Histogram · Rug …" as Elements
 }
 package "fgx.utilizing" #F3EEF8 {
     class GenericRegistry
 }
 
-PlotDimension <|-- TechniqueDimension
-PlotDimension <|-- FeatureDimension
-PlotDimension <|-- DatasetDimension
-GridBinding o-- "row + col" PlotDimension
-GridBinding ..> Coordinate : resolves
+ExplanationGridPlot --> "1..*" ExplanationContext : one per feature and dataset
+ExplanationGridPlot --> Binding : layout
+ExplanationGridPlot ..> Canvas : builds one per cell
+ExplanationGridPlot --> Builders : build(GridShape)
+Builders ..> PanelGrid : creates
+PanelGrid o-- Panel : cells
+Panel <|-- Panels
 
-Technique <|-- ExpectationTechnique
-ExpectationTechnique <|-- PDPTechnique
-ExpectationTechnique <|-- LocalPDPTechnique
-LocalPDPTechnique <|-- LocalStdTechnique
-ExpectationTechnique <|-- MarginalPDPTechnique
-Technique <|-- ComparisonTechnique
-Technique <|-- RawDataTechnique
-Technique <|-- ClassDensityTechnique
-Technique <|-- ClassDistributionTechnique
-Technique <|-- StackedClassificationTechnique
-TechniqueRegistry ..> GenericRegistry : instance of
-TechniqueRegistry o-- Technique
-Technique ..> RenderRequest : receives
-RenderRequest --> SummarySource
-RenderRequest --> ExplanationSummary1D
+Canvas --> ExplanationContext : one feature
+Canvas o-- "1..*" Layer : drawn in order
+Canvas ..> LayerEntry : resolves
+LayerEntry ..> LayerRegistry : names
+Canvas ..> Panel : draws on
+
+Layer <|-- LocalLayers
+Layer <|-- DataLayers
+LayerRegistry o-- Layer
+LayerRegistry ..> GenericRegistry : instance of
+Layer ..> ExplanationContext : generate(locality)
+Layer ..> ExplanationSummary1D : reads
+Layer ..> Elements : builds
+Layer ..> Panel : panel.draw(element)
 ExplanationSummary1D *-- ExplanationSummary : wraps
 ExplanationSummary --> FGXplanation : aggregates
-Technique ..> Plots : draws with
-
-ExplanationGridPlot --> "1..*" ExplanationContext : one per feature and dataset
-ExplanationGridPlot --> GridBinding
-ExplanationGridPlot --> TechniqueRegistry
-ExplanationGridPlot --> FeatureDistributionBox
-ExplanationGridPlot --> Builders
-Builders ..> PanelGrid : build()
-ExplanationGridPlot ..> SummarySource : one per cell
-FeatureDistributionBox ..> Plots
 
 FeatureDistributionSurfacePlot --> ExplanationContext : one feature
 FeatureDistributionSurfacePlot --> FeatureDistributionSurface
-FeatureDistributionSurface ..> ExplanationSummary1D
-FeatureDistributionSurface ..> Surf3D
 
 note right of ExplanationGridPlot
   <b>Render flow</b>
-  1. Bind rows/cols to technique, feature or dataset.
-  2. Build a PanelGrid (+ optional distribution row).
-  3. Per cell: take the context of its (dataset, feature),
-     generate the FGXplanation for the technique's
-     locality, wrap it in ExplanationSummary1D,
-     call Technique.render().
-  Caches per (dataset, feature, locality);
-  from_default builds one context per feature.
+  1. Bind rows/cols to technique rows, features or datasets.
+  2. Build a PanelGrid (+ distribution row) with the
+     backend's figure builder.
+  3. Per cell: Canvas(context of its feature, its row of
+     techniques).draw(cell panel); per column, a Canvas
+     of the distribution layer.
+  4. Feature ticks, limits, then the decorations of
+     the PanelGrid (legend, labels, titles).
 end note
 
 @enduml

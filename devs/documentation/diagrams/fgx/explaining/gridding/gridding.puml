@@ -1,0 +1,72 @@
+@startuml gridding
+
+skinparam classAttributeIconSize 0
+
+package "fgx.coring" {
+    class ExplanationContext
+}
+
+package "fgx.explaining.layering" {
+    class DistributionLayer
+}
+
+package "fgx.explaining.canvasing" {
+    class Canvas {
+        + draw(panel)
+    }
+}
+
+package "fgx.visualizing.composing" {
+    class GridShape
+    class "MatplotlibFigureBuilder · PlotlyFigureBuilder" as Builders
+    abstract class PanelGrid {
+        + cell(row, col) : Panel
+        + distribution_cell(col) : Panel?
+        + figure_panel() : Panel
+        + share_distribution_y() / gather_legend() / resize_legends()
+        + set_panel_labels() / set_column_titles()
+    }
+    class "MatplotlibPanelGrid · PlotlyPanelGrid" as PanelGrids
+    PanelGrid <|-- PanelGrids
+}
+
+package "fgx.explaining.gridding" {
+    class ExplanationGridPlot {
+        + ExplanationGridPlot(contexts, techniques, rows, cols, …)
+        + {static} from_default(base, features, …) : ExplanationGridPlot
+        + render() : ExplanationGridPlot
+        + canvas(row, col) : Canvas
+        + panel() : PanelGrid
+        + figure
+        + save(path) / to_bytes() / show() / close()
+    }
+    class Binding <<_shared.py>> {
+        + rows() / cols() / row_labels()
+        + coordinate(row, col) : Coordinate
+    }
+    class Coordinate <<frozen dataclass, _shared.py>> {
+        technique : row index
+        feature
+        dataset
+    }
+    Binding ..> Coordinate : resolves
+}
+
+ExplanationGridPlot --> "1..*" ExplanationContext : one per feature and dataset
+ExplanationGridPlot --> Binding : rows and cols
+ExplanationGridPlot ..> Canvas : one per cell
+ExplanationGridPlot ..> DistributionLayer : distribution row
+ExplanationGridPlot --> Builders : build(GridShape)
+Builders ..> GridShape : reads
+Builders ..> PanelGrids : creates
+Canvas ..> PanelGrid : draws on a cell
+
+note bottom of ExplanationGridPlot
+  techniques: a list of rows; a row is a list of entries
+  ("l-PDP", ("ICE", {"alpha": 0.3}), a Layer); a plain entry is a row of one.
+  Default: [["ICE", "PDP"], ["l-ICE", "l-PDP"], ["m-ICE", "m-PDP"]].
+  Two of technique, feature and dataset are crossed; the axes are always shared.
+  Row label: the entry labels joined with " + ".
+end note
+
+@enduml

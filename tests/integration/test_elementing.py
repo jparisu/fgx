@@ -1,4 +1,4 @@
-"""Integration tests: Canvas + DataPlotter render round-trips in both backends."""
+"""Integration tests: Panel + DataPlotter render round-trips in both backends."""
 
 from __future__ import annotations
 
@@ -16,21 +16,18 @@ from fgx.visualizing import (  # noqa: E402
     Area,
     AreaBetweenCurve,
     AreaUnderCurve,
-    BandPlot,
     BoxPlot,
     Collection,
     Color,
     Empty,
     ErrorBar,
-    FilledLinePlot,
     Histogram,
     Line,
     LineBundle,
-    LineCloudPlot,
+    LineCloud,
     LineParameter,
-    LinePlot,
-    MatplotlibCanvas,
-    PlotlyCanvas,
+    MatplotlibPanel,
+    PlotlyPanel,
     Point,
     PointParameter,
     Scatter,
@@ -38,7 +35,6 @@ from fgx.visualizing import (  # noqa: E402
     StackedArea,
     StackedHistogram,
     ViolinPlot,
-    WeightedLinePlot,
     WeightedOpacityLine,
     WeightedWidthLine,
 )
@@ -82,49 +78,49 @@ def _one_of_each() -> list:
 
 def test_all_elements_render_matplotlib_round_trip(tmp_path: Path) -> None:
     fig, ax = plt.subplots()
-    canvas = MatplotlibCanvas(ax)
+    panel = MatplotlibPanel(ax)
     try:
         collection = Collection(_one_of_each())
-        collection.render_matplotlib(canvas)
+        collection.render_matplotlib(panel)
         path = tmp_path / "elements.png"
-        canvas.save(str(path))
+        panel.save(str(path))
         assert path.exists() and path.stat().st_size > 0
     finally:
         plt.close(fig)
 
 
 def test_all_elements_render_plotly_round_trip() -> None:
-    canvas = PlotlyCanvas(go.Figure())
-    Collection(_one_of_each()).render_plotly(canvas)
+    panel = PlotlyPanel(go.Figure())
+    Collection(_one_of_each()).render_plotly(panel)
     # Every non-empty element contributes at least one trace.
-    assert len(canvas.fig().data) >= 12
+    assert len(panel.fig().data) >= 12
 
 
 def test_plotly_save_round_trip(tmp_path: Path) -> None:
     if not _static_export_available():
         pytest.skip("plotly static image export (kaleido + browser) is unavailable")
-    canvas = PlotlyCanvas(go.Figure())
-    Line([0, 1, 2], [0, 1, 0], None).render_plotly(canvas)
+    panel = PlotlyPanel(go.Figure())
+    Line([0, 1, 2], [0, 1, 0], None).render_plotly(panel)
     path = tmp_path / "line.png"
-    canvas.save(str(path))
+    panel.save(str(path))
     assert path.read_bytes().startswith(PNG_MAGIC)
 
 
 def test_plotly_html_round_trip_without_kaleido(tmp_path: Path) -> None:
-    canvas = PlotlyCanvas(go.Figure())
-    Collection(_one_of_each()).render_plotly(canvas)
+    panel = PlotlyPanel(go.Figure())
+    Collection(_one_of_each()).render_plotly(panel)
     path = tmp_path / "elements.html"
-    canvas.save(path)
+    panel.save(path)
     assert b"<html>" in path.read_bytes()
 
 
 def test_matplotlib_to_bytes_round_trip() -> None:
     fig, ax = plt.subplots()
     try:
-        canvas = MatplotlibCanvas(ax)
-        Collection(_one_of_each()).render_matplotlib(canvas)
-        assert canvas.to_bytes("png").startswith(PNG_MAGIC)
-        assert b"<svg" in canvas.to_bytes("svg")
+        panel = MatplotlibPanel(ax)
+        Collection(_one_of_each()).render_matplotlib(panel)
+        assert panel.to_bytes("png").startswith(PNG_MAGIC)
+        assert b"<svg" in panel.to_bytes("svg")
     finally:
         plt.close(fig)
 
@@ -143,34 +139,31 @@ def _nan_elements() -> list:
         AreaBetweenCurve(x, y, [-1.0, -1.0, -1.0, NAN, -1.0]),
         AreaUnderCurve(x, y),
         StackedArea(x, [y, [1.0, NAN, 1.0, 1.0, 1.0]]),
-        LinePlot(x, y),
-        FilledLinePlot(x, y),
-        BandPlot(x, [v - 1.0 for v in y], [v + 1.0 for v in y], center=y),
-        WeightedLinePlot(x, y, [1.0, NAN, 1.0, 2.0, 3.0], mode="width"),
-        WeightedLinePlot(x, y, [0.1, 0.2, 0.3, NAN, 0.5], mode="opacity"),
-        LineCloudPlot([y, x], x=x, widths=[[1.0] * 5, [1.0, 2.0, NAN, 2.0, 1.0]]),
+        WeightedWidthLine(x, y, [1.0, NAN, 1.0, 2.0, 3.0]),
+        WeightedOpacityLine(x, y, [0.1, 0.2, 0.3, NAN, 0.5]),
+        LineCloud([y, x], x=x, widths=[[1.0] * 5, [1.0, 2.0, NAN, 2.0, 1.0]]),
     ]
 
 
 def test_nan_is_a_gap_never_a_crash_on_matplotlib() -> None:
     fig, ax = plt.subplots()
     try:
-        canvas = MatplotlibCanvas(ax)
+        panel = MatplotlibPanel(ax)
         for element in _nan_elements():
-            element.render_matplotlib(canvas)
-        assert canvas.to_bytes("png").startswith(PNG_MAGIC)
+            element.render_matplotlib(panel)
+        assert panel.to_bytes("png").startswith(PNG_MAGIC)
         assert np.all(np.isfinite(ax.dataLim.get_points()))
     finally:
         plt.close(fig)
 
 
 def test_nan_is_a_gap_never_a_crash_on_plotly() -> None:
-    canvas = PlotlyCanvas(go.Figure())
+    panel = PlotlyPanel(go.Figure())
     for element in _nan_elements():
-        element.render_plotly(canvas)
+        element.render_plotly(panel)
     # Nothing connects across a gap: every trace keeps gaps open.
-    assert all(trace.connectgaps in (None, False) for trace in canvas.fig().data)
-    assert b'"data"' in canvas.to_bytes("json")
+    assert all(trace.connectgaps in (None, False) for trace in panel.fig().data)
+    assert b'"data"' in panel.to_bytes("json")
 
 
 def test_line_bundle_is_one_matplotlib_collection() -> None:
@@ -178,7 +171,7 @@ def test_line_bundle_is_one_matplotlib_collection() -> None:
     try:
         polylines = [([0, 1, 2], [0, 1, 0]) for _ in range(20)]
         LineBundle(polylines, LineParameter(color=RED, alpha=0.3)).render_matplotlib(
-            MatplotlibCanvas(ax)
+            MatplotlibPanel(ax)
         )
         assert len(ax.collections) == 1
         assert len(ax.lines) == 0
@@ -187,10 +180,10 @@ def test_line_bundle_is_one_matplotlib_collection() -> None:
 
 
 def test_line_bundle_is_one_plotly_trace() -> None:
-    canvas = PlotlyCanvas(go.Figure())
+    panel = PlotlyPanel(go.Figure())
     polylines = [([0, 1, 2], [0, 1, 0]) for _ in range(20)]
-    LineBundle(polylines, LineParameter(color=RED, alpha=0.3)).render_plotly(canvas)
-    assert len(canvas.fig().data) == 1
+    LineBundle(polylines, LineParameter(color=RED, alpha=0.3)).render_plotly(panel)
+    assert len(panel.fig().data) == 1
 
 
 def test_line_bundle_drops_degenerate_polylines() -> None:
@@ -198,7 +191,7 @@ def test_line_bundle_drops_degenerate_polylines() -> None:
     try:
         # A single-vertex polyline cannot form a segment and is dropped, leaving
         # nothing to draw.
-        LineBundle([([0.0], [0.0])]).render_matplotlib(MatplotlibCanvas(ax))
+        LineBundle([([0.0], [0.0])]).render_matplotlib(MatplotlibPanel(ax))
         assert len(ax.collections) == 0
     finally:
         plt.close(fig)
@@ -215,11 +208,11 @@ def test_dict_params_override_at_render(backend: str) -> None:
     if backend == "matplotlib":
         fig, ax = plt.subplots()
         try:
-            point.render_matplotlib(MatplotlibCanvas(ax), {"color": BLUE, "marker": "s"})
+            point.render_matplotlib(MatplotlibPanel(ax), {"color": BLUE, "marker": "s"})
             assert len(ax.lines) == 1
         finally:
             plt.close(fig)
     else:
-        canvas = PlotlyCanvas(go.Figure())
-        point.render_plotly(canvas, {"color": BLUE, "size": 4.0})
-        assert canvas.fig().data[0].marker.color.startswith("rgba(")
+        panel = PlotlyPanel(go.Figure())
+        point.render_plotly(panel, {"color": BLUE, "size": 4.0})
+        assert panel.fig().data[0].marker.color.startswith("rgba(")

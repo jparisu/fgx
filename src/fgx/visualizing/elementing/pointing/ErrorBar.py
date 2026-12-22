@@ -7,7 +7,7 @@ from typing import Any
 
 from fgx.visualizing._shared import require_plotly
 from fgx.visualizing.elementing.basing import DataPlotter, DataPlotterParameter
-from fgx.visualizing.elementing.canvasing import MatplotlibCanvas, PlotlyCanvas
+from fgx.visualizing.elementing.paneling import MatplotlibPanel, PlotlyPanel
 from fgx.visualizing.elementing.pointing.ErrorBarParameter import ErrorBarParameter
 
 
@@ -51,13 +51,13 @@ class ErrorBar(DataPlotter):
 
     def render_matplotlib(
         self,
-        canvas: MatplotlibCanvas,
+        panel: MatplotlibPanel,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
         """Draw the points and their error bars with ``Axes.errorbar``.
 
         Args:
-            canvas: Target matplotlib canvas.
+            panel: Target matplotlib panel.
             params: Optional call-site styling (a :class:`ErrorBarParameter` or a dict of
                 its attributes) overriding the stored params.
 
@@ -66,7 +66,7 @@ class ErrorBar(DataPlotter):
             TypeError: If a ``params`` dict holds a value of the wrong type.
         """
         effective = self._effective_params(params)
-        canvas.ax().errorbar(
+        panel.ax().errorbar(
             self.x,
             self.y,
             xerr=self.xerr,
@@ -76,7 +76,7 @@ class ErrorBar(DataPlotter):
 
     def render_plotly(
         self,
-        canvas: PlotlyCanvas,
+        panel: PlotlyPanel,
         params: DataPlotterParameter | dict[str, Any] | None = None,
     ) -> None:
         """Add the points as one marker ``go.Scatter`` trace with error bars.
@@ -86,7 +86,7 @@ class ErrorBar(DataPlotter):
         thickness and cap width of :meth:`ErrorBarParameter.plotly_error_style`.
 
         Args:
-            canvas: Target plotly canvas.
+            panel: Target plotly panel.
             params: Optional call-site styling (a :class:`ErrorBarParameter` or a dict of
                 its attributes) overriding the stored params.
 
@@ -103,7 +103,7 @@ class ErrorBar(DataPlotter):
             trace_kwargs["error_x"] = {**self._plotly_error(self.xerr), **style}
         if self.yerr is not None:
             trace_kwargs["error_y"] = {**self._plotly_error(self.yerr), **style}
-        canvas.fig().add_trace(go.Scatter(x=self.x, y=self.y, mode="markers", **trace_kwargs))
+        panel.fig().add_trace(go.Scatter(x=self.x, y=self.y, mode="markers", **trace_kwargs))
 
     @staticmethod
     def _plotly_error(err: Sequence[float] | float) -> dict[str, Any]:
