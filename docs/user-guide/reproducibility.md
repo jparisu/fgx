@@ -74,12 +74,12 @@ import fgx
 rng = fgx.RandomGenerator(seed=0)
 print(rng.uniform(0.0, 1.0, n=3))
 print(rng.truncated_normal(0.0, 1.0, -1.0, 1.0, n=3))  # redraws values outside [-1, 1]
-print(rng.derive_seed())   # an integer, for libraries that take a random_state
-numpy_rng = rng.numpy      # the underlying numpy.random.Generator
-rng.reset()                # back to the state right after seeding
+print(rng.derive_seed())  # an integer, for libraries that take a random_state
+numpy_rng = rng.numpy  # the underlying numpy.random.Generator
+rng.reset()  # back to the state right after seeding
 
 fresh = fgx.RandomGenerator(seed=None)  # a seed from the operating system
-print(fresh.seed)                   # print it to reproduce the run later
+print(fresh.seed)  # print it to reproduce the run later
 ```
 
 Inside fgx, `fgx.mathing.randoming.resolve_rng(rng)` turns an `rng` argument into a generator.
