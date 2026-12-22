@@ -1,177 +1,195 @@
-"""Generic registry with alias support and normalized lookup."""
+"""Typed, alias-aware name-to-object registry."""
 
 from __future__ import annotations
 
-import uuid
-from abc import ABC
-from collections.abc import Sequence
-from typing import Callable, Generic, TypeVar
-
-from fgx.utilizing.names import naming_convention
-
-
-def default_naming_convention(name: str) -> str:
-    """Default name normalizer used by the registry."""
-    return naming_convention(name)
-
+from collections.abc import Iterable, Iterator
+from typing import Generic, TypeVar
 
 T = TypeVar("T")
 
+_SENTINEL: object = object()
 
-class GenericRegistry(ABC, Generic[T]):
-    """Store values and access them through one or many aliases."""
 
-    def __init__(self, name_convention: Callable[[str], str] | None = None) -> None:
-        # The actual data storage: {random_index: object}
-        self._storage: dict[str, T] = {}
-        # Mapping: {alias_name: random_index}
-        self._alias_map: dict[str, str] = {}
-        # Formatting function for normalization
-        self._name_convention = name_convention or default_naming_convention
+class GenericRegistry(Generic[T]):
+    """A typed registry that maps string keys to objects of a fixed element type.
 
-    def register(
-        self,
-        obj: T,
-        name: str,
-        aliases: Sequence[str] | None = None,
-        overwrite: bool = False,
-    ) -> str:
+    Each entry has a canonical key and zero or more aliases. Lookups resolve
+    through both canonical keys and aliases. A class-level default can be set
+    so that :meth:`get` falls back to it on a miss instead of raising.
+
+    Args:
+        element_type: The Python class that every registered value must be an
+            instance of. Raises :exc:`TypeError` if not a type.
+    """
+
+    def __init__(self, element_type: type[T]) -> None:
+        if not isinstance(element_type, type):
+            raise TypeError(f"element_type must be a type, got {type(element_type)!r}")
+        self._element_type: type[T] = element_type
+        self._entries: dict[str, T] = {}
+        self._alias_to_key: dict[str, str] = {}
+        self._key_to_aliases: dict[str, list[str]] = {}
+        self._default_value: T | None = None
+        self._has_default: bool = False
+
+    # ------------------------------------------------------------------
+    # Core registry operations
+    # ------------------------------------------------------------------
+
+    def register(self, key: str, value: T, aliases: Iterable[str] = ()) -> None:
+        """Register *value* under the canonical name *key*.
+
+        Args:
+            key: Canonical name for the entry.
+            value: Object to register; must be an instance of *element_type*.
+            aliases: Optional secondary names pointing to the same entry.
+
+        Raises:
+            TypeError: If *value* is not an instance of *element_type*.
+            KeyError: If *key* or any alias is already registered.
         """
-        Registers an object under a primary name and optional aliases.
-        All names point to a generated random index.
+        if not isinstance(value, self._element_type):
+            raise TypeError(
+                f"Expected instance of {self._element_type.__name__!r}, "
+                f"got {type(value).__name__!r}"
+            )
+        alias_list = list(aliases)
+        all_new = [key] + alias_list
+        for name in all_new:
+            if name in self._entries or name in self._alias_to_key:
+                raise KeyError(f"Key or alias {name!r} is already registered")
+        self._entries[key] = value
+        self._key_to_aliases[key] = []
+        for alias in alias_list:
+            self._alias_to_key[alias] = key
+            self._key_to_aliases[key].append(alias)
 
-        :param obj: The object to store.
-        :param name: The main identifier.
-        :param aliases: Additional identifiers for the same object.
-        :param overwrite: If True, replaces existing names/aliases. If False, raises ValueError on conflict.
-        :return: The random index (internal key) generated for this entry.
+    def remove(self, key: str) -> None:
+        """Delete the entry identified by *key* and all its aliases.
+
+        Args:
+            key: Canonical name or alias of the entry to remove.
+
+        Raises:
+            KeyError: If *key* is not found.
         """
-        fmt_name = self._format_name(name)
-        fmt_aliases = [self._format_name(a) for a in (aliases or [])]
-        all_names = [fmt_name] + fmt_aliases
+        canonical = self._resolve_canonical(key)
+        for alias in self._key_to_aliases.pop(canonical):
+            del self._alias_to_key[alias]
+        del self._entries[canonical]
 
-        # 1. Conflict Validation
-        if not overwrite:
-            for n in all_names:
-                if n in self._alias_map:
-                    raise ValueError(f"Name/Alias '{n}' is already in use. Set overwrite=True to replace.")
+    def get(self, key: str, default: object = _SENTINEL) -> T:
+        """Return the value for *key*, resolving canonical names and aliases.
 
-        # 2. Generate Random Index
-        internal_key = uuid.uuid4().hex
+        Resolution order when *key* is not found:
+        1. Per-call *default* if provided.
+        2. Class-level default set via :meth:`set_default`.
+        3. :exc:`KeyError`.
 
-        # 3. Handle Overwrites/Cleanup
-        for n in all_names:
-            if n in self._alias_map:
-                old_key = self._alias_map[n]
-                self.remove_alias(n)
-                self._cleanup_orphaned_value(old_key)
+        Args:
+            key: Canonical name or alias to look up.
+            default: Value to return on a miss. Overrides the class-level default.
 
-        # 4. Store
-        self._storage[internal_key] = obj
-        for n in all_names:
-            self._alias_map[n] = internal_key
-
-        return internal_key
-
-    def register_alias(self, alias: str, target_existing_alias: str, overwrite: bool = False) -> None:
+        Raises:
+            KeyError: If *key* is not found and no default is available.
         """
-        Points a new alias to the same random index as an existing alias/name.
+        if key in self._entries:
+            return self._entries[key]
+        if key in self._alias_to_key:
+            return self._entries[self._alias_to_key[key]]
+        if default is not _SENTINEL:
+            return default  # type: ignore[return-value]
+        if self._has_default:
+            return self._default_value  # type: ignore[return-value]
+        raise KeyError(key)
 
-        :param alias: The new name to register.
-        :param target_existing_alias: An existing name already in the registry.
-        :param overwrite: If True, replaces the alias if it already exists.
+    def set_default(self, key: str, value: T) -> None:
+        """Register *value* under *key* and mark it as the class-level fallback.
+
+        Follows the same rules as :meth:`register`. Replaces any previously set
+        class-level default.
+
+        Args:
+            key: Canonical name for the default entry.
+            value: Default value; must be an instance of *element_type*.
+
+        Raises:
+            TypeError: If *value* is not an instance of *element_type*.
+            KeyError: If *key* is already registered.
         """
-        fmt_alias = self._format_name(alias)
-        fmt_target = self._format_name(target_existing_alias)
+        self.register(key, value)
+        self._default_value = value
+        self._has_default = True
 
-        if fmt_target not in self._alias_map:
-            raise KeyError(f"Target name '{target_existing_alias}' does not exist.")
+    def add_alias(self, key: str, alias: str) -> None:
+        """Bind *alias* to the existing entry identified by *key*.
 
-        if not overwrite and fmt_alias in self._alias_map:
-            raise ValueError(f"Alias '{alias}' is already in use.")
+        Args:
+            key: Canonical name or alias of the target entry.
+            alias: New secondary name to bind.
 
-        if overwrite and fmt_alias in self._alias_map:
-            old_key = self._alias_map[fmt_alias]
-            self.remove_alias(alias)
-            self._cleanup_orphaned_value(old_key)
-
-        # Link the new alias to the existing internal random index
-        self._alias_map[fmt_alias] = self._alias_map[fmt_target]
-
-    def get(self, name: str, strict: bool = True) -> T | None:
+        Raises:
+            KeyError: If *key* is not found, or *alias* is already taken.
         """
-        Retrieves the object associated with a name/alias.
+        canonical = self._resolve_canonical(key)
+        if alias in self._entries or alias in self._alias_to_key:
+            raise KeyError(f"Alias {alias!r} is already registered")
+        self._alias_to_key[alias] = canonical
+        self._key_to_aliases[canonical].append(alias)
 
-        :param name: The alias to look up.
-        :param strict: If True, raises KeyError if not found. Else returns None.
-        """
-        fmt_name = self._format_name(name)
-        internal_key = self._alias_map.get(fmt_name)
+    # ------------------------------------------------------------------
+    # Query helpers
+    # ------------------------------------------------------------------
 
-        if not internal_key:
-            if strict:
-                raise KeyError(f"Name '{name}' not found in registry.")
-            return None
+    def contains(self, key: str) -> bool:
+        """Return ``True`` if *key* matches a canonical name or alias."""
+        return key in self._entries or key in self._alias_to_key
 
-        return self._storage.get(internal_key)
-
-    def remove_alias(self, name: str) -> None:
-        """
-        Removes a specific alias pointer. The underlying value remains
-        accessible by other aliases.
-        """
-        fmt_name = self._format_name(name)
-        if fmt_name in self._alias_map:
-            del self._alias_map[fmt_name]
-        else:
-            raise KeyError(f"Alias '{name}' not found.")
-
-    def remove_value(self, name: str) -> T | None:
-        """
-        Removes the underlying value and ALL aliases associated with it.
-
-        :param name: Any alias pointing to the value to be destroyed.
-        :return: The removed object.
-        """
-        fmt_name = self._format_name(name)
-        internal_key = self._alias_map.get(fmt_name)
-
-        if not internal_key:
-            raise KeyError(f"No value found associated with '{name}'.")
-
-        # 1. Remove all aliases pointing to this index
-        aliases_to_clear = [k for k, v in self._alias_map.items() if v == internal_key]
-        for a in aliases_to_clear:
-            del self._alias_map[a]
-
-        # 2. Remove from storage
-        return self._storage.pop(internal_key)
-
-    def has(self, name: str) -> bool:
-        """Checks if a name or alias exists in the registry."""
-        return self._format_name(name) in self._alias_map
-
-    def list_aliases(self) -> list[str]:
-        """Returns all registered aliases."""
-        return list(self._alias_map.keys())
-
-    def __contains__(self, name: str) -> bool:
-        return self.has(name)
+    def __contains__(self, key: object) -> bool:
+        if not isinstance(key, str):
+            return False
+        return self.contains(key)
 
     def __len__(self) -> int:
-        """Returns the number of unique values stored."""
-        return len(self._storage)
+        """Return the number of registered canonical entries."""
+        return len(self._entries)
 
-    def clear(self) -> None:
-        """Wipes all data and aliases."""
-        self._storage.clear()
-        self._alias_map.clear()
+    def __getitem__(self, key: str) -> T:
+        """Return the value for *key*; equivalent to ``get(key)`` with no default."""
+        return self.get(key)
 
-    def _format_name(self, name: str) -> str:
-        """Normalizes names based on the provided convention."""
-        return self._name_convention(name)
+    def __iter__(self) -> Iterator[str]:
+        """Iterate over canonical keys in insertion order."""
+        return iter(self._entries)
 
-    def _cleanup_orphaned_value(self, internal_key: str) -> None:
-        """Delete an internal value if no aliases reference it anymore."""
-        if internal_key not in self._alias_map.values():
-            self._storage.pop(internal_key, None)
+    def keys(self) -> tuple[str, ...]:
+        """Return canonical keys in insertion order."""
+        return tuple(self._entries)
+
+    def values(self) -> tuple[T, ...]:
+        """Return registered values in canonical key order."""
+        return tuple(self._entries.values())
+
+    def aliases(self, key: str) -> tuple[str, ...]:
+        """Return all aliases bound to the canonical entry for *key*.
+
+        Args:
+            key: Canonical name of the entry.
+
+        Raises:
+            KeyError: If *key* is not a known canonical name.
+        """
+        if key not in self._key_to_aliases:
+            raise KeyError(key)
+        return tuple(self._key_to_aliases[key])
+
+    # ------------------------------------------------------------------
+    # Internal helpers
+    # ------------------------------------------------------------------
+
+    def _resolve_canonical(self, key: str) -> str:
+        if key in self._entries:
+            return key
+        if key in self._alias_to_key:
+            return self._alias_to_key[key]
+        raise KeyError(key)

@@ -1,0 +1,212 @@
+@startuml fgx_classes
+' Simplified class diagram of the whole fgx library.
+' Only the main classes and relations are shown. Families of similar
+' classes are collapsed into one box that lists its members.
+' Per-module detail lives in devs/fgx/<module>/<module>_overview.puml.
+
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+hide empty members
+hide circle
+
+title fgx — simplified class diagram
+
+package "fgx.explaining" #EAF2FB {
+    class ExplanationGridPlot {
+        +render(backend) / canvas(row, col)
+        +figure(backend) / save(path, backend) / show(backend)
+    }
+    class Canvas {
+        +draw(target) / figure(backend)
+        +save(path, backend) / show(backend)
+    }
+    abstract class Layer {
+        +locality()
+        +check(context)
+        +draw(context, panel)
+    }
+    class "MeanLayer · IceLayer · BandLayer · PointsLayer\nClassStackLayer · ClassDensityLayer\nClassDistributionLayer · DistributionLayer" as Layers <<family>>
+    class LayerRegistry <<instance>>
+    class FeatureDistributionSurfacePlot <<_surfacing>> {
+        +render() / save(path) / show()
+    }
+    class ExplanationSummary {
+        +pdp() / ice() / band()
+        +normalization_factor() / reliability()
+    }
+    class ExplanationSummary1D {
+        +pdp_curve() / ice_curves()
+        +band() / reliability()
+    }
+}
+
+package "fgx._validating" #EAF2FB {
+    class ValidationSuite
+    class ValidationConfiguration
+    class ValidationRunner {
+        +run(suite) : list[Report]
+    }
+    class Report
+    class "RegressionReport\nClassificationReport" as Reports <<family>>
+    class ReportSet {
+        +filter() / query()
+    }
+}
+
+package "fgx.coring" #EAF7EA {
+    class ExplanationContext {
+        +predictions() : HyperPlane
+        +weights(locality) : HyperPlane
+        +generate(locality) : FGXplanation
+    }
+    class ExplanationConfiguration {
+        +locality(name) : LocalityConfiguration
+        +virtual_dataframe()
+        +grid() : Grid
+        +grid_predictions() : HyperPlane
+    }
+    class LocalityConfiguration {
+        +study_features
+        +locality : Locality
+    }
+    class FGXplanation {
+        +predictions : HyperPlane
+        +weights : HyperPlane
+    }
+    abstract class BaseConfiguration {
+        +model
+        +dataset
+        +predict(X)
+    }
+    class "RegressionBaseConfiguration\nClassificationBaseConfiguration" as BaseConfigs <<family>>
+    abstract class FeatureConfiguration {
+        +study_feature
+        +feature_values
+    }
+    class "NumericalFeatureConfiguration\nCategoricalFeatureConfiguration" as FeatureConfigs <<family>>
+}
+
+package "fgx.datasetting" #EAF7EA {
+    class DatasetPipeline {
+        +fit()
+        +base_configuration()
+    }
+    class DatasetAsset
+    class "Iris · Wine · BreastCancer · Penguins · ToyClassification\nDiabetes · BikeSharing · ToyRegression" as Assets <<family>>
+    abstract class ModelBuilder
+    class "SklearnModelBuilder\nClosedFormModelBuilder" as Builders <<family>>
+}
+
+package "fgx.mathing" #FFF6E5 {
+    class Grid
+    class HyperPlane
+    abstract class Locality {
+        +locality(p1, p2) : float
+    }
+    class "UniformLocality\nDeltaLocality" as SimpleLoc <<family>>
+    abstract class DegeneratedKernel
+    class "Gaussian · Epanechnikov · Triangular · Uniform\nNormalizedGaussian · Cyclic · Categorical" as Kernels <<family>>
+    class Bandwidth
+    class MarginalLocality
+    class BinLimits
+    abstract class Distribution
+    class "Gaussian · Uniform · Exponential\nHistogram · KDE · Weighted*" as Distributions <<family>>
+    class RandomGenerator
+}
+
+package "fgx.visualizing" #FFF6E5 {
+    abstract class FigureBuilder {
+        +build(shape) : PanelGrid
+    }
+    abstract class PanelGrid {
+        +cell(row, col) : Panel
+    }
+    class "MatplotlibPanelGrid\nPlotlyPanelGrid" as PanelGrids <<family>>
+    abstract class Panel {
+        +draw(plotter)
+    }
+    class "MatplotlibPanel\nPlotlyPanel" as Panels <<family>>
+    abstract class DataPlotter {
+        +render_matplotlib(panel)
+        +render_plotly(panel)
+    }
+    class "elements: Line · LineCloud · Area · Scatter · Rug · Histogram · Box · Violin · GroupedDistribution …\n3D (_surfacing): RidgelinePlot · RidgeArea · WallArea …" as Plotters <<family>>
+    abstract class DataPlotterParameter
+    class Color
+}
+
+package "fgx.utilizing" #F3EEF8 {
+    class GenericRegistry<T>
+    class GenericSingleton
+}
+
+' --- explaining
+ExplanationGridPlot --> "1..*" ExplanationContext : one per feature
+ExplanationGridPlot ..> Canvas : one per cell
+ExplanationGridPlot --> FigureBuilder : builds PanelGrid
+Canvas --> ExplanationContext : one feature
+Canvas o-- "1..*" Layer : drawn in order
+Canvas ..> LayerRegistry : resolves names
+FeatureDistributionSurfacePlot --> ExplanationContext : one feature
+LayerRegistry o-- Layer
+Layer <|-- Layers
+Layer ..> ExplanationSummary1D : reads
+ExplanationSummary1D *-- ExplanationSummary : wraps
+Layer ..> Plotters : builds
+Layer ..> Panel : draws on
+LayerRegistry ..> GenericRegistry : instance of
+
+' --- _validating
+ValidationSuite o-- "1..*" ValidationConfiguration
+ValidationRunner ..> ValidationSuite : runs
+ValidationRunner ..> ExplanationConfiguration : virtual dataset
+ValidationRunner ..> Report : produces
+Report <|-- Reports
+ReportSet o-- "*" Report
+ValidationConfiguration --> BaseConfiguration
+ValidationConfiguration --> Locality
+
+' --- coring
+ExplanationContext *-- ExplanationConfiguration
+ExplanationContext ..> FGXplanation : creates
+ExplanationConfiguration *-- BaseConfiguration
+ExplanationConfiguration *-- "0..*" FeatureConfiguration
+ExplanationConfiguration *-- "0..*" LocalityConfiguration : by name
+BaseConfiguration <|-- BaseConfigs
+FeatureConfiguration <|-- FeatureConfigs
+LocalityConfiguration o-- "uniform / kernel / marginal / custom" Locality
+FGXplanation --> HyperPlane
+ExplanationSummary --> FGXplanation : aggregates
+HyperPlane --> Grid
+
+' --- datasetting
+DatasetPipeline --> DatasetAsset
+DatasetPipeline --> ModelBuilder
+DatasetPipeline ..> BaseConfiguration : creates
+DatasetAsset <|-- Assets
+ModelBuilder <|-- Builders
+
+' --- mathing
+Locality <|-- SimpleLoc
+Locality <|-- DegeneratedKernel
+Locality <|-- MarginalLocality
+DegeneratedKernel <|-- Kernels
+DegeneratedKernel --> Bandwidth
+MarginalLocality --> BinLimits
+Distribution <|-- Distributions
+Distributions ..> Locality : histogram bins / KDE kernel
+Distribution ..> RandomGenerator : sample()
+
+' --- visualizing
+FigureBuilder ..> PanelGrid : creates
+PanelGrid o-- Panel : cells
+PanelGrid <|-- PanelGrids
+Panel <|-- Panels
+DataPlotter <|-- Plotters
+DataPlotter --> DataPlotterParameter : style
+Panel ..> DataPlotter : draws
+DataPlotterParameter --> Color
+Color ..> GenericSingleton : ColorRegistry()
+
+@enduml

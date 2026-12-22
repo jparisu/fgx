@@ -1,0 +1,120 @@
+@startuml
+skinparam classAttributeIconSize 0
+
+package "fgx.datasetting" {
+  abstract class DatasetAsset {
+    +feature_dataframe()
+    +target_series()
+    +full_dataframe()
+    +columns()
+    +target_column()
+    +problem_type()
+    +name()
+    +metadata() : DatasetMetadata
+    {static} METADATA : DatasetMetadata
+  }
+
+  class DatasetMetadata <<frozen dataclass>> {
+    +name, description, task, target
+    +source_url, citation, license, license_url, changes
+    +categorical_features : tuple
+    +cyclic_features : Mapping[str, float]
+    +credit() : str
+  }
+
+  class DatasetPipeline {
+    +DatasetPipeline(asset, builder, test_size, rng, stratify, missing)
+    +fit()
+    +predict_callable()
+    +base_configuration(split)
+    +train_features() / train_target()
+    +test_features() / test_target()
+    +test_score()
+    +fitted_model()
+  }
+
+  class "dataset_catalog" as dataset_catalog <<module>> {
+    +dataset_names()
+    +dataset_metadata(name)
+    +load_dataset(name, **kwargs)
+  }
+
+  class "synthetic_scenarios" as synthetic_scenarios <<module>> {
+    +sample_scenario(scenario, n, sigma, half_width, rng)
+    +toy_regression_model(X) (Eq. 4)
+    +toy_classification_model(X) (Eq. 9)
+  }
+}
+
+package "fgx.datasetting.modeling" {
+  abstract class ModelBuilder {
+    +fit(X, y, problem_type)
+    +prediction_callable()
+    +class_names()
+    +model()
+  }
+  class SklearnModelBuilder {
+    +from_preset(preset, problem_type, rng, **hyperparameters)
+  }
+  class ClosedFormModelBuilder
+  class "model_presets" as model_presets <<module>>
+}
+
+package "fgx.datasetting.classifying" {
+  class ClassificationDatasetAsset
+  class ToyClassificationDatasetAsset
+  class SyntheticClassificationDatasetAsset
+  class PenguinsDatasetAsset
+  class IrisDatasetAsset
+  class WineDatasetAsset
+  class BreastCancerDatasetAsset
+}
+
+package "fgx.datasetting.regressing" {
+  class RegressionDatasetAsset
+  class ToyRegressionDatasetAsset
+  class SyntheticRegressionDatasetAsset
+  class DiabetesDatasetAsset
+  class BikeSharingDatasetAsset
+}
+
+package "fgx.coring.configuring.basing" {
+  abstract class BaseConfiguration
+  class ClassificationBaseConfiguration
+  class RegressionBaseConfiguration
+}
+
+DatasetPipeline *-- DatasetAsset
+DatasetPipeline *-- ModelBuilder
+DatasetPipeline ..> BaseConfiguration : builds
+
+ModelBuilder <|-- SklearnModelBuilder
+ModelBuilder <|-- ClosedFormModelBuilder
+
+DatasetAsset <|-- ClassificationDatasetAsset
+DatasetAsset <|-- RegressionDatasetAsset
+
+DatasetAsset ..> DatasetMetadata
+SklearnModelBuilder ..> model_presets
+dataset_catalog ..> DatasetAsset
+SyntheticRegressionDatasetAsset ..> synthetic_scenarios
+SyntheticClassificationDatasetAsset ..> synthetic_scenarios
+
+ClassificationDatasetAsset <|-- ToyClassificationDatasetAsset
+ClassificationDatasetAsset <|-- SyntheticClassificationDatasetAsset
+ClassificationDatasetAsset <|-- PenguinsDatasetAsset
+ClassificationDatasetAsset <|-- IrisDatasetAsset
+ClassificationDatasetAsset <|-- WineDatasetAsset
+ClassificationDatasetAsset <|-- BreastCancerDatasetAsset
+
+RegressionDatasetAsset <|-- ToyRegressionDatasetAsset
+RegressionDatasetAsset <|-- SyntheticRegressionDatasetAsset
+RegressionDatasetAsset <|-- DiabetesDatasetAsset
+RegressionDatasetAsset <|-- BikeSharingDatasetAsset
+
+BaseConfiguration <|-- ClassificationBaseConfiguration
+BaseConfiguration <|-- RegressionBaseConfiguration
+
+DatasetPipeline ..> ClassificationBaseConfiguration : classification output
+DatasetPipeline ..> RegressionBaseConfiguration : regression output
+@enduml

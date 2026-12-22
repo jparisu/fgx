@@ -1,0 +1,84 @@
+@startuml explaining
+
+skinparam classAttributeIconSize 0
+
+package "fgx.coring" {
+    class ExplanationContext
+    class FGXplanation
+}
+
+package "fgx.explaining.summarizing" {
+    class ExplanationSummary
+    class ExplanationSummary1D
+}
+
+package "fgx.explaining.layering" {
+    abstract class Layer {
+        + locality() : str | None
+        + default_params() : dict
+        + draw(context, panel, class_selector)
+    }
+    class MeanLayer
+    class IceLayer
+    class BandLayer
+    class "PointsLayer · ClassStackLayer · ClassDensityLayer\nClassDistributionLayer · DistributionLayer" as OtherLayers
+    class LayerRegistry
+    Layer <|-- MeanLayer
+    Layer <|-- IceLayer
+    Layer <|-- BandLayer
+    Layer <|-- OtherLayers
+    LayerRegistry o--> Layer : by name
+}
+
+package "fgx.explaining.canvasing" {
+    class Canvas {
+        + draw(target, row?, col?)
+        + figure(backend)
+        + save(path, backend) / show(backend)
+    }
+}
+
+package "fgx.explaining.gridding" {
+    class ExplanationGridPlot {
+        + {static} from_default(base, features, …) : ExplanationGridPlot
+        + canvas(row, col) : Canvas
+        + figure(backend)
+        + save(path, backend)
+        + show(backend)
+    }
+}
+
+package "fgx.visualizing" {
+    abstract class Panel
+    class PanelGrid
+    abstract class FigureBuilder
+    abstract class DataPlotter
+}
+
+ExplanationGridPlot --> "1..*" ExplanationContext : one per feature and dataset
+ExplanationGridPlot --> FigureBuilder : builds grid
+ExplanationGridPlot --> PanelGrid : renders into
+ExplanationGridPlot ..> Canvas : one per cell
+Canvas --> ExplanationContext : one feature
+Canvas o--> "1..*" Layer : techniques
+Canvas ..> LayerRegistry : resolves names
+Canvas ..> Panel : draws on
+Layer ..> ExplanationContext : generate(locality)
+ExplanationContext ..> FGXplanation : creates
+Layer ..> ExplanationSummary1D : reads
+ExplanationSummary1D *-- ExplanationSummary : wraps
+Layer ..> DataPlotter : builds
+Layer ..> Panel : draws on
+PanelGrid o--> Panel : cells
+
+note bottom of ExplanationGridPlot
+  Rows of techniques crossed with features or datasets;
+  every axis is shared. Each cell is a Canvas.
+end note
+
+note bottom of Canvas
+  One feature, one figure: a new one, your matplotlib
+  axes, or a cell of your plotly figure.
+end note
+
+@enduml

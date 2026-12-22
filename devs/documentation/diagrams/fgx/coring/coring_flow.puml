@@ -1,0 +1,43 @@
+@startuml coring_flow
+title ExplanationContext.generate: from a locality name to an FGXplanation
+
+actor User
+participant "ExplanationContext" as Ctx
+participant "ExplanationConfiguration" as Conf
+participant "BaseConfiguration" as Base
+participant "LocalityConfiguration" as LocConf
+participant "Locality" as Kernel
+participant "FGXplanation" as Expl
+
+User -> Ctx : generate("kernel")
+
+Ctx -> Ctx : weights("kernel")
+opt first call for this locality
+    Ctx -> Conf : locality("kernel")
+    Conf --> Ctx : LocalityConfiguration
+    Ctx -> LocConf : locality
+    LocConf --> Ctx : Locality over S
+    Ctx -> Conf : grid_points(), reference_points()
+    Conf --> Ctx : studied coordinates
+    loop each grid point, or each dataset row
+        Ctx -> Kernel : localities(point, references)
+        Kernel --> Ctx : weights
+    end
+end
+
+Ctx -> Ctx : predictions()
+opt first call only
+    Ctx -> Conf : grid_predictions()
+    Conf -> Conf : build the Grid and\nthe virtual dataset
+    Conf -> Base : predict(virtual rows)
+    note right : calls the model
+    Base --> Conf : predictions by class
+    Conf --> Ctx : HyperPlane
+end
+
+Ctx -> Expl : new(predictions, weights)
+note right : both on the same Grid
+Expl --> Ctx
+Ctx --> User : FGXplanation
+
+@enduml

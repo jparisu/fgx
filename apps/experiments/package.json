@@ -1,0 +1,10 @@
+{
+  "name": "fgx-web",
+  "private": true,
+  "description": "Static web app that runs fgx in the browser with Pyodide.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "test": "node --test \"tests/*.test.mjs\""
+  }
+}

@@ -1,0 +1,73 @@
+@startuml canvasing
+
+skinparam classAttributeIconSize 0
+
+package "fgx.coring" {
+    class ExplanationContext {
+        + generate(locality) : FGXplanation
+    }
+}
+
+package "fgx.explaining.layering" {
+    abstract class Layer {
+        + draw(context, panel, class_selector)
+    }
+    object "LayerRegistry" as LayerRegistry <<module-level instance>>
+}
+
+package "fgx.visualizing" {
+    abstract class Panel
+    class MatplotlibPanel
+    class PlotlyPanel
+    Panel <|-- MatplotlibPanel
+    Panel <|-- PlotlyPanel
+    class MatplotlibFigureBuilder {
+        + build(GridShape) : PanelGrid
+    }
+    class PlotlyFigureBuilder {
+        + build(GridShape) : PanelGrid
+        + {static} merge_cell(master, staging, row, col)
+    }
+}
+
+package "fgx.explaining.canvasing" {
+    class Canvas {
+        + Canvas(context, techniques, *, class_selector, registry, band_mode)
+        + {static} from_default(base, feature, techniques, *, …) : Canvas
+        + context() : ExplanationContext
+        + feature() : str
+        + layers() : list[Layer]
+        + label() : str
+        + draws_one_class() : bool
+        + draw(target, row?, col?)
+        + figure(*, backend, width, height)
+        + save(path, *, backend, **options) / to_bytes(format, *, backend)
+        + show(*, backend)
+    }
+    class "LayerEntry" as LayerEntry <<_shared.py>> {
+        name | (name, params) | Layer
+        + resolve_layers(techniques, registry)
+    }
+}
+
+Canvas --> ExplanationContext : studies one feature
+Canvas o--> "1..*" Layer : drawn in order
+Canvas ..> LayerEntry : techniques
+LayerEntry ..> LayerRegistry : looks names up
+Canvas ..> Panel : draw(Panel)
+Canvas ..> MatplotlibPanel : draw(matplotlib Axes)
+Canvas ..> PlotlyPanel : draw(plotly Figure)
+Canvas ..> PlotlyFigureBuilder : draw(plotly Figure, row, col): merge_cell\nfigure(backend="plotly")
+Canvas ..> MatplotlibFigureBuilder : figure() / save() / show()
+
+note bottom of Canvas
+  The target decides the backend.
+  A plotly cell is drawn on a staging figure,
+  then merged into (row, col) with merge_cell.
+  figure() builds a 1x1 grid: x label the feature,
+  y label the techniques joined with " + ".
+  Built: every layer runs Layer.check on the context;
+  from_default takes the grid's option names.
+end note
+
+@enduml

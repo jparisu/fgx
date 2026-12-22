@@ -1,29 +1,17 @@
-"""Core explainability contexts and configuration helpers."""
+"""Core explanation orchestration for :mod:`fgx`.
 
-from fgx.coring.configuring import (
-    BaseConfiguration,
-    CategoricalFeatureConfiguration,
-    ClassificationBaseConfiguration,
-    ContinuousFeatureConfiguration,
-    CoreConfiguration,
-    FeatureConfiguration,
-    RegressionBaseConfiguration,
-)
-from fgx.coring.ExplainerContext import ExplainerContext
+The :mod:`fgx.coring` package exposes the high-level classes that turn a model
+and its data into explanations:
+
+- :class:`ExplanationConfiguration` holds the model and data, the studied
+  features and the localities, and builds the virtual dataset and its grid.
+- :class:`ExplanationContext` computes the predictions and the locality weights
+  of a configuration and generates explanations.
+- :class:`FGXplanation` bundles predictions and locality weights.
+"""
+
+from fgx.coring.configuring import ExplanationConfiguration
+from fgx.coring.ExplanationContext import ExplanationContext
 from fgx.coring.FGXplanation import FGXplanation
-from fgx.coring.locality import LocalityContext
-from fgx.coring.predicting import PredictionsContext
 
-__all__ = [
-    "ExplainerContext",
-    "FGXplanation",
-    "CoreConfiguration",
-    "BaseConfiguration",
-    "RegressionBaseConfiguration",
-    "ClassificationBaseConfiguration",
-    "FeatureConfiguration",
-    "ContinuousFeatureConfiguration",
-    "CategoricalFeatureConfiguration",
-    "PredictionsContext",
-    "LocalityContext",
-]
+__all__ = ["ExplanationConfiguration", "ExplanationContext", "FGXplanation"]

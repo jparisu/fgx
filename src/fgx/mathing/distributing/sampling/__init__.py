@@ -1,15 +1,23 @@
-"""Sampling-based distributions."""
+"""Empirical distributions defined by observed samples.
 
-from fgx.mathing.distributing.sampling.DeltaWeightedSamplingDistribution import DeltaWeightedSamplingDistribution
-from fgx.mathing.distributing.sampling.KernelWeightedSamplingDistribution import KernelWeightedSamplingDistribution
-from fgx.mathing.distributing.sampling.MarginalWeightedSamplingDistribution import MarginalWeightedSamplingDistribution
-from fgx.mathing.distributing.sampling.SamplingDistribution import SamplingDistribution
-from fgx.mathing.distributing.sampling.WeightedSamplingDistribution import WeightedSamplingDistribution
+The package provides two estimation families together with weighted variants:
+
+- :class:`HistogramDistribution`
+- :class:`WeightedHistogramDistribution`
+- :class:`KDEDistribution`
+- :class:`WeightedKDEDistribution`
+"""
+
+from fgx.mathing.distributing.sampling.HistogramDistribution import HistogramDistribution
+from fgx.mathing.distributing.sampling.KDEDistribution import KDEDistribution
+from fgx.mathing.distributing.sampling.WeightedHistogramDistribution import (
+    WeightedHistogramDistribution,
+)
+from fgx.mathing.distributing.sampling.WeightedKDEDistribution import WeightedKDEDistribution
 
 __all__ = [
-    "DeltaWeightedSamplingDistribution",
-    "KernelWeightedSamplingDistribution",
-    "MarginalWeightedSamplingDistribution",
-    "SamplingDistribution",
-    "WeightedSamplingDistribution",
+    "HistogramDistribution",
+    "KDEDistribution",
+    "WeightedHistogramDistribution",
+    "WeightedKDEDistribution",
 ]

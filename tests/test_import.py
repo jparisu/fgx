@@ -1,23 +1,16 @@
-# tests/test_import.py
-
 import importlib
 import pkgutil
 
-import fgx
+import fgx as package
 
 
-def _iter_submodules(package):
+def _iter_submodules(root_package: object):
     """Yield full module names for all submodules of a package."""
-    for module_info in pkgutil.walk_packages(package.__path__, package.__name__ + "."):
-        # module_info is (module_finder, name, ispkg)
+    for module_info in pkgutil.walk_packages(root_package.__path__, root_package.__name__ + "."):
         yield module_info.name
 
 
-def test_all_submodules_importable():
-    """
-    Ensure that all submodules in fgx can be imported
-    without syntax or import errors.
-    """
-    for module_name in _iter_submodules(fgx):
-        # Importing will raise if there is a syntax/import error
+def test_all_submodules_importable() -> None:
+    """Ensure package submodules import without import errors."""
+    for module_name in _iter_submodules(package):
         importlib.import_module(module_name)

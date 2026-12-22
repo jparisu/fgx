@@ -1,159 +1,231 @@
 [build-system]
-requires = ["setuptools>=61.0", "wheel"]
-build-backend = "setuptools.build_meta"
+requires = ["hatchling>=1.27.0"]
+build-backend = "hatchling.build"
 
 [project]
 name = "fgx"
-version = "0.1.0"
-description = "Feature Attribution Model-Agnostic Python library for Machine Learning Explainability"
-readme = { file = "README.md", content-type = "text/markdown" }
-authors = [
-    {name = "jparisu", email = "javier.paris.u@gmail.com"},
-]
-license = {text = "Apache-2.0"}
-classifiers = [
-    "Intended Audience :: Developers",
-    "Intended Audience :: Science/Research",
-    "License :: OSI Approved :: Apache Software License",
-    "Programming Language :: Python :: 3",
-    "Topic :: Scientific/Engineering :: Artificial Intelligence",
-    "Topic :: Software Development :: Libraries :: Python Modules",
-]
-keywords = ["machine-learning", "explainability", "feature-attribution", "pdp", "local-pdp", "fgx"]
+version = "1.0.0"
+description = "Distribution-aware feature response explanations (PDP, ICE and l-PDP) for any machine learning model"
+readme = "README.md"
 requires-python = ">=3.12"
+# The code is MIT. The two bundled CSV datasets keep their licenses
+# (bike sharing: CC BY 4.0, penguins: CC0 1.0); DATASETS.md credits them.
+license = "MIT AND CC-BY-4.0 AND CC0-1.0"
+license-files = ["LICENSE", "DATASETS.md"]
+authors = [
+  { name = "Javier Paris-Uhryn", email = "javier.paris.u@gmail.com" },
+]
+keywords = [
+  "explainability",
+  "interpretability",
+  "xai",
+  "partial dependence plot",
+  "pdp",
+  "ice",
+  "l-pdp",
+  "kernel density estimation",
+  "machine learning",
+]
+classifiers = [
+  "Development Status :: 5 - Production/Stable",
+  "Intended Audience :: Developers",
+  "Intended Audience :: Science/Research",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+  "Topic :: Scientific/Engineering :: Visualization",
+  "Typing :: Typed",
+]
 dependencies = [
-    "numpy>=2.0.0",
-    "pandas>=2.0.0",
-    "scikit-learn>=1.0.0",
-    "matplotlib>=3.0.0",
-    "plotly>=5.0.0",
-    "scipy>=1.0.0",
-]
-
-[project.optional-dependencies]
-lint = [
-    "ruff>=0.14.0",
-    "mypy>=1.0.0",
-    "codespell>=2.0.0",
-    "pandas-stubs>=2.0.0",
-    "scipy-stubs>=1.10.0",
-]
-test = [
-    "pytest>=7.0.0",
-    "pytest-cov>=4.0.0",
-]
-docs = [
-    "mkdocs>=1.5.0",
-    "mkdocs-material>=9.0.0",
-    "mkdocstrings[python]>=0.24.0",
-    "mkdocs-include-markdown-plugin>=6.0.0",
-]
-app = [
-    "streamlit>=1.0.0",
-    "seaborn>=0.12.0",
-]
-dev = [
-    "ruff>=0.14.0",
-    "mypy>=1.0.0",
-    "codespell>=2.0.0",
-    "pandas-stubs>=2.0.0",
-    "scipy-stubs>=1.10.0",
-    "pytest>=7.0.0",
-    "pytest-cov>=4.0.0",
-    "mkdocs>=1.5.0",
-    "mkdocs-material>=9.0.0",
-    "mkdocstrings[python]>=0.24.0",
-    "mkdocs-include-markdown-plugin>=6.0.0",
+  "matplotlib>=3.8.0",
+  "numpy>=1.26.0",
+  "pandas>=2.2.0",
+  "scikit-learn>=1.10.0",
+  "scipy>=1.11.0",
+  "tqdm>=4.0.0",
 ]
 
 [project.urls]
 Homepage = "https://github.com/jparisu/fgx"
-Documentation = "https://fgx.readthedocs.io/"
+Documentation = "https://fgx.readthedocs.io"
 Repository = "https://github.com/jparisu/fgx"
 Issues = "https://github.com/jparisu/fgx/issues"
 Changelog = "https://github.com/jparisu/fgx/blob/main/CHANGELOG.md"
+"Web app" = "https://jparisu.github.io/fgx/experiments/"
+"Developer pages" = "https://jparisu.github.io/fgx/devs/"
 
-[tool.setuptools]
-package-dir = {"" = "src"}
 
-[tool.setuptools.packages.find]
-where = ["src"]
-include = ["fgx*"]
-exclude = ["tests*"]
+[project.scripts]
+fgx = "fgx._commanding.command_line:main"
+fgx-trim-borders = "fgx._commanding.command_line:trim_borders_main"
 
-[tool.pytest.ini_options]
-testpaths = ["tests"]
-python_files = ["test_*.py"]
-python_classes = ["Test_*"]
-python_functions = ["test_*"]
-addopts = [
-    "--strict-markers",
-    "--strict-config",
-    "-ra",
+
+[project.optional-dependencies]
+# Interactive plotly backend and its static image export (PNG, SVG, PDF).
+# kaleido 1.x needs plotly>=6.1 and drives a local Chrome or Chromium browser:
+# static export only works when one is installed (``plotly_get_chrome``
+# downloads one). HTML and JSON export work without kaleido or a browser.
+plotly = [
+  "kaleido>=1.0",
+  "plotly>=6.1",
+]
+# Image helpers such as fgx.utilizing.trim_white_borders. matplotlib already
+# installs Pillow; this extra only sets the Pillow>=10 floor.
+image = [
+  "Pillow>=10.0.0",
+]
+test = [
+  "fgx[plotly,image]",
+  "pytest>=8.3.0",
+  "pytest-cov>=6.1.0",
+]
+# Local linting (make lint). CI lints with the versions pinned in
+# .pre-commit-config.yaml (pre-commit run --all-files).
+lint = [
+  "codespell>=2.4.0",
+  "mypy>=1.15.0",
+  "pandas-stubs>=2.0.0",
+  "ruff>=0.11.0",
+  "scipy-stubs>=1.10.0",
+  "types-tqdm",
+]
+docs = [
+  "mkdocs>=1.6.0",
+  "mkdocs-material>=9.5.0",
+  "mkdocstrings[python]>=0.26.0",
+  "pymdown-extensions>=10.0",
+]
+dev = [
+  "build>=1.2.2",
+  "fgx[test,lint,docs]",
+  "pre-commit>=4.2.0",
+  "twine>=6.1.0",
 ]
 
-[tool.coverage.run]
-source = ["fgx"]
-branch = true
+[tool.hatch.build]
+# Editable installs only need ``src`` on the import path; this avoids the extra
+# ``editables`` build dependency.
+dev-mode-dirs = ["src"]
 
-[tool.coverage.report]
-exclude_lines = [
-    "pragma: no cover",
-    "def __repr__",
-    "raise AssertionError",
-    "raise NotImplementedError",
-    "if __name__ == .__main__.:",
-    "if TYPE_CHECKING:",
-    "@abstractmethod",
+[tool.hatch.build.targets.wheel]
+# Only the library is installed; apps/ holds runnable scripts that stay in the
+# repository and the sdist.
+packages = ["src/fgx"]
+
+[tool.hatch.build.targets.sdist]
+# Everything needed to rebuild the wheel, run the tests, build the docs and the
+# web app. Files ignored by git (caches, results) are left out as well.
+include = [
+  "/src",
+  "/tests",
+  "/docs",
+  "/apps",
+  "/web",
+  "/devs/documentation",
+  "/examples",
+  "/README.md",
+  "/CHANGELOG.md",
+  "/LICENSE",
+  "/CITATION.cff",
+  "/CONTRIBUTING.md",
+  "/CODE_OF_CONDUCT.md",
+  "/SECURITY.md",
+  "/DATASETS.md",
+  "/mkdocs.yml",
+  "/pyproject.toml",
+  "/Makefile",
+]
+# The web app wheel is a build output (make web, pages.yml). tests/manual holds
+# notebooks for visual checks only. resources/ (left out above) holds the paper
+# notebook and its figures; the test that reads them skips without them.
+exclude = [
+  "/apps/experiments/wheels/*.whl",
+  "/devs/documentation/data",
+  "/devs/documentation/diagrams/**/*.svg",
+  "/tests/manual",
 ]
 
 [tool.ruff]
-target-version = "py39"
-line-length = 120
-indent-width = 4
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+# Jupyter notebooks are exploratory; import-ordering and line-length rules there
+# are noise, so they are excluded from linting and formatting consistently across
+# the Makefile and pre-commit.
+extend-exclude = ["*.ipynb"]
 
 [tool.ruff.lint]
 select = [
-    "E",  # pycodestyle errors
-    "W",  # pycodestyle warnings
-    "F",  # pyflakes
-    "I",  # isort
-    "B",  # flake8-bugbear
-    "C4", # flake8-comprehensions
-    "UP", # pyupgrade
+  "E",
+  "F",
+  "I",
+  "UP",
+  "B",
+  "C90",
+  "D",
+]
+ignore = [
+  "UP046",
+  "UP047",
+  # Magic methods need no docstring.
+  "D105",
+  # The class docstring documents the __init__ arguments (the API reference
+  # uses mkdocstrings' merge_init_into_class).
+  "D107",
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"__init__.py" = ["F401"]
+# Docstrings are required on the library only.
+"tests/**" = ["D"]
+"apps/**" = ["D"]
+"docs/scripts/**" = ["D"]
 
-[tool.ruff.lint.isort]
-known-first-party = ["fgx"]
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
 
 [tool.mypy]
+# The oldest supported Python (requires-python).
 python_version = "3.12"
-warn_return_any = false
+strict = true
 warn_unused_configs = true
-disallow_untyped_defs = true
-disallow_incomplete_defs = true
-check_untyped_defs = true
-no_implicit_optional = true
-warn_redundant_casts = true
-warn_unused_ignores = true
-warn_no_return = true
-strict_equality = false
+mypy_path = "src"
+packages = ["fgx"]
 
 [[tool.mypy.overrides]]
-module = [
-    "sklearn.*",
-]
+module = ["sklearn.*", "plotly.*", "PIL.*"]
 ignore_missing_imports = true
 
-[[tool.mypy.overrides]]
-module = [
-    "plotly",
-    "plotly.*",
+[tool.pytest.ini_options]
+addopts = "-ra --strict-markers"
+testpaths = ["tests"]
+# tests/conftest.py also adds the plotly marker to every test that uses a plotly
+# fixture, so ``-m "not plotly"`` deselects them on a core install.
+markers = [
+  "plotly: needs the optional plotly extra (pip install \"fgx[plotly] @ git+https://github.com/jparisu/fgx.git\")",
+  "image: tests fgx.utilizing.imaging, the helpers of the image extra (pip install \"fgx[image] @ git+https://github.com/jparisu/fgx.git\")",
 ]
-ignore_missing_imports = true
 
-[tool.codespell]
-skip = '*.lock,.git,*.egg-info,build,dist'
+[tool.coverage.run]
+branch = true
+source = ["fgx"]
+
+[tool.coverage.report]
+fail_under = 85
+show_missing = true
+skip_covered = false
+exclude_also = [
+  "if TYPE_CHECKING:",
+  "raise NotImplementedError",
+  "@overload",
+]

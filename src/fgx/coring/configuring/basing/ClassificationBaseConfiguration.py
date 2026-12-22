@@ -1,142 +1,124 @@
-"""Classification-specific base configuration."""
+"""Classification-specific base configuration helpers."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import Any
+from collections.abc import Callable
 
 import numpy as np
-import pandas as pd
+from numpy import ndarray
+from pandas import DataFrame
 
 from fgx.coring.configuring.basing.BaseConfiguration import BaseConfiguration
-from fgx.utilizing.decorating.cache import cache_method
 
 
-@dataclass
 class ClassificationBaseConfiguration(BaseConfiguration):
-    """Configuration wrapper for classifiers exposing ``predict_proba``."""
+    """Base configuration for classification models.
 
-    _classes: list[Any] | None = None
+    The model returns one probability per class, ``f_{c_k}(x)`` (paper
+    Eq. (8)). When explicit ``class_names`` are not provided, the class labels
+    are inferred on first use. If ``model`` is a bound method of a fitted
+    estimator with a ``classes_`` attribute (for example
+    ``classifier.predict_proba``) and its output has one column per entry of
+    ``classes_``, those labels are used (as strings). Otherwise the labels
+    follow the output width: a one-dimensional output yields a single
+    ``"class_0"`` label, while a two-dimensional output with ``K`` columns
+    yields ``"class_0"`` through ``"class_{K-1}"``.
 
-    def __init__(self, model: Any, df_X: pd.DataFrame, classes: list[Any] | None = None) -> None:
-        """Initialize classification base configuration.
+    The model must return numbers: pass ``classifier.predict_proba``, not
+    ``classifier.predict``, whose labels raise a :class:`TypeError`.
+    """
 
-        Args:
-            model: Classifier exposing ``predict`` and ``predict_proba``.
-            df_X: Input feature dataframe.
-            classes: Optional class labels aligned with probability columns.
-
-        Returns:
-            None
-        """
-        super().__init__(model=model, df_X=df_X)
-        if classes is not None:
-            self._classes = list(classes)
-        elif hasattr(model, "classes_"):
-            self._classes = list(model.classes_)
-        else:
-            self._classes = None
-
-    def predict(self, df_X: pd.DataFrame) -> list[np.ndarray]:
-        """Predict class probabilities and return one vector per class.
+    def __init__(
+        self,
+        model: Callable[[DataFrame | ndarray], ndarray],
+        dataset: DataFrame | ndarray,
+        class_names: list[str] | None = None,
+    ) -> None:
+        """Initialize the classification configuration.
 
         Args:
-            df_X: Input feature dataframe.
-
-        Returns:
-            list[np.ndarray]: Class probability vectors in class-order.
+            model: Callable receiving a pandas DataFrame or NumPy array and
+                returning classification scores or probabilities as an ndarray.
+            dataset: Reference feature dataset used to infer prediction shape.
+            class_names: Optional explicit class labels. When omitted, labels
+                are inferred from the estimator's ``classes_`` or from the model
+                output shape on ``dataset``.
 
         Raises:
-            ValueError: If probability output has invalid shape.
+            TypeError: If ``model`` is not callable.
+            ValueError: If the dataset has no rows or repeats a column name.
         """
-        probabilities = np.asarray(self.model.predict_proba(df_X), dtype=float)
-        if probabilities.ndim != 2:
-            raise ValueError("predict_proba must return a 2D array of shape (n_samples, n_classes).")
-        if probabilities.shape[0] != len(df_X):
-            raise ValueError(
-                "predict_proba row count must match input rows. "
-                f"Got {probabilities.shape[0]} rows for {len(df_X)} rows."
-            )
-        return [probabilities[:, idx] for idx in range(probabilities.shape[1])]
+        super().__init__(model=model, dataset=dataset)
+        self._class_names = None if class_names is None else list(class_names)
 
-    def classes(self) -> list[Any]:
-        """Return class labels aligned with ``predict`` output order.
+    def classes(self) -> list[str]:
+        """Return the class names for the configured classification model.
 
         Returns:
-            list[Any]: Ordered class labels.
+            The explicit ``class_names``, or the inferred labels (the
+            estimator's ``classes_`` when they match the output width,
+            ``"class_0"``, ``"class_1"``, ... otherwise). Inference calls the
+            model once on the dataset and is cached.
+
+        Raises:
+            TypeError: If inference runs and the model returns non-numeric
+                values, such as the labels of ``predict``.
         """
-        if self._classes is not None:
-            return list(self._classes)
+        if self._class_names is not None:
+            return list(self._class_names)
 
-        if hasattr(self.model, "classes_"):
-            self._classes = list(self.model.classes_)
-            return list(self._classes)
+        predictions = self._model_output(self.dataset)
+        if predictions.ndim <= 1:
+            class_count = 1
+        else:
+            class_count = int(predictions.shape[1])
 
-        n_classes = len(self.predict(self.df_X.head(1)))
-        self._classes = list(range(n_classes))
-        return list(self._classes)
+        estimator_names = _estimator_class_names(self.model)
+        if estimator_names is not None and len(estimator_names) == class_count:
+            self._class_names = estimator_names
+        else:
+            self._class_names = [f"class_{index}" for index in range(class_count)]
+        return list(self._class_names)
 
-    @cache_method
-    def get_real_predictions_by_class(self) -> dict[str, np.ndarray]:
-        """Return real-dataset class probabilities keyed by class label.
-
-        Returns:
-            dict[str, np.ndarray]: Mapping from class label to probability vector.
-        """
-        probabilities = self.get_real_predictions()
-        return {str(cls): probabilities[idx] for idx, cls in enumerate(self.classes())}
-
-    def predict_by_class(self, df_X: pd.DataFrame) -> dict[str, np.ndarray]:
-        """Return class probabilities keyed by class label.
+    def _non_numeric_message(self, example: str) -> str:
+        """Return the error message of a classifier that returned labels.
 
         Args:
-            df_X: Input feature dataframe.
+            example: One of the returned values, as text.
 
         Returns:
-            dict[str, np.ndarray]: Mapping from class label to probability vector.
+            The message, which points to ``predict_proba``.
         """
-        probabilities = self.predict(df_X)
-        return {str(cls): probabilities[idx] for idx, cls in enumerate(self.classes())}
+        return (
+            f"The classification model returned non-numeric values such as {example!r}. "
+            "Pass the probabilities, one column per class (for example "
+            "classifier.predict_proba), not the predicted labels of classifier.predict."
+        )
 
-    def check(self, throw: bool = True) -> bool:
-        """Validate model and dataset compatibility for classification.
 
-        Args:
-            throw: If ``True``, raise an exception on invalid state.
+def _estimator_class_names(model: object) -> list[str] | None:
+    """Return the ``classes_`` of the estimator a bound method belongs to.
 
-        Returns:
-            bool: ``True`` when valid, else ``False`` if ``throw=False``.
-        """
-        if self.model is None:
-            if throw:
-                raise ValueError("Model cannot be None.")
-            return False
+    Args:
+        model: The model callable.
 
-        if not isinstance(self.df_X, pd.DataFrame):
-            if throw:
-                raise ValueError("df_X must be a pandas DataFrame.")
-            return False
-
-        if not hasattr(self.model, "predict") or not hasattr(self.model, "predict_proba"):
-            if throw:
-                raise ValueError("Classification model must implement predict and predict_proba.")
-            return False
-
-        try:
-            probabilities = np.asarray(self.model.predict_proba(self.df_X.head(1)))
-        except Exception as exc:  # pragma: no cover - defensive path
-            if throw:
-                raise ValueError(f"The model and dataset are not compatible: {exc}") from exc
-            return False
-
-        if probabilities.ndim != 2:
-            if throw:
-                raise ValueError("predict_proba must return a 2D array.")
-            return False
-
-        if self._classes is not None and len(self._classes) != probabilities.shape[1]:
-            if throw:
-                raise ValueError("Provided classes length must match predict_proba output columns.")
-            return False
-
-        return True
+    Returns:
+        The class labels as unique strings, or ``None`` when ``model`` is not
+        a bound method of an estimator with a usable ``classes_`` attribute.
+    """
+    owner = getattr(model, "__self__", None)
+    if owner is None:
+        return None
+    try:
+        classes = getattr(owner, "classes_", None)
+    except Exception:  # an unfitted estimator may raise anything from classes_
+        return None
+    if classes is None:
+        return None
+    try:
+        names = [str(label) for label in np.asarray(classes).reshape(-1).tolist()]
+    except (TypeError, ValueError):
+        return None
+    if len(names) == 0 or len(set(names)) != len(names):
+        return None
+    return names

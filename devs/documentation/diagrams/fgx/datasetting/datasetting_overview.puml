@@ -1,0 +1,97 @@
+@startuml datasetting_overview
+' fgx.datasetting — module design overview.
+' Turns a dataset + a model recipe into a coring BaseConfiguration.
+
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+hide empty members
+
+title fgx.datasetting — datasets, models and pipelines
+
+package "fgx.datasetting  (src/fgx/datasetting/)" #EAF7EA {
+
+    class DatasetAsset {
+        +feature_dataframe() : DataFrame
+        +target_series() : Series
+        +full_dataframe() : DataFrame
+        +columns() / target_column()
+        +problem_type() : "regression" | "classification"
+        +name()
+    }
+
+    class DatasetPipeline {
+        +__init__(dataset_asset, model_builder)
+        +fit() : DatasetPipeline
+        +predict_callable()
+        +base_configuration() : BaseConfiguration
+        +is_fitted()
+    }
+
+    class "_toy_generator.generate_2d()" as ToyGen <<function>>
+
+    package "classifying/" {
+        class ClassificationDatasetAsset {
+            +class_names()
+        }
+        class "IrisDatasetAsset · WineDatasetAsset\nBreastCancerDatasetAsset" as SkClass <<sklearn bundled>>
+        class PenguinsDatasetAsset <<resources/penguins_dataset.csv>>
+        class ToyClassificationDatasetAsset <<synthetic>>
+    }
+
+    package "regressing/" {
+        class RegressionDatasetAsset
+        class DiabetesDatasetAsset <<sklearn bundled>>
+        class BikeSharingDatasetAsset <<resources/bike_sharing_molnar_dataset.csv>>
+        class ToyRegressionDatasetAsset <<synthetic>> {
+            n, seed, corr, distribution,
+            x_limits, f, noise
+        }
+    }
+
+    package "modeling/" {
+        abstract class ModelBuilder {
+            +{abstract} fit(X, y, problem_type)
+            +{abstract} prediction_callable()
+            +{abstract} class_names()
+        }
+        class SklearnModelBuilder {
+            +__init__(estimator, prediction_method?)
+        }
+        class ClosedFormModelBuilder {
+            +__init__(predict_function, class_names?)
+        }
+    }
+}
+
+package "fgx.coring.configuring.basing" #EAF7EA {
+    abstract class BaseConfiguration
+    class "RegressionBaseConfiguration\nClassificationBaseConfiguration" as BaseConfigs
+}
+
+DatasetAsset <|-- ClassificationDatasetAsset
+DatasetAsset <|-- RegressionDatasetAsset
+ClassificationDatasetAsset <|-- SkClass
+ClassificationDatasetAsset <|-- PenguinsDatasetAsset
+ClassificationDatasetAsset <|-- ToyClassificationDatasetAsset
+RegressionDatasetAsset <|-- DiabetesDatasetAsset
+RegressionDatasetAsset <|-- BikeSharingDatasetAsset
+RegressionDatasetAsset <|-- ToyRegressionDatasetAsset
+ToyClassificationDatasetAsset ..> ToyGen
+ToyRegressionDatasetAsset ..> ToyGen
+
+ModelBuilder <|-- SklearnModelBuilder
+ModelBuilder <|-- ClosedFormModelBuilder
+
+DatasetPipeline --> DatasetAsset
+DatasetPipeline --> ModelBuilder
+DatasetPipeline ..> BaseConfigs : creates (by problem type)
+BaseConfiguration <|-- BaseConfigs
+
+note bottom of DatasetPipeline
+  Optional convenience layer. Users with their own
+  model and DataFrame can build a BaseConfiguration
+  directly and skip this module.
+end note
+
+@enduml

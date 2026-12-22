@@ -1,0 +1,73 @@
+@startuml summarizing
+
+skinparam classAttributeIconSize 0
+
+package "fgx.coring" {
+    class FGXplanation {
+        + predictions : HyperPlane
+        + weights : HyperPlane
+        + for_class(c) : FGXplanation
+        + normalization_factor() : HyperPlane
+    }
+}
+
+package "fgx.mathing.dataholding" {
+    class HyperPlane
+}
+
+package "fgx.explaining.summarizing" {
+
+    class ExplanationSummary {
+        + grid() : Grid
+        + pdp() : HyperPlane
+        + ice() : HyperPlane
+        + ice_weights() : HyperPlane
+        + band(mode, k) : (HyperPlane, HyperPlane)
+        + normalization_factor() : HyperPlane
+        + reliability() : HyperPlane
+    }
+
+    class ExplanationSummary1D {
+        + study_feature
+        + summary() : ExplanationSummary
+        + feature_values() : ndarray
+        + feature_kind() : FeatureKind
+        + pdp_curve() : Curve
+        + ice_curves() : ICEBundle
+        + band(mode, k) : Band
+        + normalization_factor() : ndarray
+        + reliability() : ndarray
+    }
+
+    enum FeatureKind {
+        NUMERICAL
+        CATEGORICAL
+    }
+
+    class "Curve · ICEBundle · Band" as SeriesValues <<frozen dataclass, _shared.py>>
+    class "default_class(class_names)" as DefaultClass <<_shared.py>> {
+        second of two classes (the positive one)
+        first class otherwise
+    }
+
+    ExplanationSummary1D *-- ExplanationSummary : wraps
+    ExplanationSummary1D ..> SeriesValues : returns
+    ExplanationSummary1D --> FeatureKind
+}
+
+ExplanationSummary --> FGXplanation : aggregates over dataset_index
+ExplanationSummary ..> HyperPlane : returns
+
+ExplanationSummary ..> DefaultClass : class_selector=None
+
+note right of ExplanationSummary
+  Any number of study features.
+  All locality-weighted statistics.
+end note
+
+note right of ExplanationSummary1D
+  Exactly one study feature,
+  read from the grid.
+end note
+
+@enduml

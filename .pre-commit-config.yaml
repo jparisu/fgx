@@ -1,8 +1,10 @@
-exclude: |
-  (^tests/)|
-  (^.dev/)
+# Hooks cover the library, the tests, the apps and the docs; only local scratch
+# files in .dev/ are skipped.
+exclude: ^\.dev/
 
 repos:
+
+  # pre-commit hooks
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:
@@ -16,7 +18,7 @@ repos:
 
   # ruff
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.14.2
+    rev: v0.17.8
     hooks:
       - id: ruff
         args: [--fix]
@@ -26,7 +28,7 @@ repos:
 
   # mypy
   - repo: https://github.com/pre-commit/mirrors-mypy
-    rev: v1.18.2
+    rev: v2.5.0
     hooks:
       - id: mypy
         pass_filenames: false
@@ -37,9 +39,11 @@ repos:
         - matplotlib>=3.0.0
         - plotly>=5.0.0
         - scipy>=1.0.0
+        - tqdm>=4.0.0
         - pandas-stubs>=2.0.0
         - scipy-stubs>=1.10.0
         - types-setuptools
+        - types-tqdm
         - types-PyYAML
         args: ["--config-file=pyproject.toml", "src/fgx"]
         exclude: (^tests/)|(^\.dev/)|(^docs/)
@@ -47,7 +51,7 @@ repos:
 
   # codespell
   - repo: https://github.com/codespell-project/codespell
-    rev: v2.4.1
+    rev: v2.4.3
     hooks:
       - id: codespell
         args: ["--config", ".spelling/.codespellrc"]

@@ -1,0 +1,140 @@
+@startuml coring_overview
+' fgx.coring — module design overview.
+' Companion to coring.puml.
+
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+hide empty members
+
+title fgx.coring — explanation model
+
+package "fgx.coring  (src/fgx/coring/)" #EAF7EA {
+
+    class ExplanationContext {
+        +configuration
+        +predictions() : HyperPlane
+        +weights(locality: str) : HyperPlane
+        +generate(locality: str) : FGXplanation
+        .. computes each once ..
+    }
+
+    class FGXplanation {
+        +predictions : HyperPlane
+        +weights : HyperPlane
+        +for_point(n) : FGXplanation
+        +for_grid_point(index) : FGXplanation
+        +for_class(c) : FGXplanation
+        +normalization_factor() : HyperPlane
+    }
+
+    package "configuring/" {
+        class ExplanationConfiguration {
+            +base_configuration
+            +feature_configurations
+            +locality_configurations
+            +locality(name) : LocalityConfiguration
+            +study_features() : list[str]
+            +non_study_features() : list[str]
+            +reference_points() : ndarray (N, |S|)
+            +grid_points() : ndarray
+            +reference_dataframe() : DataFrame
+            +virtual_dataframe() : DataFrame  (cached)
+            +grid() : Grid
+            +grid_predictions() : HyperPlane
+        }
+
+        package "basing/" {
+            abstract class BaseConfiguration {
+                +model : Callable
+                +dataset : DataFrame | ndarray
+                +features() : list[str]
+                +{abstract} classes() : list[str]
+                +predict(X) : dict[class, ndarray]
+                +real_predictions()
+                .. checked when built ..
+                callable model, at least one row
+                (one row warns); numeric output
+            }
+            class RegressionBaseConfiguration {
+                classes() = ["target"]
+            }
+            class ClassificationBaseConfiguration {
+                classes() = class_names, estimator classes_, or class_i
+            }
+        }
+
+        package "featuring/" {
+            abstract class FeatureConfiguration {
+                +study_feature : str
+                +feature_values : ndarray
+                +encode(values) : ndarray
+                +{static} from_default(...)
+            }
+            class NumericalFeatureConfiguration {
+                from_default: linspace(min, max, 100)
+                (or grid_size / n_bins)
+            }
+            class CategoricalFeatureConfiguration {
+                +n_categories : int
+                from_default: sorted unique values
+            }
+        }
+
+        package "localiting/" {
+            class LocalityConfiguration {
+                +study_features : tuple[str, ...]
+                +locality : Locality
+                from_uniform / from_marginal / from_kernel
+                from_covariance / from_product
+            }
+            class "default_localities()" as DefaultLocalities << function >> {
+                "uniform", "marginal", "kernel"
+            }
+        }
+    }
+}
+
+package "fgx.mathing" #FFF6E5 {
+    class Grid
+    class HyperPlane
+    abstract class Locality
+    class "UniformLocality · NormalizedGaussianKernel (+Cyclic/Categorical) · MarginalLocality · ProductLocality" as BuiltinLocalities
+}
+ExplanationContext *-- ExplanationConfiguration
+ExplanationContext ..> FGXplanation : creates
+ExplanationContext --> ExplanationConfiguration : grid_predictions(),\nlocalities and studied points
+
+ExplanationConfiguration *-- BaseConfiguration
+ExplanationConfiguration *-- "0..*" FeatureConfiguration
+ExplanationConfiguration *-- "0..*" LocalityConfiguration : by name
+ExplanationConfiguration ..> DefaultLocalities : when none are given
+ExplanationConfiguration ..> Grid : axes = studied features + dataset_index
+LocalityConfiguration o-- Locality
+DefaultLocalities ..> BuiltinLocalities : builds
+BaseConfiguration <|-- RegressionBaseConfiguration
+BaseConfiguration <|-- ClassificationBaseConfiguration
+FeatureConfiguration <|-- NumericalFeatureConfiguration
+FeatureConfiguration <|-- CategoricalFeatureConfiguration
+
+FGXplanation --> "2" HyperPlane : same Grid
+HyperPlane --> Grid
+
+note right of ExplanationConfiguration
+  <b>Virtual dataset</b>
+  One full copy of the reference dataset per
+  combination of studied-feature values.
+  Studied columns are overwritten; the rest
+  keep each row's own values.
+  Grid shape = (|v1|, …, |vk|, n_rows).
+end note
+
+note bottom of FGXplanation
+  Each prediction cell is a dict
+  {class_name: value}. Weight cell (g, i) =
+  locality(x_S^(i), x_S^g) on the studied features.
+  PDP = uniform, l-PDP = kernel, m-PDP = marginal.
+  K_{x_S} = 0 gives NaN in the summary.
+end note
+
+@enduml

@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>fgx for developers</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script>
+    // Theme before the first paint: the saved choice, else light or slate after the system's.
+    (function () {
+      let choice = "auto";
+      try { choice = localStorage.getItem("fgx-docs:theme") || "auto"; } catch (error) { /* file:// */ }
+      const system = matchMedia("(prefers-color-scheme: dark)").matches ? "slate" : "light";
+      document.documentElement.dataset.theme = choice === "auto" ? system : choice;
+      document.documentElement.dataset.themeChoice = choice;
+    })();
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <button id="toggle-nav" title="Show or hide the tree (t)" aria-label="Show or hide the tree">☰</button>
+    <a class="home-link" href="https://jparisu.github.io/fgx/" title="fgx: experiments and devs">fgx</a>
+    <nav id="crumbs" aria-label="Breadcrumb"></nav>
+    <span class="spacer"></span>
+    <span id="position"></span>
+    <a class="top-link" href="https://jparisu.github.io/fgx/experiments/">Experiments ↗</a>
+    <button id="toggle-toc" title="Show or hide the outline of the page (o)">Outline</button>
+    <button id="theme" title="Theme: automatic, light, slate or dark"></button>
+  </header>
+  <div class="layout">
+    <aside id="side">
+      <div class="side-head">
+        <input id="search" type="search" placeholder="Search  ( / )" aria-label="Search the pages" autocomplete="off">
+        <button id="hide-side" class="panel-close" title="Hide the tree (t)" aria-label="Hide the tree">«</button>
+      </div>
+      <div id="tree" aria-label="Pages"></div>
+    </aside>
+    <div id="side-resizer" class="resizer" role="separator" aria-orientation="vertical" aria-label="Resize the tree"></div>
+    <main id="stage" tabindex="-1"></main>
+    <div id="toc-resizer" class="resizer" role="separator" aria-orientation="vertical" aria-label="Resize the outline"></div>
+    <aside id="toc" aria-label="On this page">
+      <div class="toc-head">
+        <span>On this page</span>
+        <button id="hide-toc" class="panel-close" title="Hide the outline (o)" aria-label="Hide the outline">»</button>
+      </div>
+      <div class="toc-actions">
+        <button id="toc-open" type="button">Show all</button>
+        <button id="toc-close" type="button">Hide all</button>
+      </div>
+      <nav id="toc-list"></nav>
+    </aside>
+  </div>
+  <footer class="pager">
+    <button id="prev">← Previous</button>
+    <span class="keys">← → previous / next · ↑ parent · ↓ inside · t tree · o outline</span>
+    <button id="next">Next →</button>
+  </footer>
+
+  <!-- Core -->
+  <script src="js/registry.js"></script>
+  <script src="data/imports.js"></script>
+  <script src="data/examples.js"></script>
+  <script src="js/highlight.js"></script>
+  <script src="js/widgets.js"></script>
+  <script src="js/figures.js"></script>
+  <script src="js/graph.js"></script>
+  <!-- Pages, in tree order: hand-written content first, then the pages generated from the code -->
+  <script src="slides/home.js"></script>
+  <script src="slides/mathing.js"></script>
+  <script src="slides/dataholding.js"></script>
+  <script src="slides/utilizing.js"></script>
+  <script src="slides/coring.js"></script>
+  <script src="slides/datasetting.js"></script>
+  <script src="slides/_validating.js"></script>
+  <script src="slides/visualizing.js"></script>
+  <script src="slides/explaining.js"></script>
+  <script src="slides/_applying.js"></script>
+  <script src="slides/_commanding.js"></script>
+  <script src="slides/library.js"></script>
+  <script src="slides/tests.js"></script>
+  <script src="slides/examples.js"></script>
+  <script src="slides/apps.js"></script>
+  <script src="slides/docs.js"></script>
+  <script src="slides/resources.js"></script>
+  <script src="slides/devs.js"></script>
+  <script src="slides/web.js"></script>
+  <script src="slides/github.js"></script>
+  <script src="slides/project.js"></script>
+  <!-- App (renders the slides) -->
+  <script src="js/panels.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

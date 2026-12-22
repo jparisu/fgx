@@ -1,0 +1,54 @@
+@startuml explaining_flow
+
+actor User
+participant "ExplanationGridPlot" as Plot
+participant "FigureBuilder" as Builder
+participant "PanelGrid" as Grid
+participant "Canvas" as Canvas
+participant "LayerRegistry" as Registry
+participant "Layer" as Layer
+participant "ExplanationContext" as Ctx
+participant "ExplanationSummary1D" as Summary
+participant "Panel" as Panel
+
+User -> Plot : ExplanationGridPlot(contexts, techniques, ...)\nor ExplanationGridPlot.from_default(base, features, ...)
+Plot -> Layer : check(context) for every cell\n(option names, localities, model and feature kinds)
+note right : fails before drawing;\nthe model is not called
+User -> Plot : save(path, backend=...) / show(backend=...)
+
+Plot -> Plot : bind rows/cols to technique rows,\nfeatures or datasets
+Plot -> Builder : build(GridShape(rows, cols, distribution_row, shared axes))\nof the chosen backend
+Builder --> Plot : PanelGrid
+
+loop each (row, col) cell
+    Plot -> Canvas : Canvas(context of the cell's feature,\nrow of techniques, registry, band_mode)
+    Canvas -> Registry : get(name)
+    Registry --> Canvas : Layer (with the params of the entry)
+    Canvas -> Layer : check(context)
+    Plot -> Grid : cell(row, col)
+    Grid --> Plot : Panel
+    Plot -> Canvas : draw(panel)
+    loop each layer, in order
+        Canvas -> Layer : draw(context, panel, class_selector)
+        Layer -> Ctx : generate(locality)
+        Ctx --> Layer : FGXplanation
+        Layer -> Summary : ExplanationSummary1D(explanation, class)
+        Summary --> Layer : curves, band, reliability
+        Layer -> Panel : draw(element)
+        note right : the panel draws the element\nwith matplotlib or plotly
+    end
+    Canvas -> Panel : set_x_ticks(category names)\nof a categorical feature
+end
+
+loop each column (if distribution enabled)
+    Plot -> Grid : distribution_cell(col)
+    Grid --> Plot : Panel
+    Plot -> Canvas : Canvas(context, DistributionLayer(params)).draw(panel)
+end
+
+Plot -> Panel : feature ticks, limits, hidden ticks
+Plot -> Grid : share_distribution_y / gather_legend /\nset_panel_labels / set_column_titles
+Plot -> Grid : figure_panel().save / show
+Grid --> User : figure
+
+@enduml

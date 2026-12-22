@@ -1,80 +1,128 @@
-"""Categorical feature configuration."""
+"""Categorical feature configuration helpers."""
+# mypy: disable-error-code=override
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Hashable
 
 import numpy as np
+import pandas as pd
+from numpy import ndarray
+from numpy.typing import ArrayLike
+from pandas import DataFrame
 
-from fgx.coring.configuring.basing.BaseConfiguration import BaseConfiguration
+from fgx.coring.configuring._shared import column_label
 from fgx.coring.configuring.featuring.FeatureConfiguration import FeatureConfiguration
 
 
-@dataclass
 class CategoricalFeatureConfiguration(FeatureConfiguration):
-    """Configuration for a categorical feature studied over explicit categories."""
+    """Feature configuration for categorical study features.
 
-    categories: np.ndarray | None = None
+    The candidate values are the categories at which the explanation is
+    evaluated. They may be strings, objects or numerically encoded categories,
+    and they must be unique. Their number is ``gamma``, the number of
+    categories of the Aitchison-Aitken kernel (paper Eq. (10)), whose smoothing
+    is set by the localities of the
+    :class:`~fgx.coring.configuring.ExplanationConfiguration`.
+    """
 
-    def __post_init__(self) -> None:
-        """Populate categories from feature values when omitted.
+    def __init__(self, study_feature: str, feature_values: ndarray) -> None:
+        """Initialize the categorical feature configuration.
+
+        Args:
+            study_feature: Name of the feature to study.
+            feature_values: One-dimensional array of unique, non-missing
+                categories.
+
+        Raises:
+            ValueError: If ``study_feature`` is empty, or ``feature_values`` is
+                not one-dimensional, is empty, or has duplicated or missing
+                categories.
+        """
+        super().__init__(study_feature, feature_values)
+        categories = pd.Index(self.feature_values)
+        if categories.hasnans:
+            raise ValueError("feature_values must not contain missing categories")
+        if not categories.is_unique:
+            raise ValueError("feature_values must contain unique categories")
+        self._categories = categories
+
+    @property
+    def n_categories(self) -> int:
+        """Return the number of categories ``gamma``."""
+        return len(self._categories)
+
+    def encode(self, values: ArrayLike) -> ndarray:
+        """Return the category code of each value.
+
+        The code of a value is the position of its category in
+        :attr:`feature_values`; a value that is not one of the categories
+        (including a missing value) gets the code ``-1``. Localities compare
+        these codes, so two values share a category exactly when their codes
+        are equal.
+
+        Args:
+            values: Values of this feature (scalar or one-dimensional
+                array-like, for example a dataset column).
 
         Returns:
-            None
-        """
-        if self.categories is None:
-            self.categories = np.asarray(self.feature_values)
+            One-dimensional float array of codes in ``{-1, 0, ..., gamma - 1}``.
 
-    def is_numeric(self) -> bool:
-        """Return ``False`` for categorical features.
-
-        Returns:
-            bool: Always ``False``.
+        Raises:
+            ValueError: If ``values`` has more than one dimension.
         """
-        return False
+        array = values if isinstance(values, pd.Series) else np.asarray(values)
+        if array.ndim > 1:
+            raise ValueError("values must be a scalar or one-dimensional")
+        codes = self._categories.get_indexer(np.asarray(array).reshape(-1))
+        return np.asarray(codes, dtype=float)
 
     @classmethod
     def from_default(
         cls,
-        base: BaseConfiguration,
-        study_feature: str,
+        dataset: DataFrame,
+        feature: str,
     ) -> CategoricalFeatureConfiguration:
-        """Build a categorical configuration from unique dataset values.
+        """Build a categorical configuration from the observed categories.
+
+        The categories are the unique values present in the feature column,
+        sorted when they are mutually comparable and in order of first
+        appearance otherwise. String, object, ``category`` and numerically
+        encoded columns are supported.
 
         Args:
-            base: Base model/data configuration.
-            study_feature: Feature name used to extract categories.
+            dataset: Reference dataset containing the categorical feature.
+            feature: Name of the feature column to study. A column with a
+                non-string label, such as the ``0`` of ``DataFrame(array)``,
+                is named by its string, ``"0"`` (the label itself also works).
 
         Returns:
-            CategoricalFeatureConfiguration: Generated feature configuration.
+            The categorical feature configuration.
+
+        Raises:
+            ValueError: If the feature is missing from the dataset or names
+                more than one column, or the selected column contains NaN
+                values.
         """
-        categories = np.asarray(base.df_X[study_feature].unique())
-        return cls(study_feature=study_feature, feature_values=categories, categories=categories)
+        name = str(feature)
+        label = _validate_feature_column(dataset=dataset, feature=name)
+        observed = np.asarray(dataset[label].unique())
+        try:
+            categories = np.sort(observed, kind="stable")
+        except TypeError:
+            categories = observed
+        return cls(study_feature=name, feature_values=categories)
 
-    def check(self, throw: bool = True) -> bool:
-        """Validate categorical feature configuration.
 
-        Args:
-            throw: If ``True``, raise an exception on invalid state.
-
-        Returns:
-            bool: ``True`` when valid, else ``False`` if ``throw=False``.
-        """
-        if not isinstance(self.study_feature, str) or not self.study_feature.strip():
-            if throw:
-                raise ValueError("study_feature must be a non-empty string.")
-            return False
-
-        values = np.asarray(self.feature_values)
-        if values.ndim != 1 or values.size < 1:
-            if throw:
-                raise ValueError("feature_values must be a non-empty 1D array.")
-            return False
-
-        categories = np.asarray(self.categories)
-        if categories.ndim != 1 or categories.size != values.size:
-            if throw:
-                raise ValueError("categories must be a 1D array with the same length as feature_values.")
-            return False
-
-        return True
+def _validate_feature_column(dataset: DataFrame, feature: str) -> Hashable:
+    """Return the column label of a categorical feature after checking its values."""
+    try:
+        label = column_label(dataset, feature)
+    except KeyError:
+        raise ValueError(f"Feature '{feature}' is missing from the dataset") from None
+    column = dataset[label]
+    if isinstance(column, DataFrame):
+        raise ValueError(f"Feature '{feature}' names more than one dataset column")
+    if column.isna().any():
+        raise ValueError(f"Feature '{feature}' contains NaN values")
+    return label

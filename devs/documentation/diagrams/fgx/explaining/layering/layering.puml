@@ -1,0 +1,116 @@
+@startuml layering
+
+skinparam classAttributeIconSize 0
+
+package "fgx.coring" {
+    class ExplanationContext {
+        + generate(locality) : FGXplanation
+    }
+}
+
+package "fgx.explaining.summarizing" {
+    class ExplanationSummary1D
+}
+
+package "fgx.utilizing.structuring" {
+    class "GenericRegistry<T>" as GenericRegistry
+}
+
+package "fgx.visualizing" {
+    abstract class Panel {
+        + draw(plotter, params?)
+    }
+    class LineCloud
+    class "Line · SegmentedLine · WeightedWidthLine" as Lines
+    class Area
+    class Scatter
+    class "StackedArea · GroupedDistribution" as ClassElements
+    class "AreaUnderCurve · StackedHistogram" as DensityElements
+    class "Histogram · Rug · Line" as DistributionElements
+}
+
+package "fgx.explaining.layering" {
+    abstract class Layer {
+        + Layer(locality, params)
+        + locality() : str | None
+        + params() : dict
+        + style() : dict
+        + with_params(params) : Layer
+        + label() : str
+        + draws_one_class() : bool
+        + check(context)
+        + {abstract} default_params() : dict
+        + {abstract} draw(context, panel, class_selector)
+    }
+
+    class IceLayer <<locality>>
+    class MeanLayer <<locality>>
+    class BandLayer <<locality>>
+    class ClassStackLayer <<locality>> {
+        + check(context) : a classifier
+    }
+    class DistributionLayer <<kernel>> {
+        + check(context) : the locality of the K line
+    }
+    class PointsLayer
+    class ClassDensityLayer {
+        + check(context) : a classifier
+    }
+    class ClassDistributionLayer {
+        + check(context) : a categorical classifier
+    }
+
+    Layer <|-- IceLayer
+    Layer <|-- MeanLayer
+    Layer <|-- BandLayer
+    Layer <|-- ClassStackLayer
+    Layer <|-- DistributionLayer
+    Layer <|-- PointsLayer
+    Layer <|-- ClassDensityLayer
+    Layer <|-- ClassDistributionLayer
+
+    object "LayerRegistry" as LayerRegistry <<module-level instance>> {
+        PDP · m-PDP · l-PDP → MeanLayer
+        ICE · m-ICE · l-ICE → IceLayer
+        PDP-std · m-PDP-std · l-PDP-std → BandLayer
+        raw → PointsLayer
+        PDP-class · l-PDP-class → ClassStackLayer
+        class-dist → ClassDensityLayer
+        class-violin · class-box → ClassDistributionLayer
+        distribution → DistributionLayer
+    }
+}
+
+LayerRegistry ..> GenericRegistry : build_default_registry()
+LayerRegistry o-- Layer
+
+Layer ..> ExplanationContext : reads
+Layer ..> ExplanationSummary1D : explanation of its locality
+Layer ..> Panel : draws on
+
+IceLayer ..> LineCloud
+MeanLayer ..> Lines
+BandLayer ..> Area
+PointsLayer ..> Scatter
+ClassStackLayer ..> ClassElements
+ClassDistributionLayer ..> ClassElements
+ClassDensityLayer ..> DensityElements
+DistributionLayer ..> DistributionElements
+
+note right of Layer
+  One visible piece of a panel: one locality, or the data.
+  Params stay a dict: IceLayer("kernel", {"alpha": 0.3});
+  an unknown name is an error.
+  check(context) runs when a Canvas or a grid is built:
+  a missing locality or a wrong model or feature fails
+  before anything is drawn, without calling the model.
+  The panel picks matplotlib or plotly.
+end note
+
+note bottom of LayerRegistry
+  No prefix: uniform · m-: marginal · l-: kernel.
+  A (name, params) entry overrides the params
+  of the registered layer.
+end note
+
+@enduml

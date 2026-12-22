@@ -1,0 +1,120 @@
+@startuml coring
+skinparam packageStyle rectangle
+hide empty members
+
+package "fgx.coring" {
+
+    class ExplanationContext {
+        +configuration : ExplanationConfiguration
+        +predictions() : HyperPlane
+        +weights(locality: str) : HyperPlane
+        +generate(locality: str) : FGXplanation
+    }
+
+    class FGXplanation {
+        +predictions : HyperPlane
+        +weights : HyperPlane
+        +for_point(n) : FGXplanation
+        +for_grid_point(index) : FGXplanation
+        +for_class(c) : FGXplanation
+        +normalization_factor() : HyperPlane
+    }
+}
+
+package "fgx.coring.configuring" {
+
+    class ExplanationConfiguration {
+        +locality_configurations : Mapping[str, LocalityConfiguration]
+        +locality(name) : LocalityConfiguration
+        +study_features() : list[str]
+        +non_study_features() : list[str]
+        +reference_points() : ndarray
+        +grid_points() : ndarray
+        +reference_dataframe() : DataFrame
+        +virtual_dataframe() : DataFrame
+        +grid() : Grid
+        +grid_predictions() : HyperPlane
+    }
+
+    abstract class BaseConfiguration {
+        +features() : list[str]
+        +classes() : list[str]
+        +predict(X) : dict[str, ndarray]
+        +real_predictions() : dict[str, ndarray]
+    }
+
+    class ClassificationBaseConfiguration
+    class RegressionBaseConfiguration
+
+    abstract class FeatureConfiguration {
+        +study_feature : str
+        +feature_values : ndarray
+        +encode(values) : ndarray
+        +{static} from_default(...) : FeatureConfiguration
+    }
+
+    class CategoricalFeatureConfiguration {
+        +n_categories : int
+    }
+    class NumericalFeatureConfiguration
+
+    class LocalityConfiguration {
+        +study_features : tuple[str, ...]
+        +locality : Locality
+        +{static} from_uniform(features)
+        +{static} from_marginal(data, features)
+        +{static} from_kernel(data, features, kernel, ...)
+        +{static} from_covariance(data, features, kernel, ...)
+        +{static} from_product(configurations)
+    }
+
+    class "default_localities()" as default_localities << function >>
+}
+
+package "fgx.mathing" {
+    class Grid
+    class HyperPlane
+    abstract class Locality {
+        +dimension : int | None
+    }
+    class ProductLocality
+    class NormalizedGaussianKernel
+    class CyclicKernel
+    class CategoricalKernel
+    class MarginalLocality
+    class UniformLocality
+}
+
+' Composition
+ExplanationContext *-- ExplanationConfiguration
+ExplanationContext ..> FGXplanation : creates
+
+ExplanationConfiguration *-- BaseConfiguration
+ExplanationConfiguration *-- "0..*" FeatureConfiguration
+ExplanationConfiguration *-- "0..*" LocalityConfiguration : by name
+ExplanationConfiguration ..> default_localities : without localities
+LocalityConfiguration *-- Locality
+
+' Inheritance
+BaseConfiguration <|-- ClassificationBaseConfiguration
+BaseConfiguration <|-- RegressionBaseConfiguration
+FeatureConfiguration <|-- CategoricalFeatureConfiguration
+FeatureConfiguration <|-- NumericalFeatureConfiguration
+Locality <|-- ProductLocality
+
+' Dependencies
+FGXplanation --> HyperPlane : predictions
+FGXplanation --> HyperPlane : weights
+ExplanationConfiguration --> Grid : grid()
+ExplanationConfiguration --> HyperPlane : grid_predictions()
+
+default_localities ..> LocalityConfiguration : "uniform", "marginal", "kernel"
+LocalityConfiguration ..> FeatureConfiguration : reads the studied features
+LocalityConfiguration ..> NormalizedGaussianKernel : default kernel
+LocalityConfiguration ..> CyclicKernel : periodic features
+LocalityConfiguration ..> CategoricalKernel : categorical features
+LocalityConfiguration ..> ProductLocality : several features
+LocalityConfiguration ..> MarginalLocality : m-PDP bins
+LocalityConfiguration ..> UniformLocality : PDP
+
+@enduml

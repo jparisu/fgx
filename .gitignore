@@ -186,7 +186,7 @@ cython_debug/
 #  that can be found at https://github.com/github/gitignore/blob/main/Global/VisualStudioCode.gitignore
 #  and can be added to the global gitignore or merged into this file. However, if you prefer,
 #  you could uncomment the following to ignore the entire vscode folder
-# .vscode/
+.vscode/
 
 # Ruff stuff:
 .ruff_cache/
@@ -205,3 +205,47 @@ cython_debug/
 marimo/_static/
 marimo/_lsp/
 __marimo__/
+
+############
+# Generated experiment outputs
+
+*.npz
+# Figures of the paper notebook run from the repository root; anchored so the
+# tracked resources/paper_figures/ stays in the repository.
+/paper_figures/
+
+############
+# AI agents
+
+.agents/
+.claude/
+.codex
+
+#################
+# Temporal files
+tmp/
+
+#################
+# Backups (kept locally, not tracked)
+backup/
+
+#################
+# Internal files (kept locally, not published). Anchored to the root, so the
+# paper notebook and figures in tests/manual/ are published. In devs/, only the
+# developer documentation (pages and diagrams) is published; design notes (.dsg),
+# task ledgers (.tsk) and reviews stay local.
+/devs/*
+!/devs/documentation/
+/paper/
+AGENTS.md
+
+#################
+# Web app: the wheel and its manifest are generated (make web-wheel, pages.yml)
+!apps/experiments/wheels/
+apps/experiments/wheels/*
+!apps/experiments/wheels/.gitkeep
+# Developer pages: data and diagram SVGs are generated (make devdocs-data, make diagrams, pages.yml)
+/devs/documentation/data/
+/devs/documentation/diagrams/**/*.svg
+# Site put together by web/build_site.py (pages.yml)
+/_site/

@@ -1,131 +1,142 @@
+"""N-dimensional product grid backed by ordered one-dimensional axis arrays."""
+
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Hashable
+from typing import Any
 
 import numpy as np
+from numpy import ndarray
 
-from fgx.mathing.dataholding.DataHolder import DataHolder
 
+class Grid:
+    """Ordered collection of one-dimensional axis arrays forming a product grid.
 
-@dataclass
-class Grid(DataHolder):
+    Each axis is identified by a key. Keys default to ``0, 1, ..., N-1`` when
+    the grid is constructed from a plain list; any hashable value may be used
+    when the grid is constructed from a dict.
+
+    Args:
+        axes: Either a list of 1-D :class:`~numpy.ndarray` objects (integer
+            keys ``0 .. N-1`` are assigned automatically) or a dict mapping
+            hashable keys to 1-D arrays.  Insertion order is preserved in both
+            cases.
+
+    Raises:
+        ValueError: If any axis is not one-dimensional or if ``axes`` is empty.
     """
-    A data class representing N arrays to form a N dimensional grid.
 
-    Attributes:
-        grid (list[np.ndarray]): List of N arrays representing the grid dimensions.
-    """
+    def __init__(self, axes: list[ndarray] | dict[Hashable, ndarray]) -> None:
+        """Initialize the grid from its axes (see the class docstring).
 
-    grid: list[np.ndarray]
-    dimension_names: list[str] | None = None
+        Args:
+            axes: List of 1-D arrays (integer keys) or dict of key -> 1-D array.
 
-    def check(self, throw: bool = True) -> bool:
+        Raises:
+            TypeError: If ``axes`` is neither a list nor a dict.
+            ValueError: If ``axes`` is empty or an axis is not one-dimensional.
         """
-        Check if the provided base dimensions are valid for a Grid.
+        if isinstance(axes, dict):
+            items = list(axes.items())
+        elif isinstance(axes, list):
+            items = list(enumerate(axes))
+        else:
+            raise TypeError(f"axes must be a list or dict, got {type(axes)}")
+
+        if not items:
+            raise ValueError("axes must not be empty")
+
+        self._axes: dict[Hashable, ndarray] = {}
+        for key, arr in items:
+            arr = np.asarray(arr)
+            if arr.ndim != 1:
+                raise ValueError(f"Each axis must be 1-D; axis '{key}' has shape {arr.shape}")
+            self._axes[key] = arr
+
+    # ------------------------------------------------------------------
+    # Properties
+    # ------------------------------------------------------------------
+
+    def dim(self) -> int:
+        """Return the number of dimensions (axes).
+
         Returns:
-            bool: True if valid, False otherwise.
+            Number of axes in the grid.
         """
-        # Check base is N dimensional
-        if len(self.grid) < 1:
-            if throw:
-                raise ValueError("Base must be at least 1 dimensional.")
-            return False
-
-        # Check every dimension is a 1D array
-        for dimension in self.grid:
-            if dimension.ndim != 1:
-                if throw:
-                    raise ValueError("Every dimension in the grid must be a 1D array.")
-                return False
-
-        # Check optional dimension names
-        if self.dimension_names is not None:
-            if len(self.dimension_names) != len(self.grid):
-                if throw:
-                    raise ValueError("dimension_names length must match number of dimensions.")
-                return False
-            if len(set(self.dimension_names)) != len(self.dimension_names):
-                if throw:
-                    raise ValueError("dimension_names must be unique.")
-                return False
-
-        return True
+        return len(self._axes)
 
     def shape(self) -> tuple[int, ...]:
-        """
-        Get the shape of the grid.
+        """Return the number of points along each axis.
 
         Returns:
-            tuple[int, ...]: Shape of the grid.
+            Tuple of axis lengths in key order.
         """
-        return tuple(int(self.grid[i].shape[0]) for i in range(len(self.grid)))
+        return tuple(len(ax) for ax in self._axes.values())
 
-    def __getitem__(self, index: int | str) -> np.ndarray:
-        """
-        Get the dimension at the specified index.
-        Args:
-            index (int | str): Index or name of the dimension to retrieve.
-        Returns:
-            np.ndarray: The dimension at the specified index.
-        """
-        if isinstance(index, str):
-            index = self._dimension_index_from_name(index)
-        return self.grid[index]
-
-    def has_dimension_names(self) -> bool:
-        """
-        Check whether dimension names are set.
+    def keys(self) -> tuple[Hashable, ...]:
+        """Return the dimension keys in insertion order.
 
         Returns:
-            bool: True if names are set, False otherwise.
+            Tuple of keys.
         """
-        return self.dimension_names is not None
+        return tuple(self._axes.keys())
 
-    def set_dimension_names(self, names: list[str]) -> None:
-        """
-        Set names for all grid dimensions.
+    # ------------------------------------------------------------------
+    # Retrieval
+    # ------------------------------------------------------------------
+
+    def get(self, *keys: Hashable) -> ndarray | tuple[ndarray, ...]:
+        """Return the axis array(s) for the given key(s).
 
         Args:
-            names (list[str]): Names for each dimension in order.
+            *keys: One or more dimension keys.
 
         Returns:
-            None
-        """
-        if len(names) != len(self.grid):
-            raise ValueError("dimension_names length must match number of dimensions.")
-        if len(set(names)) != len(names):
-            raise ValueError("dimension_names must be unique.")
-        self.dimension_names = list(names)
+            The 1-D array for a single key, or a tuple of arrays for multiple
+            keys.
 
-    def get_dimension_names(self) -> list[str]:
+        Raises:
+            KeyError: If any key is not found.
         """
-        Get all dimension names.
+        arrays = tuple(self._axes[k] for k in keys)
+        return arrays[0] if len(arrays) == 1 else arrays
 
-        Returns:
-            list[str]: Dimension names.
-        """
-        if self.dimension_names is None:
-            raise ValueError("dimension_names are not set.")
-        return list(self.dimension_names)
+    def __getitem__(self, key: Hashable) -> ndarray:
+        """Return the axis array for a single dimension key.
 
-    def get_dimension_name(self, index: int) -> str:
-        """
-        Get a dimension name by index.
+        Equivalent to :meth:`get` with a single argument.
 
         Args:
-            index (int): Dimension index.
+            key: Dimension key (integer index or named key).
 
         Returns:
-            str: Name of the requested dimension.
-        """
-        if self.dimension_names is None:
-            raise ValueError("dimension_names are not set.")
-        return self.dimension_names[index]
+            The 1-D axis array for that dimension.
 
-    def _dimension_index_from_name(self, name: str) -> int:
-        if self.dimension_names is None:
-            raise ValueError("dimension_names are not set.")
-        try:
-            return self.dimension_names.index(name)
-        except ValueError as exc:
-            raise KeyError(f"Dimension name '{name}' not found.") from exc
+        Raises:
+            KeyError: If the key is not found.
+        """
+        return self._axes[key]
+
+    def point(self, *indices: int) -> tuple[Any, ...]:
+        """Return the coordinate tuple at the given per-axis integer indices.
+
+        Args:
+            *indices: One integer index per dimension, in key order.
+
+        Returns:
+            Tuple of coordinate values ``(axis_0[i_0], axis_1[i_1], ...)``.
+
+        Raises:
+            ValueError: If the number of indices does not match :meth:`dim`.
+            IndexError: If any index is out of bounds for its axis.
+        """
+        if len(indices) != self.dim():
+            raise ValueError(f"Expected {self.dim()} indices, got {len(indices)}")
+        result = []
+        for idx, (key, ax) in zip(indices, self._axes.items(), strict=False):
+            if idx < -len(ax) or idx >= len(ax):
+                raise IndexError(
+                    f"Index {idx} out of bounds for axis '{key}' with length {len(ax)}"
+                )
+            result.append(ax[idx].item() if hasattr(ax[idx], "item") else ax[idx])
+        return tuple(result)

@@ -1,33 +1,83 @@
+"""Base class that makes every class inheriting from it a singleton."""
+
 from __future__ import annotations
 
-import logging
-import threading
-from typing import Generic, TypeVar
+from threading import RLock
+from typing import Any, Self, TypeVar, cast
 
-logger = logging.getLogger(__name__)
+_T = TypeVar("_T")
 
-T = TypeVar("T")
+# One instance per singleton class, shared by every caller of the process.
+_INSTANCES: dict[type, object] = {}
+# Re-entrant, so a singleton may build another singleton in its __init__.
+_LOCK = RLock()
 
 
-class GenericSingleton(Generic[T]):
+class _SingletonMeta(type):
+    """Metaclass that builds one instance per class and returns it on every call."""
+
+    def __call__(cls: type[_T], *args: Any, **kwargs: Any) -> _T:
+        """Return the instance of ``cls``, building it on the first call.
+
+        Raises:
+            TypeError: If ``cls`` is :class:`GenericSingleton` itself, or any
+                argument is given.
+        """
+        if cls is GenericSingleton:
+            raise TypeError("GenericSingleton is a base class: inherit from it")
+        if args or kwargs:
+            raise TypeError(f"{cls.__name__} is a singleton and takes no arguments")
+        instance = _INSTANCES.get(cls)
+        if instance is None:
+            with _LOCK:
+                instance = _INSTANCES.get(cls)
+                if instance is None:
+                    instance = type.__call__(cls)
+                    _INSTANCES[cls] = instance
+        return cast(_T, instance)
+
+
+class GenericSingleton(metaclass=_SingletonMeta):
+    """Base class that makes any class inheriting from it a singleton.
+
+    A class ``A`` that inherits from ``GenericSingleton`` has one instance per
+    process: the first call ``A()`` builds it and every later call returns the
+    same object, so its state is shared by every caller. Each subclass has its
+    own instance (a subclass of ``A`` is a different singleton). The instance
+    is built without arguments, so ``A.__init__`` must work without them; set
+    its state afterwards through its methods. Building it is thread safe.
+
+    Examples:
+        >>> class Counter(GenericSingleton):
+        ...     def __init__(self) -> None:
+        ...         self.count = 0
+        >>> Counter().count += 1
+        >>> Counter().count
+        1
+        >>> Counter() is Counter.get_instance()
+        True
+        >>> Counter.reset_instance()
     """
-    A generic factory that makes any class a singleton per process.
-    """
 
-    def __init__(self, cls: type[T]) -> None:
-        self._cls: type[T] = cls
-        self._instance: T | None = None
-        self._lock = threading.Lock()
+    @classmethod
+    def get_instance(cls) -> Self:
+        """Return the instance of this class, building it on the first call.
 
-        logger.debug(f"Singleton created for class {cls.__name__}")
+        Returns:
+            The same object as ``cls()``.
 
-    def __call__(self, *args: object, **kwargs: object) -> T:
-        if self._instance is None:
-            with self._lock:
-                if self._instance is None:
-                    self._instance = self._cls(*args, **kwargs)
-        return self._instance
+        Raises:
+            TypeError: If called on :class:`GenericSingleton` itself.
+        """
+        return cls()
 
-    def get_instance(self) -> T:
-        """Return the singleton instance, creating it on first access."""
-        return self.__call__()
+    @classmethod
+    def reset_instance(cls) -> None:
+        """Discard the instance of this class.
+
+        The next call builds a fresh instance. Objects that still hold the old
+        instance keep it. Intended for tests; it does nothing when no instance
+        exists.
+        """
+        with _LOCK:
+            _INSTANCES.pop(cls, None)

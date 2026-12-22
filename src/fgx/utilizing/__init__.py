@@ -1,12 +1,6 @@
-"""Utility subpackage for reusable helpers and structural abstractions."""
+"""General-purpose utility abstractions for :mod:`fgx`."""
 
-from fgx.utilizing.exceptions import ThisShouldNotHappen
-from fgx.utilizing.names import Naming_convention, naming_convention
-from fgx.utilizing.types import is_hashable
+from fgx.utilizing.imaging import trim_white_borders
+from fgx.utilizing.structuring import GenericRegistry, GenericSingleton
 
-__all__ = [
-    "ThisShouldNotHappen",
-    "Naming_convention",
-    "is_hashable",
-    "naming_convention",
-]
+__all__ = ["GenericRegistry", "GenericSingleton", "trim_white_borders"]

@@ -1,0 +1,142 @@
+@startuml visualizing_overview
+' fgx.visualizing — module design overview.
+' Generic drawing layer: knows nothing about explanations.
+' Every drawable renders on matplotlib and on plotly; every backend
+' difference lives in the Panel and PanelGrid subclasses.
+
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+hide empty members
+
+title fgx.visualizing — backend-agnostic drawing
+
+package "fgx.visualizing  (src/fgx/visualizing/)" #FFF6E5 {
+
+    package "coloring/" {
+        class Color {
+            +{static} from_name / from_hex / from_rgb(a) / from_palette
+            +to_hex / to_rgb / to_rgba / to_rgba255
+            +blend / lighten / set_opacity
+        }
+        class ColorRegistry <<singleton>>
+    }
+
+    package "elementing/  (primitives)" {
+        package "paneling/" {
+            abstract class Panel {
+                +{abstract} draw(plotter, params?)
+                +{abstract} set_x_ticks() / set_x_limits()
+                +{abstract} hide_ticks() / hide_y_ticks()
+                +{abstract} add_headroom() / add_color_legend()
+                +{abstract} backend_figure()
+                +{abstract} save(path, **options) / to_bytes() / show() / close()
+            }
+            class MatplotlibPanel {
+                +ax() / figure()
+            }
+            class PlotlyPanel {
+                +fig()
+            }
+        }
+        package "basing/" {
+            abstract class DataPlotter {
+                +{abstract} render_matplotlib(panel, params?)
+                +{abstract} render_plotly(panel, params?)
+            }
+            abstract class DataPlotterParameter {
+                +attributes() / aliases()
+                +{static} from_dict(d)
+                +update / merge_defaults
+                +to_matplotlib() / to_plotly()
+                .. every attribute defaults to None ..
+            }
+        }
+        class "lining/  Line · SegmentedLine · LineBundle · LineCloud\nWeightedOpacityLine · WeightedWidthLine" as Lining
+        class "pointing/  Point · Scatter · ErrorBar · Rug" as Pointing
+        class "spanning/  Area · AreaUnderCurve\nAreaBetweenCurve · StackedArea" as Spanning
+        class "histograming/  Histogram · StackedHistogram" as Histograming
+        class "boxing/  BoxPlot · ViolinPlot" as Boxing
+        class "grouping/  Collection · Empty · GroupedDistribution" as Grouping
+        class "*Parameter  (one per element)" as ElementParams
+    }
+
+    package "composing/  (figure grids)" {
+        class GridShape <<frozen dataclass>> {
+            rows, cols, distribution_row,
+            row_heights, shared_x, shared_y,
+            figsize, col_labels, row_labels
+        }
+        abstract class FigureBuilder {
+            +{abstract} build(shape) : PanelGrid
+        }
+        class MatplotlibFigureBuilder
+        class PlotlyFigureBuilder {
+            +{static} merge_cell(master, staging, row, col)
+        }
+        abstract class PanelGrid {
+            +cell(row, col) : Panel
+            +distribution_cell(col) : Panel
+            +figure_panel() : Panel
+            +save(path, **options) / to_bytes() / show()
+            +{abstract} share_distribution_y() / gather_legend()
+            +{abstract} resize_legends() / set_panel_labels()
+            +{abstract} set_column_titles()
+        }
+        class MatplotlibPanelGrid
+        class PlotlyPanelGrid
+    }
+
+    package "_surfacing/  (3D)" {
+        class SurfaceFigureBuilder {
+            +build(backend, figsize) : Panel
+            +set_labels(panel, …) / set_title(panel, …)
+        }
+        class "RidgeArea · WallArea · Line3D · Scatter3D" as Elements3D
+        class RidgelinePlot
+    }
+}
+
+package "fgx.utilizing" #F3EEF8 {
+    class GenericSingleton
+}
+
+Panel <|-- MatplotlibPanel
+Panel <|-- PlotlyPanel
+
+DataPlotter --> DataPlotterParameter : style
+DataPlotterParameter <|-- ElementParams
+DataPlotterParameter --> Color
+DataPlotter <|-- Lining
+DataPlotter <|-- Pointing
+DataPlotter <|-- Spanning
+DataPlotter <|-- Histograming
+DataPlotter <|-- Boxing
+DataPlotter <|-- Grouping
+Panel ..> DataPlotter : draw(plotter) calls\nthe render of its backend
+
+FigureBuilder <|-- MatplotlibFigureBuilder
+FigureBuilder <|-- PlotlyFigureBuilder
+PanelGrid <|-- MatplotlibPanelGrid
+PanelGrid <|-- PlotlyPanelGrid
+FigureBuilder ..> GridShape : reads
+MatplotlibFigureBuilder ..> MatplotlibPanelGrid : creates
+PlotlyFigureBuilder ..> PlotlyPanelGrid : creates
+PanelGrid o-- Panel : one per cell
+
+DataPlotter <|-- Elements3D
+DataPlotter <|-- RidgelinePlot
+RidgelinePlot *-- Elements3D
+SurfaceFigureBuilder ..> Panel : creates one 3D scene
+
+ColorRegistry --|> GenericSingleton
+Color ..> ColorRegistry : from_name lookup
+
+note bottom of DataPlotter
+  Element = fixed data + optional Parameter.
+  Call-site params override stored params;
+  unset (None) attributes fall back to
+  backend defaults.
+end note
+
+@enduml

@@ -1,7 +1,3 @@
-behaviour
-fgx
-mathing
-modelling
 ndarray
-rouge
+mathing
 sklearn

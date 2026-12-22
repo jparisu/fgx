@@ -1,68 +1,56 @@
-"""Regression-specific base configuration."""
+"""Regression-specific base configuration helpers."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Callable
 
-import numpy as np
-import pandas as pd
+from numpy import ndarray
+from pandas import DataFrame
 
 from fgx.coring.configuring.basing.BaseConfiguration import BaseConfiguration
 
 
-@dataclass
 class RegressionBaseConfiguration(BaseConfiguration):
-    """Configuration wrapper for regression models exposing ``predict``."""
+    """Base configuration for regression models with a single target output."""
 
-    def predict(self, df_X: pd.DataFrame) -> list[np.ndarray]:
-        """Predict regression output as one target vector.
+    def __init__(
+        self,
+        model: Callable[[DataFrame | ndarray], ndarray],
+        dataset: DataFrame | ndarray,
+    ) -> None:
+        """Initialize the regression configuration.
 
         Args:
-            df_X: Input feature dataframe.
-
-        Returns:
-            list[np.ndarray]: Single-element list with regression predictions.
+            model: Callable receiving a pandas DataFrame or NumPy array and
+                returning a NumPy array with the regression output.
+            dataset: Reference feature dataset used for cached predictions.
 
         Raises:
-            ValueError: If prediction length does not match input row count.
+            TypeError: If ``model`` is not callable.
+            ValueError: If the dataset has no rows or repeats a column name.
         """
-        predictions = np.asarray(self.model.predict(df_X), dtype=float).reshape(-1)
-        if predictions.shape[0] != len(df_X):
-            raise ValueError(
-                "Regression model prediction length must match number of input rows. "
-                f"Got {predictions.shape[0]} predictions for {len(df_X)} rows."
-            )
-        return [predictions]
+        super().__init__(model=model, dataset=dataset)
 
-    def check(self, throw: bool = True) -> bool:
-        """Validate model and dataset compatibility for regression.
-
-        Args:
-            throw: If ``True``, raise an exception on invalid state.
+    def classes(self) -> list[str]:
+        """Return the regression target names.
 
         Returns:
-            bool: ``True`` when valid, else ``False`` if ``throw=False``.
+            The single name ``["target"]``.
         """
-        if self.model is None:
-            if throw:
-                raise ValueError("Model cannot be None.")
-            return False
+        return ["target"]
 
-        if not isinstance(self.df_X, pd.DataFrame):
-            if throw:
-                raise ValueError("df_X must be a pandas DataFrame.")
-            return False
+    def _non_numeric_message(self, example: str) -> str:
+        """Return the error message of a regression model that returned non-numbers.
 
-        if not hasattr(self.model, "predict"):
-            if throw:
-                raise ValueError("Regression model must implement a predict method.")
-            return False
+        Args:
+            example: One of the returned values, as text.
 
-        try:
-            _ = np.asarray(self.model.predict(self.df_X.head(1)))
-        except Exception as exc:  # pragma: no cover - defensive path
-            if throw:
-                raise ValueError(f"The model and dataset are not compatible: {exc}") from exc
-            return False
-
-        return True
+        Returns:
+            The message, which points classifiers to
+            :class:`~fgx.coring.configuring.basing.ClassificationBaseConfiguration`.
+        """
+        return (
+            f"The regression model returned non-numeric values such as {example!r}. "
+            "A regression model must return numbers; for a classifier, use "
+            "ClassificationBaseConfiguration with classifier.predict_proba."
+        )
