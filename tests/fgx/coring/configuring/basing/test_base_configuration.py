@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import warnings
 from abc import ABC
 
 import numpy as np
@@ -81,8 +82,8 @@ def test_get_real_predictions_uses_cached_values() -> None:
 
     configuration = ConcreteBaseConfiguration(model=model, dataset=dataset)
 
-    first = configuration.get_real_predictions()
-    second = configuration.get_real_predictions()
+    first = configuration.real_predictions()
+    second = configuration.real_predictions()
 
     assert first is second
     assert call_count == 1
@@ -90,18 +91,19 @@ def test_get_real_predictions_uses_cached_values() -> None:
 
 def test_get_real_predictions_supports_single_row_dataset() -> None:
     dataset = pd.DataFrame({"feature": [42.0]})
-    configuration = ConcreteBaseConfiguration(
-        model=lambda X: np.asarray(X["feature"].to_numpy(), dtype=float),
-        dataset=dataset,
-    )
+    with pytest.warns(UserWarning, match="single row"):
+        configuration = ConcreteBaseConfiguration(
+            model=lambda X: np.asarray(X["feature"].to_numpy(), dtype=float),
+            dataset=dataset,
+        )
 
-    predictions = configuration.get_real_predictions()
+    predictions = configuration.real_predictions()
 
     np.testing.assert_array_equal(predictions["target"], np.array([42.0]))
 
 
 def test_predict_propagates_model_errors_for_incompatible_input() -> None:
-    dataset = np.array([[1.0, 2.0]])
+    dataset = np.array([[1.0, 2.0], [3.0, 4.0]])
     configuration = ConcreteBaseConfiguration(
         model=lambda X: (_ for _ in ()).throw(ValueError("bad shape")),
         dataset=dataset,
@@ -136,3 +138,59 @@ def test_constructor_rejects_labels_that_clash_as_strings_edge_case() -> None:
 
     with pytest.raises(ValueError, match=r"duplicated column names: \['1', 'b'\]"):
         ConcreteBaseConfiguration(model=lambda X: X["b"].to_numpy(), dataset=dataset)
+
+
+def test_constructor_rejects_a_model_that_is_not_callable() -> None:
+    class Estimator:
+        def predict(self, X: np.ndarray) -> np.ndarray:
+            return np.zeros(len(X))
+
+    with pytest.raises(TypeError, match=r"model\.predict"):
+        ConcreteBaseConfiguration(model=Estimator(), dataset=np.zeros((3, 1)))  # type: ignore[arg-type]
+
+
+def test_constructor_accepts_a_bound_method_and_a_plain_function() -> None:
+    class Estimator:
+        def predict(self, X: np.ndarray) -> np.ndarray:
+            return np.zeros(len(X))
+
+    by_method = ConcreteBaseConfiguration(model=Estimator().predict, dataset=np.zeros((3, 1)))
+    by_function = ConcreteBaseConfiguration(
+        model=lambda X: np.ones(len(X)), dataset=np.zeros((3, 1))
+    )
+
+    assert by_method.predict(np.zeros((2, 1)))["target"].tolist() == [0.0, 0.0]
+    assert by_function.predict(np.zeros((2, 1)))["target"].tolist() == [1.0, 1.0]
+
+
+def test_constructor_rejects_an_empty_dataframe() -> None:
+    with pytest.raises(ValueError, match="no rows"):
+        ConcreteBaseConfiguration(model=lambda X: np.zeros(len(X)), dataset=pd.DataFrame({"x": []}))
+
+
+def test_constructor_rejects_an_empty_array_edge_case() -> None:
+    with pytest.raises(ValueError, match="no rows"):
+        ConcreteBaseConfiguration(model=lambda X: np.zeros(len(X)), dataset=np.zeros((0, 2)))
+
+
+def test_constructor_does_not_warn_from_two_rows() -> None:
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        ConcreteBaseConfiguration(model=lambda X: np.zeros(len(X)), dataset=np.zeros((2, 1)))
+
+
+def test_predict_rejects_non_numeric_output() -> None:
+    configuration = ConcreteBaseConfiguration(
+        model=lambda X: np.array(["a"] * len(X)), dataset=np.zeros((2, 1))
+    )
+
+    with pytest.raises(TypeError, match="non-numeric values such as 'a'"):
+        configuration.predict(np.zeros((2, 1)))
+
+
+def test_predict_accepts_numbers_stored_as_text_edge_case() -> None:
+    configuration = ConcreteBaseConfiguration(
+        model=lambda X: np.array(["1.5"] * len(X)), dataset=np.zeros((2, 1))
+    )
+
+    assert configuration.predict(np.zeros((2, 1)))["target"].tolist() == ["1.5", "1.5"]

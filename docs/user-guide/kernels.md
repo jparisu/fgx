@@ -189,7 +189,9 @@ base = pipeline.base_configuration()
 temp_kernel = fgx.NormalizedGaussianKernel(fgx.Bandwidth.from_widths(np.array([5.0])))
 hum_kernel = fgx.EpanechnikovKernel(fgx.Bandwidth.from_widths(np.array([8.0])))
 localities = {"temp": {"kernel": temp_kernel}, "hum": {"kernel": hum_kernel}}
-plot = fgx.ExplanationGridPlot.from_default(base, ["temp", "hum", "windspeed"], localities=localities)
+plot = fgx.ExplanationGridPlot.from_default(
+    base, ["temp", "hum", "windspeed"], localities=localities
+)
 plot.save("custom_kernels.png")
 ```
 
@@ -278,8 +280,8 @@ pipeline = fgx.DatasetPipeline(dataset, builder, test_size=1 / 3, rng=0).fit()
 base = pipeline.base_configuration()
 data = base.dataset
 
-temp = fgx.NumericalFeatureConfiguration.from_default(data, "temp", n_points=20)
-hum = fgx.NumericalFeatureConfiguration.from_default(data, "hum", n_points=20)
+temp = fgx.NumericalFeatureConfiguration.from_default(data, "temp", grid_size=20)
+hum = fgx.NumericalFeatureConfiguration.from_default(data, "hum", grid_size=20)
 season = fgx.CategoricalFeatureConfiguration.from_default(data, "season")
 features = [temp, hum, season]
 

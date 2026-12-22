@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from fgx.mathing.localiting.marginalizing.integer_values import integer_values
 from fgx.mathing.localiting.silverman_bandwidth import silverman_bandwidth
 
 if TYPE_CHECKING:
@@ -178,6 +179,74 @@ class BinLimits:
             n_bins = max(int(round((upper - lower) / float(width))), 1)
             limits_per_dim.append(np.linspace(lower, upper, n_bins + 1, dtype=float))
 
+        return cls(limits_per_dim)
+
+    @classmethod
+    def from_integers(cls, data: ndarray) -> BinLimits:
+        """Build one unit-width bin centred on each integer of each column's range.
+
+        A column from ``a`` to ``b`` gets the breakpoints ``a - 0.5, ..., b + 0.5``,
+        so every integer value lies in the middle of its own bin.
+
+        Args:
+            data: Two-dimensional sample matrix of whole numbers.
+
+        Returns:
+            The per-dimension unit-width breakpoints.
+
+        Raises:
+            ValueError: If ``data`` is not a valid two-dimensional sample
+                matrix with at least two rows, or holds a value that is not a
+                whole number.
+
+        Examples:
+            >>> import numpy as np
+            >>> BinLimits.from_integers(np.array([[1.0], [3.0]])).limits[0]
+            array([0.5, 1.5, 2.5, 3.5])
+        """
+        samples = _coerce_two_dimensional_data(data)
+        if not np.all(samples == np.round(samples)):
+            raise ValueError("data must contain only whole numbers")
+        return cls(
+            [
+                np.arange(float(column.min()) - 0.5, float(column.max()) + 1.0, dtype=float)
+                for column in samples.T
+            ]
+        )
+
+    @classmethod
+    def from_default(cls, data: ndarray) -> BinLimits:
+        """Build the default bins of each column: integer bins or Silverman bins.
+
+        A column of whole numbers whose range holds at most
+        :data:`~fgx.mathing.localiting.marginalizing.integer_values.MAX_INTEGER_VALUES`
+        integers gets one bin per integer (:meth:`from_integers`); any other
+        column gets the Silverman bins of :meth:`from_silverman_bins`.
+
+        Args:
+            data: Two-dimensional sample matrix.
+
+        Returns:
+            The per-dimension breakpoints.
+
+        Raises:
+            ValueError: If ``data`` is not a valid two-dimensional sample
+                matrix with at least two rows.
+
+        Examples:
+            >>> import numpy as np
+            >>> data = np.array([[1.0, 0.25], [2.0, 0.5], [3.0, 1.0]])
+            >>> BinLimits.from_default(data).limits[0]
+            array([0.5, 1.5, 2.5, 3.5])
+        """
+        samples = _coerce_two_dimensional_data(data)
+        limits_per_dim: list[np.ndarray] = []
+        for column in samples.T:
+            column_data = column.reshape(-1, 1)
+            if integer_values(column) is not None:
+                limits_per_dim.append(cls.from_integers(column_data).limits[0])
+            else:
+                limits_per_dim.append(cls.from_silverman_bins(column_data).limits[0])
         return cls(limits_per_dim)
 
 

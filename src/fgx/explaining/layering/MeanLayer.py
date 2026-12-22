@@ -14,6 +14,7 @@ from fgx.explaining.layering._shared import (
     draw_markers,
     explanation_summary,
     feature_positions,
+    marginal_spans,
     palette,
     single_point_segments,
 )
@@ -40,9 +41,10 @@ class MeanLayer(Layer):
     By default the ``kernel`` mean is thinner where its reliability (the
     locality mass) is low, and the ``marginal`` mean is cut into one segment per
     bin. A categorical feature is drawn at positions ``0 .. gamma - 1`` with the
-    mean also marked by points, and a one-point m-PDP bin is marked by a point
-    so it stays visible. The color follows the locality (navy for
-    ``uniform``, brown for ``marginal``, dark green for ``kernel``).
+    mean also marked by points. An m-PDP bin holding one grid value is drawn
+    flat across the bin (marked by a point when the locality has no bins). The
+    color follows the locality (navy for ``uniform``, brown for ``marginal``,
+    dark green for ``kernel``).
     """
 
     def __init__(self, locality: str = "uniform", params: Mapping[str, Any] | None = None) -> None:
@@ -96,7 +98,8 @@ class MeanLayer(Layer):
         Args:
             context: An explanation context studying one feature.
             panel: The panel to draw on.
-            class_selector: Class of a classifier (the first class by default).
+            class_selector: Class of a classifier (by default the second of
+                two classes, the first otherwise).
 
         Raises:
             KeyError: If the context has no locality of the layer's name.
@@ -105,6 +108,7 @@ class MeanLayer(Layer):
         summary = explanation_summary(context, str(self._locality), class_selector)
         x = feature_positions(summary)
         y = np.asarray(summary.pdp_curve().y, dtype=float)
+        spans = marginal_spans(context, str(self._locality), x)
         color = Color.from_name(style["color"])
         if style["width_by_reliability"]:
             widths = 0.4 + summary.reliability() * style["linewidth"]
@@ -119,7 +123,8 @@ class MeanLayer(Layer):
         elif style["segmented"]:
             panel.draw(
                 SegmentedLine(
-                    bin_segments(summary), LineParameter(color=color, linewidth=style["linewidth"])
+                    bin_segments(summary, spans),
+                    LineParameter(color=color, linewidth=style["linewidth"]),
                 )
             )
         else:
@@ -132,5 +137,5 @@ class MeanLayer(Layer):
             if style["categorical_markers"]:
                 draw_markers(x, y, color, style["marker_size"], panel)
         elif style["segmented"] and not style["width_by_reliability"]:
-            points_x, points_y = single_point_segments(bin_segments(summary))
+            points_x, points_y = single_point_segments(bin_segments(summary, spans))
             draw_markers(points_x, points_y, color, style["marker_size"], panel)

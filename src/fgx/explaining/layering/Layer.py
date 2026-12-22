@@ -116,6 +116,32 @@ class Layer(ABC):
         """
         return False
 
+    def check(self, context: ExplanationContext) -> None:
+        """Raise an error when the layer cannot draw ``context``.
+
+        A :class:`~fgx.explaining.canvasing.Canvas` and an
+        :class:`~fgx.explaining.gridding.ExplanationGridPlot` call it when they
+        are built, so a mismatch shows before anything is drawn. This check
+        needs the context to have the layer's locality. Layers with more needs
+        (a classifier, a categorical feature) extend it; it never calls the
+        model.
+
+        Args:
+            context: An explanation context studying one feature.
+
+        Raises:
+            ValueError: If the context has no locality of the layer's name.
+        """
+        if self._locality is None:
+            return
+        localities = list(context.configuration.locality_configurations)
+        if self._locality not in localities:
+            features = context.configuration.study_features()
+            raise ValueError(
+                f"{self.label()} draws the {self._locality!r} locality, but the context of "
+                f"{features} has only the localities {localities}"
+            )
+
     @abstractmethod
     def default_params(self) -> dict[str, Any]:
         """Return every param of the layer with its default value."""
@@ -133,7 +159,8 @@ class Layer(ABC):
             context: An explanation context studying exactly one feature.
             panel: The panel to draw on; its class decides the backend.
             class_selector: Class of a classifier drawn by a layer that draws
-                one class (the first class by default).
+                one class (by default the second of two classes, the first
+                otherwise).
         """
 
     def _checked(self, params: Mapping[str, Any]) -> dict[str, Any]:

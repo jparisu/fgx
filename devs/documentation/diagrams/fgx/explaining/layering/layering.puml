@@ -38,6 +38,7 @@ package "fgx.explaining.layering" {
         + with_params(params) : Layer
         + label() : str
         + draws_one_class() : bool
+        + check(context)
         + {abstract} default_params() : dict
         + {abstract} draw(context, panel, class_selector)
     }
@@ -45,11 +46,19 @@ package "fgx.explaining.layering" {
     class IceLayer <<locality>>
     class MeanLayer <<locality>>
     class BandLayer <<locality>>
-    class ClassStackLayer <<locality>>
-    class DistributionLayer <<kernel>>
+    class ClassStackLayer <<locality>> {
+        + check(context) : a classifier
+    }
+    class DistributionLayer <<kernel>> {
+        + check(context) : the locality of the K line
+    }
     class PointsLayer
-    class ClassDensityLayer
-    class ClassDistributionLayer
+    class ClassDensityLayer {
+        + check(context) : a classifier
+    }
+    class ClassDistributionLayer {
+        + check(context) : a categorical classifier
+    }
 
     Layer <|-- IceLayer
     Layer <|-- MeanLayer
@@ -92,6 +101,9 @@ note right of Layer
   One visible piece of a panel: one locality, or the data.
   Params stay a dict: IceLayer("kernel", {"alpha": 0.3});
   an unknown name is an error.
+  check(context) runs when a Canvas or a grid is built:
+  a missing locality or a wrong model or feature fails
+  before anything is drawn, without calling the model.
   The panel picks matplotlib or plotly.
 end note
 

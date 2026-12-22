@@ -31,7 +31,7 @@ def summaries() -> dict[str, Any]:
     for scenario in SCENARIOS:
         data = SyntheticRegressionDatasetAsset(scenario, rng=0).feature_dataframe()
         base = RegressionBaseConfiguration(toy_regression_model, data)
-        x1 = NumericalFeatureConfiguration.from_default(data, "x1", n_points=POINTS)
+        x1 = NumericalFeatureConfiguration.from_default(data, "x1", grid_size=POINTS)
         lpdp = {}
         for factor in FACTORS:
             localities = default_localities(data, [x1], bandwidth_factor=factor)

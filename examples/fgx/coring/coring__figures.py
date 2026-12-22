@@ -29,7 +29,7 @@ def summary(
     base: RegressionBaseConfiguration, data: Any, factor: float, locality: str
 ) -> ExplanationSummary1D:
     """The summary of x1 for one locality and one bandwidth factor."""
-    x1 = NumericalFeatureConfiguration.from_default(data, "x1", n_points=POINTS)
+    x1 = NumericalFeatureConfiguration.from_default(data, "x1", grid_size=POINTS)
     localities = default_localities(data, [x1], bandwidth_factor=factor)
     configuration = ExplanationConfiguration(base, [x1], localities)
     explanation = ExplanationContext(configuration).generate(locality)

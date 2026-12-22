@@ -9,7 +9,7 @@ _commit: "1bd0095"
 
 
 # Persist the human-readable project title that feeds generated metadata and docs.
-project_name: "Feature Attribution Generic Explanation Framework"
+project_name: "Feature response Generic eXplanation framework"
 
 # Persist the repository slug that names the generated project directory and package distribution.
 project_slug: "fgx"

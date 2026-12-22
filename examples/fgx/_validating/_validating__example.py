@@ -18,7 +18,7 @@ kernel = GaussianKernel(Bandwidth.from_widths(silverman_bandwidth(data.to_numpy(
 suite = ValidationSuite.from_product(
     [base],
     localities=[UniformLocality(), kernel],
-    feature_configurations=[[NumericalFeatureConfiguration.from_default(data, "x1", n_points=20)]],
+    feature_configurations=[[NumericalFeatureConfiguration.from_default(data, "x1", grid_size=20)]],
     ks=[5],
     statistics=["mean"],
     rng=0,

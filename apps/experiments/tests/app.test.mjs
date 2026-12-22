@@ -280,7 +280,7 @@ describe("web app", () => {
     assert.equal(text("task-hint"), "Auto: classification, judged from the target column.");
     assert.equal(byId("class-field").hidden, false);
     assert.deepEqual(byId("class-name").options.map((option) => option.value), ["", "Adelie", "Chinstrap", "Gentoo"]);
-    assert.equal(byId("class-name").options[0].textContent, "First class (Adelie)");
+    assert.equal(byId("class-name").options[0].textContent, "Default class (Adelie)");
     assert.deepEqual(byId("technique-list").querySelectorAll("input").map((input) => input.value), [
       "pdp",
       "l_pdp",

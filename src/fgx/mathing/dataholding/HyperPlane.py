@@ -104,6 +104,35 @@ class HyperPlane:
         """
         return self._grid
 
+    def values(self) -> ndarray:
+        """Return the values at every grid point, as an array of :meth:`shape`.
+
+        Entry ``[j_1, ..., j_k]`` is the value at the point made of the
+        ``j``-th coordinate of each grid axis. ``numpy.asarray(hyperplane)``
+        gives the same array.
+
+        Returns:
+            A read-only view of the values: copy it to change it.
+        """
+        view = self._values.view()
+        view.flags.writeable = False
+        return view
+
+    def __array__(self, dtype: Any = None, copy: bool | None = None) -> ndarray:
+        """Return the values for :func:`numpy.asarray` and other NumPy functions.
+
+        Args:
+            dtype: Optional dtype of the result.
+            copy: ``True`` to always copy, ``None`` to copy only when needed;
+                ``False`` is accepted when no copy is needed.
+
+        Returns:
+            The values array.
+        """
+        if copy:
+            return np.array(self._values, dtype=dtype, copy=True)
+        return np.asarray(self._values, dtype=dtype)
+
     # ------------------------------------------------------------------
     # Retrieval
     # ------------------------------------------------------------------

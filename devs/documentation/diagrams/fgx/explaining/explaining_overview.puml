@@ -15,13 +15,16 @@ package "fgx.explaining  (src/fgx/explaining/)" #EAF2FB {
 
     package "gridding/" {
         class ExplanationGridPlot {
-            +__init__(contexts, techniques, rows, cols, backend, …)
-            +{static} from_default(base, features, cyclic_features, …)
-            +render() : ExplanationGridPlot
+            +__init__(contexts, techniques, *, rows, cols, …)
+            +{static} from_default(base, features, *, cyclic_features, …)
+            +render(backend) : ExplanationGridPlot
             +canvas(row, col) : Canvas
-            +panel() : PanelGrid
-            +figure
-            +save(path) / to_bytes() / show() / close()
+            +panel(backend) : PanelGrid
+            +figure(backend)
+            +save(path, *, backend, **options) / to_bytes() / show() / close()
+            .. checked when built ..
+            option names are dataset columns;
+            Layer.check on every cell
         }
         class "Binding · Coordinate" as Binding <<_shared.py>> {
             rows bound to technique, feature or dataset
@@ -31,12 +34,13 @@ package "fgx.explaining  (src/fgx/explaining/)" #EAF2FB {
 
     package "canvasing/" {
         class Canvas {
-            +__init__(context, techniques, class_selector, registry, band_mode)
-            +{static} from_default(base, feature, techniques, …)
+            +__init__(context, techniques, *, class_selector, registry, band_mode)
+            +{static} from_default(base, feature, techniques, *, cyclic_features, …)
             +context() : ExplanationContext
             +feature() / layers() / label()
             +draw(target, row?, col?)
-            +figure(backend) / save(path) / to_bytes() / show()
+            +figure(*, backend) / save(path, *, backend, **options)
+            +to_bytes(format, *, backend) / show(*, backend)
         }
         class "LayerEntry" as LayerEntry <<_shared.py>> {
             name | (name, params) | Layer
@@ -49,6 +53,7 @@ package "fgx.explaining  (src/fgx/explaining/)" #EAF2FB {
             +locality() / params() / style()
             +with_params(params) : Layer
             +label() / draws_one_class()
+            +check(context)  (raises before drawing)
             +{abstract} default_params() : dict
             +{abstract} draw(context, panel, class_selector)
         }

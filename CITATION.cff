@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: >-
   If you use fgx, please cite the paper below (preferred) and the software.
 type: software
-title: "fgx: Feature Attribution Generic Explanation Framework"
+title: "fgx: Feature response Generic eXplanation framework"
 abstract: >-
   Python library for distribution-aware feature response explanations of any
   machine learning model: PDP, ICE, binned m-PDP and the kernel-based local
@@ -13,7 +13,7 @@ authors:
     given-names: "Javier"
     orcid: "https://orcid.org/0000-0001-6489-0530"
 version: 1.0.0
-date-released: 2026-12-18
+date-released: 2026-12-22
 license: MIT
 url: "https://fgx.readthedocs.io"
 repository-code: "https://github.com/jparisu/fgx"
@@ -37,3 +37,4 @@ preferred-citation:
   year: 2026
   status: submitted
   # When the paper is published, add: journal, volume, doi and url.
+  # When a paper for this library is published, change this citation.

@@ -49,7 +49,23 @@ def regression() -> ExplanationContext:
     def model(frame: pd.DataFrame) -> np.ndarray:
         return np.sin(frame["x1"].to_numpy(float)) + 0.3 * frame["x2"].to_numpy(float)
 
-    feature = NumericalFeatureConfiguration.from_default(dataset, "x1", n_points=12)
+    feature = NumericalFeatureConfiguration.from_default(dataset, "x1", grid_size=12)
+    return ExplanationContext(
+        ExplanationConfiguration(RegressionBaseConfiguration(model, dataset), [feature])
+    )
+
+
+@pytest.fixture
+def month() -> ExplanationContext:
+    """A regression context studying an integer ``month`` (1..12) on its default grid."""
+    dataset = pd.DataFrame(
+        {"month": np.tile(np.arange(1, 13), 4), "noise": np.linspace(0.0, 1.0, 48)}
+    )
+
+    def model(frame: pd.DataFrame) -> np.ndarray:
+        return frame["month"].to_numpy(float) + frame["noise"].to_numpy(float)
+
+    feature = NumericalFeatureConfiguration.from_default(dataset, "month")
     return ExplanationContext(
         ExplanationConfiguration(RegressionBaseConfiguration(model, dataset), [feature])
     )
@@ -66,7 +82,7 @@ def classification() -> ExplanationContext:
         high = np.clip(x1 / 3.0 - 1.0, 0.0, 1.0)
         return np.column_stack([low, 1.0 - low - high, high])
 
-    feature = NumericalFeatureConfiguration.from_default(dataset, "x1", n_points=12)
+    feature = NumericalFeatureConfiguration.from_default(dataset, "x1", grid_size=12)
     base = ClassificationBaseConfiguration(model, dataset, class_names=["low", "mid", "high"])
     return ExplanationContext(ExplanationConfiguration(base, [feature]))
 

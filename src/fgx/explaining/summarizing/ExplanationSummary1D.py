@@ -42,7 +42,9 @@ class ExplanationSummary1D:
                 ``[<study_feature>, dataset_index]`` (a single study-feature
                 axis plus the dataset axis).
             class_selector: For classification explanations, the class to
-                summarize; defaults to the first class. Ignored for regression.
+                summarize; by default the second class of a binary
+                classifier (its positive class), the first class otherwise.
+                Ignored for regression.
             feature_kind: Optional explicit feature kind; inferred from the
                 axis dtype when omitted.
 

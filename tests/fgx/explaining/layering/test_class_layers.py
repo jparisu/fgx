@@ -138,3 +138,53 @@ def test_class_distribution_rejects_a_regressor_and_an_unknown_kind(
         ClassDistributionLayer().draw(regression, mpl_panel)
     with pytest.raises(ValueError, match="kind"):
         ClassDistributionLayer({"kind": "strip"}).draw(island(0.1), mpl_panel)
+
+
+# ---------------------------------------------------------------------------
+# check
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("layer", [ClassStackLayer("kernel"), ClassDensityLayer()])
+def test_class_layers_check_a_classifier(
+    layer: ClassStackLayer | ClassDensityLayer, classification: ExplanationContext
+) -> None:
+    layer.check(classification)
+
+
+def test_class_distribution_layer_checks_a_categorical_classifier(
+    island: Callable[[float], ExplanationContext],
+) -> None:
+    ClassDistributionLayer().check(island(0.1))
+
+
+@pytest.mark.parametrize(
+    "layer", [ClassStackLayer("kernel"), ClassDensityLayer(), ClassDistributionLayer()]
+)
+def test_class_layers_reject_a_regression(
+    layer: ClassStackLayer | ClassDensityLayer | ClassDistributionLayer,
+    regression: ExplanationContext,
+) -> None:
+    with pytest.raises(ValueError, match="model is a regression"):
+        layer.check(regression)
+
+
+def test_class_layers_reject_a_categorical_regression_edge_case(
+    categorical_regression: ExplanationContext,
+) -> None:
+    with pytest.raises(ValueError, match="model is a regression"):
+        ClassDistributionLayer().check(categorical_regression)
+
+
+def test_class_distribution_layer_rejects_a_numerical_feature(
+    classification: ExplanationContext,
+) -> None:
+    with pytest.raises(ValueError, match="'x1' is numerical"):
+        ClassDistributionLayer().check(classification)
+
+
+def test_class_stack_layer_check_rejects_a_missing_locality(
+    classification: ExplanationContext,
+) -> None:
+    with pytest.raises(ValueError, match="'gauss' locality"):
+        ClassStackLayer("gauss").check(classification)

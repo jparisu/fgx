@@ -12,7 +12,7 @@ from fgx.visualizing._surfacing import SurfaceFigureBuilder
 
 data = SyntheticRegressionDatasetAsset("correlation", n=300, rng=0).feature_dataframe()
 base = RegressionBaseConfiguration(toy_regression_model, data)
-x1 = NumericalFeatureConfiguration.from_default(data, "x1", n_points=30)
+x1 = NumericalFeatureConfiguration.from_default(data, "x1", grid_size=30)
 explanation = ExplanationContext(ExplanationConfiguration(base, [x1])).generate("kernel")
 summary = ExplanationSummary1D(explanation)
 

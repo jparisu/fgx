@@ -36,8 +36,8 @@ def test_configuring_end_to_end_virtual_dataset_and_predictions_workflow() -> No
     )
 
     virtual = context.virtual_dataframe()
-    grid = context.get_grid()
-    predictions = context.get_grid_predictions()
+    grid = context.grid()
+    predictions = context.grid_predictions()
 
     assert len(virtual) == 2 * 2 * len(dataset)
     assert grid.keys() == ("age", "city", "dataset_index")
@@ -46,7 +46,7 @@ def test_configuring_end_to_end_virtual_dataset_and_predictions_workflow() -> No
 
 
 def test_configuration_context_defaults_and_cached_grid_for_a_string_dataset() -> None:
-    dataset = pd.DataFrame({"x": [0.0, 1.0, 4.0], "label": ["a", "b", "c"]})
+    dataset = pd.DataFrame({"x": [0.0, 1.5, 4.0], "label": ["a", "b", "c"]})
     base = RegressionBaseConfiguration(model=lambda X: X["x"].to_numpy(float), dataset=dataset)
 
     empty = ExplanationConfiguration(base)
@@ -54,8 +54,8 @@ def test_configuration_context_defaults_and_cached_grid_for_a_string_dataset() -
         base, [NumericalFeatureConfiguration.from_default(dataset, "x")]
     )
 
-    assert empty.get_grid().shape() == (3,)
-    assert studied.get_grid() is studied.get_grid()
-    assert studied.get_grid().shape() == (100, 3)
+    assert empty.grid().shape() == (3,)
+    assert studied.grid() is studied.grid()
+    assert studied.grid().shape() == (100, 3)
     assert studied.virtual_dataframe()["label"].tolist()[:3] == ["a", "b", "c"]
-    assert studied.get_grid_predictions()[99, 0] == {"target": 4.0}
+    assert studied.grid_predictions()[99, 0] == {"target": 4.0}

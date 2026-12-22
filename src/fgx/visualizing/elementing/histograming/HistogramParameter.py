@@ -16,6 +16,8 @@ class HistogramParameter(DataPlotterParameter):
         alpha: Bar opacity in [0, 1].
         edge_color: Bar border color.
         density: If ``True``, normalize to a probability density.
+        linestyle: Matplotlib line style of the bar border (e.g. ``'--'``).
+            Matplotlib only: plotly bars have no dashed border.
     """
 
     def __init__(
@@ -24,25 +26,28 @@ class HistogramParameter(DataPlotterParameter):
         alpha: float | None = None,
         edge_color: Color | None = None,
         density: bool | None = None,
+        linestyle: str | None = None,
     ) -> None:
         self.color = color
         self.alpha = alpha
         self.edge_color = edge_color
         self.density = density
+        self.linestyle = linestyle
 
     @classmethod
     def attributes(cls) -> dict[str, type]:
         """Map each styling attribute to its expected type.
 
         Returns:
-            ``color`` and ``edge_color`` (:class:`Color`), ``alpha`` (float) and
-                ``density`` (bool).
+            ``color`` and ``edge_color`` (:class:`Color`), ``alpha`` (float),
+                ``density`` (bool) and ``linestyle`` (str).
         """
         return {
             "color": Color,
             "alpha": float,
             "edge_color": Color,
             "density": bool,
+            "linestyle": str,
         }
 
     @classmethod
@@ -54,7 +59,8 @@ class HistogramParameter(DataPlotterParameter):
 
         ``color`` and ``edge_color`` become ``marker.color`` and
         ``marker.line.color``, ``alpha`` becomes ``opacity`` and a true
-        ``density`` sets ``histnorm="probability density"``.
+        ``density`` sets ``histnorm="probability density"``. ``linestyle`` is
+        left out: plotly bars have no dashed border.
 
         Returns:
             The kwargs; unset attributes are omitted.

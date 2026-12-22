@@ -68,8 +68,7 @@ def test_reference_layout_round_trip(backend: str, tmp_path: Path) -> None:
     plot = ExplanationGridPlot(
         _context(),
         techniques=["raw", "PDP", "l-PDP"],
-        backend=backend,
-    )
+    ).render(backend)
     if backend == "plotly":
         path = tmp_path / "reference_plotly.html"  # static images would need kaleido
     else:
@@ -81,7 +80,7 @@ def test_reference_layout_round_trip(backend: str, tmp_path: Path) -> None:
 @pytest.mark.plotly
 def test_plotly_grid_has_expected_structure() -> None:
     pytest.importorskip("plotly")
-    plot = ExplanationGridPlot(_context(), techniques=["PDP", "l-PDP"], backend="plotly").render()
+    plot = ExplanationGridPlot(_context(), techniques=["PDP", "l-PDP"]).render("plotly")
     figure = plot.panel().figure_panel().fig()
     # PDP (ICE bundle + curve) + l-PDP (bundled l-ICE + mean) + distribution (hist + rug).
     assert len(figure.data) > 3
@@ -134,8 +133,7 @@ def test_penguins_string_island_end_to_end(backend: str) -> None:
         distribution_reliability=True,
         legend_cell=(0, -1),
         panel_labels=True,
-        backend=backend,
-    ).render()
+    ).render(backend)
 
     configuration = plot.canvas(0, 1).context().configuration.feature_configurations[0]
     assert isinstance(configuration, CategoricalFeatureConfiguration)
@@ -152,12 +150,12 @@ def test_penguins_string_island_end_to_end(backend: str) -> None:
             "Dream",
             "Torgersen",
         ]
-        legends = [axes.get_legend() for axes in plot.figure.get_axes() if axes.get_legend()]
+        legends = [axes.get_legend() for axes in plot.figure().get_axes() if axes.get_legend()]
         assert len(legends) == 1
         assert [text.get_text() for text in legends[0].get_texts()] == classes
         assert plot.to_bytes("png").startswith(b"\x89PNG")
     else:
-        layout = plot.figure.layout
+        layout = plot.figure().layout
         island_axes = [
             axis
             for name, axis in layout.to_plotly_json().items()
@@ -167,7 +165,7 @@ def test_penguins_string_island_end_to_end(backend: str) -> None:
         assert all(
             list(axis["ticktext"]) == ["Biscoe", "Dream", "Torgersen"] for axis in island_axes
         )
-        assert {trace.name for trace in plot.figure.data if trace.showlegend} == set(classes)
+        assert {trace.name for trace in plot.figure().data if trace.showlegend} == set(classes)
         assert b"Torgersen" in plot.to_bytes("html", include_plotlyjs=False)
 
 
@@ -209,8 +207,7 @@ def test_bikes_like_cyclic_month(backend: str) -> None:
         feature_ticks={"mnth": {2: "Feb", 5: "May", 8: "Aug", 11: "Nov"}},
         distribution_pdf=True,
         column_titles=["Temperature", "Humidity", "Month"],
-        backend=backend,
-    ).render()
+    ).render(backend)
 
     month = plot.canvas(0, 2).context()
     kernel = month.configuration.locality("kernel").locality
@@ -221,7 +218,8 @@ def test_bikes_like_cyclic_month(backend: str) -> None:
     assert np.isfinite(curve.y).all()
 
     if backend == "matplotlib":
-        step = 11.0 / 99.0
+        grid = month.configuration.feature_configurations[0].feature_values
+        step = float(np.max(np.diff(np.asarray(grid, dtype=float))))
         axes = plot.panel().cell(1, 2).ax()  # type: ignore[union-attr]
         for collection in axes.collections:
             for segment in collection.get_segments():
@@ -229,7 +227,7 @@ def test_bikes_like_cyclic_month(backend: str) -> None:
         assert plot.panel().cell(0, 2).ax().get_title() == "Month"  # type: ignore[union-attr]
         assert plot.to_bytes("svg").startswith(b"<?xml")
     else:
-        texts = [annotation.text for annotation in plot.figure.layout.annotations]
+        texts = [annotation.text for annotation in plot.figure().layout.annotations]
         assert texts == ["Temperature", "Humidity", "Month"]
         assert plot.to_bytes("json").startswith(b"{")
 
@@ -271,8 +269,7 @@ def test_nan_gaps_render_on_every_technique(backend: str) -> None:
         localities={"kernel": EpanechnikovKernel(Bandwidth.from_value(0.09))},
         distribution_reliability=True,
         distribution_pdf=True,
-        backend=backend,
-    ).render()
+    ).render(backend)
     for locality in ("kernel", "marginal"):
         curve = explanation_summary(plot.canvas(0, 0).context(), locality).pdp_curve()
         gap = (curve.x > 2.0) & (curve.x < 3.0)

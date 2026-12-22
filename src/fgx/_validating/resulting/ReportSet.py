@@ -108,7 +108,7 @@ class ReportSet:
             ValueError: If the metric or the grouping field is unknown, or the
                 metric does not apply to a report type.
         """
-        normalized_groupby = "features" if groupby == "features_to_study" else groupby
+        normalized_groupby = "features" if groupby == "study_features" else groupby
 
         if len(self._reports) == 0:
             if normalized_groupby is None:

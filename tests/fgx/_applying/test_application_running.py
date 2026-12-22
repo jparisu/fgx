@@ -439,7 +439,7 @@ def test_one_class_techniques_name_the_class_they_draw() -> None:
     chosen = run_application(_configuration(**settings, techniques=["l-PDP"], class_name="Gentoo"))
 
     assert (
-        "Class drawn: 'Adelie' (the first class; choose another class to change it)."
+        "Class drawn: 'Adelie' (the default class; choose another class to change it)."
         in first.warnings
     )
     assert "Class drawn: 'Gentoo'." in chosen.warnings
@@ -493,3 +493,29 @@ def test_automatic_choice_scores_one_copy_of_the_rows_at_a_time() -> None:
 
     assert result.features == ("c4", "c9", "c1")
     assert sizes == [45] * 13  # the reference, then one batch per candidate
+
+
+def test_violins_alone_explain_the_categorical_features() -> None:
+    configuration = _configuration(
+        dataset=None, target="label", techniques=["class-violin"], features=()
+    )
+
+    result = run_application(configuration, _shapes())
+
+    assert result.image.startswith(PNG)
+    assert set(result.features) == {"color", "flag"}  # the categorical columns, not size
+
+
+def test_violins_alone_on_a_bundled_dataset_skip_the_numerical_paper_features() -> None:
+    result = run_application(_configuration(dataset="penguins", techniques=["class-box"]))
+
+    assert result.image.startswith(PNG)
+    assert result.features == ("island",)
+
+
+def test_violins_alone_without_a_categorical_feature_raise() -> None:
+    table = _shapes()[["size", "label"]]
+    configuration = _configuration(dataset=None, target="label", techniques=["class-violin"])
+
+    with pytest.raises(ValueError, match="no categorical feature"):
+        run_application(configuration, table)

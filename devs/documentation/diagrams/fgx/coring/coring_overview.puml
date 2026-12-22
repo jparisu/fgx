@@ -34,14 +34,14 @@ package "fgx.coring  (src/fgx/coring/)" #EAF7EA {
             +feature_configurations
             +locality_configurations
             +locality(name) : LocalityConfiguration
-            +features_to_study() : list[str]
+            +study_features() : list[str]
             +non_study_features() : list[str]
             +reference_points() : ndarray (N, |S|)
             +grid_points() : ndarray
             +reference_dataframe() : DataFrame
             +virtual_dataframe() : DataFrame  (cached)
-            +get_grid() : Grid
-            +get_grid_predictions() : HyperPlane
+            +grid() : Grid
+            +grid_predictions() : HyperPlane
         }
 
         package "basing/" {
@@ -51,7 +51,10 @@ package "fgx.coring  (src/fgx/coring/)" #EAF7EA {
                 +features() : list[str]
                 +{abstract} classes() : list[str]
                 +predict(X) : dict[class, ndarray]
-                +get_real_predictions()
+                +real_predictions()
+                .. checked when built ..
+                callable model, at least one row
+                (one row warns); numeric output
             }
             class RegressionBaseConfiguration {
                 classes() = ["target"]
@@ -70,7 +73,7 @@ package "fgx.coring  (src/fgx/coring/)" #EAF7EA {
             }
             class NumericalFeatureConfiguration {
                 from_default: linspace(min, max, 100)
-                (or n_points / n_bins)
+                (or grid_size / n_bins)
             }
             class CategoricalFeatureConfiguration {
                 +n_categories : int
@@ -100,7 +103,7 @@ package "fgx.mathing" #FFF6E5 {
 }
 ExplanationContext *-- ExplanationConfiguration
 ExplanationContext ..> FGXplanation : creates
-ExplanationContext --> ExplanationConfiguration : get_grid_predictions(),\nlocalities and studied points
+ExplanationContext --> ExplanationConfiguration : grid_predictions(),\nlocalities and studied points
 
 ExplanationConfiguration *-- BaseConfiguration
 ExplanationConfiguration *-- "0..*" FeatureConfiguration

@@ -43,6 +43,10 @@ class ClassificationBaseConfiguration(BaseConfiguration):
             class_names: Optional explicit class labels. When omitted, labels
                 are inferred from the estimator's ``classes_`` or from the model
                 output shape on ``dataset``.
+
+        Raises:
+            TypeError: If ``model`` is not callable.
+            ValueError: If the dataset has no rows or repeats a column name.
         """
         super().__init__(model=model, dataset=dataset)
         self._class_names = None if class_names is None else list(class_names)
@@ -76,46 +80,20 @@ class ClassificationBaseConfiguration(BaseConfiguration):
             self._class_names = [f"class_{index}" for index in range(class_count)]
         return list(self._class_names)
 
-    def _model_output(self, X: DataFrame | ndarray) -> ndarray:
-        """Run the model on ``X`` and check that it returned numbers.
+    def _non_numeric_message(self, example: str) -> str:
+        """Return the error message of a classifier that returned labels.
 
         Args:
-            X: Input rows in the layout of the configured dataset.
+            example: One of the returned values, as text.
 
         Returns:
-            The model output, before it is split by class.
-
-        Raises:
-            TypeError: If the output holds values that are not numbers.
+            The message, which points to ``predict_proba``.
         """
-        predictions = super()._model_output(X)
-        if not _is_numeric(predictions):
-            example = str(predictions.reshape(-1)[0])
-            raise TypeError(
-                f"The classification model returned non-numeric values such as {example!r}. "
-                "Pass the probabilities, one column per class (for example "
-                "classifier.predict_proba), not the predicted labels of classifier.predict."
-            )
-        return predictions
-
-
-def _is_numeric(values: ndarray) -> bool:
-    """Return whether ``values`` hold numbers, or values that convert to them.
-
-    Args:
-        values: The model output.
-
-    Returns:
-        ``True`` for a numeric dtype, or for any other dtype whose values all
-        convert to ``float``.
-    """
-    if np.issubdtype(values.dtype, np.number):
-        return True
-    try:
-        values.astype(float)
-    except (TypeError, ValueError):
-        return False
-    return True
+        return (
+            f"The classification model returned non-numeric values such as {example!r}. "
+            "Pass the probabilities, one column per class (for example "
+            "classifier.predict_proba), not the predicted labels of classifier.predict."
+        )
 
 
 def _estimator_class_names(model: object) -> list[str] | None:

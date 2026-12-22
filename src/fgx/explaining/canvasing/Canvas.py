@@ -16,9 +16,13 @@ from fgx.explaining._shared import (
     BACKENDS,
     BAND_MODES,
     category_ticks,
+    check_feature_names,
     class_key,
     class_names,
     default_context,
+    feature_kind,
+    keys_as_names,
+    normalize_features,
     resolve_categorical_smoothing,
     resolve_cyclic_features,
     resolve_localities,
@@ -30,7 +34,9 @@ from fgx.explaining._shared import (
 )
 from fgx.explaining.canvasing._shared import LayerEntry, resolve_layers
 from fgx.explaining.layering import BandLayer, Layer, LayerRegistry
+from fgx.explaining.summarizing import FeatureKind
 from fgx.mathing.localiting import Locality
+from fgx.mathing.localiting.kerneling import NormalizedGaussianKernel
 from fgx.utilizing.structuring import GenericRegistry
 from fgx.visualizing.composing import (
     GridShape,
@@ -68,6 +74,7 @@ class Canvas:
         self,
         context: ExplanationContext,
         techniques: LayerEntry | Sequence[LayerEntry],
+        *,
         class_selector: str | int | None = None,
         registry: GenericRegistry[Layer] | None = None,
         band_mode: str | None = None,
@@ -78,8 +85,9 @@ class Canvas:
             context: The explanation context; it studies exactly one feature.
             techniques: One technique, or a list of techniques drawn in order.
             class_selector: Class drawn by the layers that draw one class of a
-                classifier (a class name or its position); the first class by
-                default.
+                classifier (a class name or its position). By default the
+                second class of a binary classifier (its positive class), the
+                first class otherwise.
             registry: Layer registry of the technique names; the built-in
                 :data:`~fgx.explaining.layering.LayerRegistry` by default.
             band_mode: Band mode (``"std"`` or ``"minmax"``) of the band layers
@@ -91,6 +99,9 @@ class Canvas:
                 class name nor a position.
             ValueError: If the context does not study exactly one feature, there
                 is no technique, a technique or one of its params is unknown,
+                a layer cannot draw the context (see
+                :meth:`~fgx.explaining.layering.Layer.check`: a missing
+                locality, a class technique on a regression...),
                 ``band_mode`` is not supported, or ``class_selector`` names no
                 class of the model.
         """
@@ -107,6 +118,8 @@ class Canvas:
             )
         self._labels = [label for label, _ in resolved]
         self._layers = [layer for _, layer in resolved]
+        for layer in self._layers:
+            layer.check(context)
         self._class_selector = class_selector
 
     @classmethod
@@ -116,24 +129,31 @@ class Canvas:
         feature: str | int | FeatureConfiguration,
         techniques: LayerEntry | Sequence[LayerEntry],
         *,
-        categorical: bool | None = None,
-        cyclic_period: float | None = None,
-        categorical_smoothing: float | None = None,
-        grid_size: int = 100,
-        kernel: KernelFactory | None = None,
+        categorical_features: str | int | Sequence[str | int] | None = None,
+        cyclic_features: Mapping[str, float] | None = None,
+        categorical_smoothing: float | Mapping[str, float] | None = None,
+        grid_size: int | None = None,
+        kernel: KernelFactory = NormalizedGaussianKernel,
         bandwidth_factor: float = 1.0,
-        localities: Mapping[str, Locality] | None = None,
+        localities: Mapping[str, Locality | Mapping[str, Locality]] | None = None,
         **options: Any,
     ) -> Canvas:
         """Build a canvas with the default context of one feature.
 
         The context studies ``feature``: with the given configuration, or with
-        the observed categories of a categorical feature (``categorical``, or a
-        string / object / ``category`` / boolean column) and ``grid_size``
-        evenly spaced values over the observed range of a numerical one. Its
-        localities are the three defaults of
+        the observed categories of a categorical feature (in
+        ``categorical_features``, or a string / object / ``category`` / boolean
+        column) and the default grid of a numerical one: every integer of an
+        integer feature with at most ``25`` values, ``grid_size`` evenly
+        spaced values over the observed range otherwise. Its localities are the three defaults of
         :func:`~fgx.coring.configuring.localiting.default_localities`, then
         ``localities``.
+
+        The options have the names and types of
+        :meth:`ExplanationGridPlot.from_default
+        <fgx.explaining.gridding.ExplanationGridPlot.from_default>`, so one
+        dictionary of options serves both. A per-feature option may name
+        columns the canvas does not study.
 
         Args:
             base: The model and its reference dataset.
@@ -141,20 +161,25 @@ class Canvas:
                 ``DataFrame(array)`` is named ``"0"``), or a
                 ``FeatureConfiguration`` to choose the grid.
             techniques: One technique, or a list of techniques drawn in order.
-            categorical: ``True`` to study the observed categories of a
-                numerically encoded feature.
-            cyclic_period: Period of a cyclic numerical feature (e.g. ``12`` for
-                months): its kernel distance wraps around the period.
-            categorical_smoothing: Aitchison-Aitken ``lambda`` of a categorical
-                feature (paper Eq. (10)); the library default when omitted.
-            grid_size: Number of grid values of a numerical feature given by
-                name.
+            categorical_features: Features to treat as categorical even when
+                numerically encoded: they study their observed categories.
+            cyclic_features: Period of each cyclic numerical feature, e.g.
+                ``{"mnth": 12}``: its kernel distance wraps around the period.
+            categorical_smoothing: Aitchison-Aitken ``lambda`` (paper
+                Eq. (10)) of every categorical feature (a number) or per
+                feature (a mapping); the library default when omitted.
+            grid_size: Number of evenly spaced grid values of a numerical
+                feature given by name; ``None`` (default) uses every integer of
+                an integer feature with at most ``25`` values, and ``100``
+                values otherwise.
             kernel: Kernel of the ``"kernel"`` locality of a numerical feature;
                 the paper's normalized Gaussian by default.
             bandwidth_factor: Positive factor applied to the Silverman width of
                 that kernel.
             localities: One-dimensional localities that replace the defaults or
-                add new names, ``{name: Locality}``.
+                add new names: ``{name: Locality}``, or
+                ``{feature: {name: Locality}}`` for one feature (per-feature
+                entries win).
             **options: Every other argument of the constructor
                 (``class_selector``, ``registry``, ``band_mode``).
 
@@ -164,32 +189,46 @@ class Canvas:
         Raises:
             TypeError: If ``base`` is not a base configuration, or an option has
                 the wrong type.
-            ValueError: If the feature is not a column of the dataset, an option
-                is out of range, or the constructor rejects ``options``.
+            ValueError: If the feature or a per-feature option names a column
+                that is not in the dataset, the feature is both cyclic and
+                categorical, ``categorical_smoothing`` names it while it is
+                numerical, an option is out of range, or the constructor
+                rejects ``options``.
         """
         if not isinstance(base, BaseConfiguration):
             raise TypeError(f"base must be a BaseConfiguration, got {type(base).__name__}")
         configuration = feature if isinstance(feature, FeatureConfiguration) else None
         name = configuration.study_feature if configuration is not None else str(feature)
-        periods = resolve_cyclic_features(
-            {name: cyclic_period} if cyclic_period is not None else None
+        categorical = set(normalize_features(categorical_features, allow_empty=True))
+        periods = resolve_cyclic_features(keys_as_names(cyclic_features))
+        smoothing, feature_smoothing = resolve_categorical_smoothing(
+            keys_as_names(categorical_smoothing)
         )
-        smoothing, _ = resolve_categorical_smoothing(categorical_smoothing)
-        shared, per_feature = resolve_localities(localities)
-        if per_feature:
-            raise TypeError("localities must map locality names to Locality objects")
+        shared, per_feature = resolve_localities(keys_as_names(localities))
+        columns = base.features()
+        check_feature_names("categorical_features", categorical, columns)
+        check_feature_names("cyclic_features", periods, columns)
+        check_feature_names("categorical_smoothing", feature_smoothing, columns)
+        check_feature_names("localities", per_feature, columns)
+        if name in periods and name in categorical:
+            raise ValueError(f"feature(s) {[name]} cannot be both cyclic and categorical")
         context = default_context(
             base,
             name,
             configuration,
-            categorical=categorical,
+            categorical=True if name in categorical else None,
             period=periods.get(name),
-            smoothing=smoothing,
+            smoothing=feature_smoothing.get(name, smoothing),
             grid_size=validate_grid_size(grid_size),
             kernel=kernel,
             bandwidth_factor=validate_bandwidth_factor(bandwidth_factor),
-            localities=shared,
+            localities={**shared, **per_feature.get(name, {})},
         )
+        if name in feature_smoothing and feature_kind(context) is FeatureKind.NUMERICAL:
+            raise ValueError(
+                f"categorical_smoothing names the numerical feature(s) {[name]}; it applies "
+                "to categorical features (see categorical_features)"
+            )
         return cls(context, techniques, **options)
 
     def context(self) -> ExplanationContext:
@@ -282,7 +321,11 @@ class Canvas:
         PlotlyFigureBuilder.merge_cell(target, staging, row, col)
 
     def figure(
-        self, backend: str = "matplotlib", width: float | None = None, height: float | None = None
+        self,
+        *,
+        backend: str = "matplotlib",
+        width: float | None = None,
+        height: float | None = None,
     ) -> Any:
         """Draw the canvas on a new figure and return it.
 
@@ -308,9 +351,11 @@ class Canvas:
     def save(
         self,
         path: str | os.PathLike[str],
+        *,
         backend: str = "matplotlib",
         width: float | None = None,
         height: float | None = None,
+        **kwargs: Any,
     ) -> None:
         """Draw the canvas on a new figure and write it to a file.
 
@@ -320,18 +365,21 @@ class Canvas:
             backend: ``"matplotlib"`` or ``"plotly"``.
             width: Figure width in inches.
             height: Figure height in inches.
+            **kwargs: Backend export options (e.g. ``dpi=300`` on matplotlib,
+                ``scale=2`` for a plotly image).
 
         Raises:
             ValueError: If ``backend`` is not supported or cannot write the
                 format of ``path``.
         """
         grid = self._build(backend, width, height)
-        grid.save(path)
+        grid.save(path, **kwargs)
         grid.figure_panel().close()
 
     def to_bytes(
         self,
         format: str = "png",
+        *,
         backend: str = "matplotlib",
         width: float | None = None,
         height: float | None = None,
@@ -361,7 +409,11 @@ class Canvas:
         return data
 
     def show(
-        self, backend: str = "matplotlib", width: float | None = None, height: float | None = None
+        self,
+        *,
+        backend: str = "matplotlib",
+        width: float | None = None,
+        height: float | None = None,
     ) -> None:
         """Draw the canvas on a new figure and display it.
 

@@ -146,7 +146,7 @@ def _run_fold(
     )
     virtual_rows = _numeric_array(virtual_dataframe)
     mean_baseline = _compute_mean_baseline(fold_base_configuration, class_names)
-    train_predictions = fold_base_configuration.get_real_predictions()
+    train_predictions = fold_base_configuration.real_predictions()
     normalization = _normalized_training_rows(_numeric_array(fold_base_configuration.dataset))
     study_features = [feature.study_feature for feature in configuration.feature_configurations]
 
@@ -409,7 +409,7 @@ def _compute_mean_baseline(
     class_names: list[str],
 ) -> ndarray | float:
     """Return the mean training prediction as a fold-level baseline value."""
-    predictions = base_configuration.get_real_predictions()
+    predictions = base_configuration.real_predictions()
     mean_values = np.asarray(
         [float(np.mean(predictions[class_name])) for class_name in class_names],
         dtype=float,

@@ -72,7 +72,7 @@ def test_application_code_of_an_upload_with_samples(
     assert "ClassificationBaseConfiguration(" in code
     assert 'class_selector="1"' in code
     assert 'backend="plotly"' in code
-    assert 'plot.to_bytes("html")' in code
+    assert 'plot.to_bytes("html", backend="plotly")' in code
     assert "import numpy as np" in code
 
 

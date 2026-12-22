@@ -13,13 +13,17 @@ from fgx.coring.configuring.localiting.LocalityConfiguration import KernelFactor
 from fgx.explaining._shared import (
     BACKENDS,
     BAND_MODES,
+    check_feature_names,
+    dataset_columns,
     default_context,
+    feature_kind,
     keys_as_names,
     normalize_features,
     resolve_categorical_smoothing,
     resolve_cyclic_features,
     resolve_index,
     resolve_localities,
+    study_feature,
     validate_bandwidth_factor,
     validate_choice,
     validate_class_selector,
@@ -46,6 +50,7 @@ from fgx.explaining.gridding._shared import (
 )
 from fgx.explaining.layering import DistributionLayer, Layer, LayerRegistry
 from fgx.explaining.layering.DistributionLayer import RELIABILITY_UNITS
+from fgx.explaining.summarizing import FeatureKind
 from fgx.mathing.localiting import Locality
 from fgx.mathing.localiting.kerneling import NormalizedGaussianKernel
 from fgx.utilizing.structuring import GenericRegistry
@@ -112,12 +117,15 @@ class ExplanationGridPlot:
         self,
         contexts: ContextSource,
         techniques: TechniqueRows | None = None,
+        *,
         rows: str = "technique",
         cols: str = "feature",
         distribution: bool = True,
         distribution_pdf: bool = False,
         distribution_reliability: bool = False,
-        distribution_shared_y: bool = False,
+        distribution_relative: bool = True,
+        distribution_fade_outside: bool = True,
+        distribution_shared_y: bool = True,
         top_space_factor: float = 0.05,
         rug_size: float = 20.0,
         feature_bins: dict[str, Any] | None = None,
@@ -125,14 +133,12 @@ class ExplanationGridPlot:
         width: float | None = None,
         height: float | None = None,
         class_selector: str | int | None = None,
-        backend: str = "matplotlib",
         band_mode: str = "std",
         registry: GenericRegistry[Layer] | None = None,
         axis_font_size: float | None = None,
         legend_font_size: float | None = None,
         axis_labels: Mapping[str, str] | None = None,
         feature_ticks: Mapping[str, Mapping[float, str]] | None = None,
-        *,
         panel_labels: bool | Sequence[str] = False,
         column_titles: Sequence[str] | None = None,
         title_font_size: float | None = None,
@@ -169,27 +175,40 @@ class ExplanationGridPlot:
                 ``K_{x_S} = sum_i K(x_S, x_S^(i))`` (paper Eq. (7)) on the
                 distribution row of a numerical feature, in the units chosen by
                 ``reliability_units``.
+            distribution_relative: Divide each distribution cell by its tallest
+                bar or line, so it spans ``0`` to ``1`` (default). Bars of
+                different features (densities per degree, per month...) then
+                compare on one shared axis. ``False`` draws absolute counts or
+                densities: use it when every column shows the same feature
+                (e.g. ``cols="dataset"``) to compare their sizes.
+            distribution_fade_outside: Draw the parts of the bars outside the
+                feature values (before the first or after the last one, where
+                no curve is computed) faded and with a dashed border (default).
+                ``False`` draws every bar alike.
             distribution_shared_y: Give every distribution cell the same y range
-                (scaled to the tallest bar across all columns). Only meaningful
-                when the columns share a feature (e.g. ``cols="dataset"``); leave
-                off when columns are different features.
+                (scaled to the tallest bar across all columns), so every column
+                reads on the axis of the first one (default). ``False`` scales
+                each cell to its own bars.
             top_space_factor: Headroom above the tallest distribution bar; the
                 tallest bar occupies ``1 - top_space_factor`` of the cell height
                 (``0.05`` -> 95%).
             rug_size: Marker size (points^2) of the per-instance rug ticks in the
                 distribution row.
-            feature_bins: Optional per-feature histogram bin spec (int or edges);
-                numerical features default to the marginal Silverman bins.
+            feature_bins: Optional per-feature histogram bin spec (int or edges)
+                of numerical features; the others default to the marginal
+                bins (one per integer of an integer feature, Silverman bins
+                otherwise). It may name columns the grid does not study.
             shared_y: Share the y axis across cells of the same main row;
                 ``"all"`` gives every main cell one y range, so the rows read
                 on the same scale. The distribution row keeps its own.
             width: Optional overall figure width in inches.
             height: Optional overall figure height in inches.
             class_selector: Class to plot for classification (a class name or
-                its position); first class by default. The row label of a
+                its position). By default the second class of a binary
+                classifier (its positive class), the first class otherwise.
+                The row label of a
                 row that draws one class names it, e.g. ``"PDP: P(yes)"``,
                 unless ``axis_labels`` gives that row's text.
-            backend: ``"matplotlib"`` or ``"plotly"``.
             band_mode: Band mode (``"std"`` or ``"minmax"``) of the band layers,
                 unless their own params set ``mode``.
             registry: Layer registry of the technique names; the built-in
@@ -252,12 +271,16 @@ class ExplanationGridPlot:
                 legend cell, class selector or technique params has the wrong
                 type.
             ValueError: If a font size is not positive, a text has an unclosed
-                text-font command, ``backend`` / ``band_mode`` / ``rows`` /
+                text-font command, ``band_mode`` / ``rows`` /
                 ``cols`` / ``reliability_units`` is not supported, ``contexts``
                 or ``techniques`` is empty, a context does not study exactly one
                 feature, a dataset explains a feature twice, the datasets
                 explain different features, a technique or technique param is
-                unknown, or the panel labels, column titles or legend cell do
+                unknown, a technique cannot draw a cell (see
+                :meth:`~fgx.explaining.layering.Layer.check`: a missing
+                locality, a class technique on a regression...),
+                ``feature_bins`` names a column of no dataset or a categorical
+                feature, or the panel labels, column titles or legend cell do
                 not match the grid.
         """
         validate_font_size("axis_font_size", axis_font_size)
@@ -271,7 +294,7 @@ class ExplanationGridPlot:
         self._panel_label_font_size = panel_label_font_size
         self._axis_labels = resolve_axis_labels(keys_as_names(axis_labels))
         self._feature_ticks = resolve_feature_ticks(keys_as_names(feature_ticks))
-        self._backend = validate_choice("backend", backend, BACKENDS)
+        self._backend = "matplotlib"
         self._band_mode = validate_choice("band_mode", band_mode, BAND_MODES)
         self._rows_kind = validate_choice("rows", rows, DIMENSION_KINDS)
         self._cols_kind = validate_choice("cols", cols, DIMENSION_KINDS)
@@ -284,15 +307,15 @@ class ExplanationGridPlot:
         self._technique_rows = technique_rows(
             techniques if techniques is not None else _DEFAULT_TECHNIQUES
         )
-        self._technique_labels = [
-            " + ".join(label for label, _ in resolve_layers(row, self._registry))
-            for row in self._technique_rows
-        ]
+        resolved_rows = [resolve_layers(row, self._registry) for row in self._technique_rows]
+        self._technique_labels = [" + ".join(label for label, _ in row) for row in resolved_rows]
         self._contexts, self._features = normalize_contexts(contexts)
         self._dataset_labels = list(self._contexts.keys())
         self._distribution = distribution
         self._distribution_pdf = distribution_pdf
         self._distribution_reliability = distribution_reliability
+        self._distribution_relative = distribution_relative
+        self._distribution_fade_outside = distribution_fade_outside
         self._distribution_shared_y = distribution_shared_y
         self._top_space_factor = top_space_factor
         self._rug_size = rug_size
@@ -307,6 +330,7 @@ class ExplanationGridPlot:
         self._column_titles = self._resolve_column_titles(resolve_column_titles(column_titles))
         self._legend_cell = self._resolve_legend_cell(resolve_legend_cell(legend_cell))
         self._panel: PanelGrid | None = None
+        self._check_cells([[layer for _, layer in row] for row in resolved_rows])
 
     @classmethod
     def from_default(
@@ -317,7 +341,7 @@ class ExplanationGridPlot:
         categorical_features: str | int | Sequence[str | int] | None = None,
         cyclic_features: Mapping[str, float] | None = None,
         categorical_smoothing: float | Mapping[str, float] | None = None,
-        grid_size: int = 100,
+        grid_size: int | None = None,
         kernel: KernelFactory = NormalizedGaussianKernel,
         bandwidth_factor: float = 1.0,
         localities: Mapping[str, Locality | Mapping[str, Locality]] | None = None,
@@ -331,8 +355,9 @@ class ExplanationGridPlot:
         - the feature configuration: the one given in ``features``, or the
           default one, the observed categories for a categorical feature
           (``categorical_features``, or a string / object / ``category`` /
-          boolean column) and ``grid_size`` evenly spaced values over the
-          observed range for a numerical one;
+          boolean column) and, for a numerical one, every integer of an
+          integer feature with at most ``25`` values or ``grid_size`` evenly
+          spaced values over the observed range;
         - the localities: the three defaults of
           :func:`~fgx.coring.configuring.localiting.default_localities`, with
           ``kernel``, ``bandwidth_factor``, the period of ``cyclic_features`` and
@@ -364,7 +389,9 @@ class ExplanationGridPlot:
                 l-PDP / l-ICE of the feature and the ``l-PDP-class`` violins
                 (which are weighted by default, as in the paper).
             grid_size: Number of evenly spaced grid values of a numerical
-                feature given by name.
+                feature given by name; ``None`` (default) uses every integer of
+                an integer feature with at most ``25`` values, and ``100``
+                values otherwise.
             kernel: Kernel of the l-PDP ``"kernel"`` locality of the numerical
                 features: a kernel class such as
                 :class:`~fgx.mathing.localiting.kerneling.EpanechnikovKernel`
@@ -398,7 +425,10 @@ class ExplanationGridPlot:
                 them, or a feature, period, smoothing or locality has the wrong
                 type.
             ValueError: If ``features`` or ``base`` is empty, a feature is not
-                a column of a dataset, a feature is both cyclic and categorical,
+                a column of a dataset, ``categorical_features``,
+                ``cyclic_features``, ``categorical_smoothing`` or ``localities``
+                names a column of no dataset, ``categorical_smoothing`` names a
+                numerical feature, a feature is both cyclic and categorical,
                 ``grid_size`` is below 2, ``bandwidth_factor``, a period or a
                 smoothing is out of range, a locality is not one-dimensional, or
                 the constructor rejects ``options``.
@@ -414,6 +444,11 @@ class ExplanationGridPlot:
         shared_localities, feature_localities = resolve_localities(keys_as_names(localities))
         grid_size = validate_grid_size(grid_size)
         bandwidth_factor = validate_bandwidth_factor(bandwidth_factor)
+        columns = dataset_columns(bases.values())
+        check_feature_names("categorical_features", categorical, columns)
+        check_feature_names("cyclic_features", periods, columns)
+        check_feature_names("categorical_smoothing", feature_smoothing, columns)
+        check_feature_names("localities", feature_localities, columns)
         both = sorted(set(periods) & categorical)
         if both:
             raise ValueError(f"feature(s) {both} cannot be both cyclic and categorical")
@@ -441,6 +476,7 @@ class ExplanationGridPlot:
                 )
                 for name, given in entries
             ]
+        _check_smoothing_features(feature_smoothing, contexts)
         if list(contexts) == [DEFAULT_DATASET_LABEL] and not isinstance(base, Mapping):
             return cls(contexts[DEFAULT_DATASET_LABEL], **options)
         return cls(contexts, **options)
@@ -449,12 +485,19 @@ class ExplanationGridPlot:
     # Public API
     # ------------------------------------------------------------------
 
-    def render(self) -> ExplanationGridPlot:
+    def render(self, backend: str | None = None) -> ExplanationGridPlot:
         """Build the figure and draw every cell.
 
-        On the plotly backend the cells are merged into the final figure here,
-        so later changes to the cell panels of :meth:`panel` do not reach it;
-        change :attr:`figure` instead.
+        The grid keeps the figure, so :meth:`figure`, :meth:`save`,
+        :meth:`to_bytes` and :meth:`show` reuse it while they ask for the same
+        backend; a figure drawn before on the matplotlib backend is closed. On
+        the plotly backend the cells are merged into the final figure here, so
+        later changes to the cell panels of :meth:`panel` do not reach it;
+        change :meth:`figure` instead.
+
+        Args:
+            backend: ``"matplotlib"`` or ``"plotly"``; ``None`` keeps the
+                backend of the figure drawn before (matplotlib at first).
 
         Returns:
             ``self``.
@@ -465,9 +508,15 @@ class ExplanationGridPlot:
                 configuration (e.g. a categorical feature in ``cyclic_features``,
                 or a smoothing above ``(gamma - 1) / gamma``), or
                 ``reliability_units="count"`` draws the line of a numerical
-                feature whose ``"kernel"`` locality is not a kernel.
+                feature whose ``"kernel"`` locality is not a kernel, or
+                ``backend`` is not supported.
             ImportError: If the plotly backend is selected without plotly.
         """
+        if backend is not None:
+            backend = validate_choice("backend", backend, BACKENDS)
+        if self._panel is not None:
+            self.close()
+        self._backend = backend or self._backend
         binding = self._binding()
         self._validate_class_selector()
         grid = self._builder().build(self._grid_shape(binding))
@@ -485,14 +534,24 @@ class ExplanationGridPlot:
         self._panel = grid
         return self
 
-    def panel(self) -> PanelGrid:
+    def panel(self, backend: str | None = None) -> PanelGrid:
         """Return the built grid of panels, rendering first if needed.
+
+        Args:
+            backend: ``"matplotlib"`` or ``"plotly"``; ``None`` keeps the
+                backend of the figure drawn before (matplotlib at first). A
+                figure of another backend is drawn again.
 
         Returns:
             The grid of cell panels.
+
+        Raises:
+            ValueError: If ``backend`` is not supported.
         """
-        if self._panel is None:
-            self.render()
+        if backend is not None:
+            backend = validate_choice("backend", backend, BACKENDS)
+        if self._panel is None or (backend is not None and backend != self._backend):
+            self.render(backend)
         assert self._panel is not None
         return self._panel
 
@@ -517,31 +576,52 @@ class ExplanationGridPlot:
         )
         return self._canvas(coordinate)
 
-    @property
-    def figure(self) -> Any:
+    def figure(self, backend: str | None = None) -> Any:
         """Return the backend figure, rendering first if needed.
+
+        Args:
+            backend: ``"matplotlib"`` or ``"plotly"``; ``None`` keeps the
+                backend of the figure drawn before (matplotlib at first).
 
         Returns:
             The ``matplotlib.figure.Figure`` or the ``plotly.graph_objects.Figure``.
-        """
-        return self.panel().figure_panel().backend_figure()
 
-    def save(self, path: str | os.PathLike[str]) -> None:
+        Raises:
+            ValueError: If ``backend`` is not supported.
+            ImportError: If the plotly backend is chosen without plotly.
+        """
+        return self.panel(backend).figure_panel().backend_figure()
+
+    def save(
+        self, path: str | os.PathLike[str], *, backend: str | None = None, **kwargs: Any
+    ) -> None:
         """Render (if needed) and write the figure to a file.
 
         Args:
             path: Destination file path; its suffix selects the format (e.g.
                 ``.png``, ``.svg``, ``.pdf``; ``.html`` / ``.json`` on plotly).
-        """
-        self.panel().save(path)
+            backend: ``"matplotlib"`` or ``"plotly"``; ``None`` keeps the
+                backend of the figure drawn before (matplotlib at first).
+            **kwargs: Backend export options (e.g. ``dpi=300`` on matplotlib,
+                ``scale=2`` for a plotly image).
 
-    def to_bytes(self, format: str = "png", **kwargs: Any) -> bytes:
+        Raises:
+            ValueError: If ``backend`` is not supported or cannot write the
+                format of ``path``.
+            ImportError: If the plotly backend is chosen without plotly, or a
+                plotly image format without kaleido.
+        """
+        self.panel(backend).save(path, **kwargs)
+
+    def to_bytes(self, format: str = "png", *, backend: str | None = None, **kwargs: Any) -> bytes:
         """Render (if needed) and encode the figure in memory.
 
         Args:
             format: ``"png"`` (default), ``"svg"``, ``"pdf"``, ``"jpg"``, ... on
                 matplotlib; ``"html"``, ``"json"`` or an image format (which
                 needs kaleido) on plotly. Case-insensitive.
+            backend: ``"matplotlib"`` or ``"plotly"``; ``None`` keeps the
+                backend of the figure drawn before (matplotlib at first).
             **kwargs: Backend export options (e.g. ``dpi`` on matplotlib,
                 ``include_plotlyjs="cdn"`` on plotly).
 
@@ -549,14 +629,20 @@ class ExplanationGridPlot:
             The encoded figure.
 
         Raises:
-            ValueError: If the backend cannot write ``format``.
+            ValueError: If ``backend`` is not supported or cannot write
+                ``format``.
             ImportError: If a plotly image format is requested without kaleido.
         """
-        return self.panel().to_bytes(format, **kwargs)
+        return self.panel(backend).to_bytes(format, **kwargs)
 
-    def show(self) -> None:
-        """Render (if needed) and display the figure."""
-        self.panel().show()
+    def show(self, backend: str | None = None) -> None:
+        """Render (if needed) and display the figure.
+
+        Args:
+            backend: ``"matplotlib"`` or ``"plotly"``; ``None`` keeps the
+                backend of the figure drawn before (matplotlib at first).
+        """
+        self.panel(backend).show()
 
     def close(self) -> None:
         """Close the matplotlib figure, freeing its memory.
@@ -649,21 +735,60 @@ class ExplanationGridPlot:
 
     def _distribution_canvas(self, coordinate: Coordinate) -> Canvas:
         """Return the canvas of the distribution cell of a column."""
-        layer = DistributionLayer(
+        return Canvas(
+            self._context(coordinate.dataset, coordinate.feature),
+            self._distribution_layer(coordinate.feature),
+            class_selector=self._class_selector,
+        )
+
+    def _distribution_layer(self, feature: str) -> DistributionLayer:
+        """Return the layer of the distribution cell of ``feature``."""
+        return DistributionLayer(
             params={
                 "pdf": self._distribution_pdf,
-                "bins": self._feature_bins.get(coordinate.feature),
+                "bins": self._feature_bins.get(feature),
                 "top_space_factor": self._top_space_factor,
                 "rug_size": self._rug_size,
                 "reliability": self._distribution_reliability,
+                "relative": self._distribution_relative,
+                "fade_outside": self._distribution_fade_outside,
                 "reliability_units": self._reliability_units,
             }
         )
-        return Canvas(
-            self._context(coordinate.dataset, coordinate.feature),
-            layer,
-            class_selector=self._class_selector,
+
+    def _check_cells(self, rows: list[list[Layer]]) -> None:
+        """Check that every layer can draw the context of every cell.
+
+        It runs :meth:`Layer.check` on every context with every row of layers
+        and the distribution layer, and checks ``feature_bins``, so a mismatch
+        shows when the grid is built. The model is not called.
+
+        Raises:
+            ValueError: If a layer cannot draw a context, or ``feature_bins``
+                names a column of no dataset or a categorical feature.
+        """
+        columns = dataset_columns(
+            context.configuration.base_configuration
+            for contexts in self._contexts.values()
+            for context in contexts.values()
         )
+        check_feature_names("feature_bins", self._feature_bins, columns)
+        for label in self._dataset_labels:
+            for feature in self._features:
+                context = self._context(label, feature)
+                for layers in rows:
+                    for layer in layers:
+                        layer.check(context)
+                if self._distribution:
+                    self._distribution_layer(feature).check(context)
+                if (
+                    feature in self._feature_bins
+                    and feature_kind(context) is FeatureKind.CATEGORICAL
+                ):
+                    raise ValueError(
+                        "feature_bins applies to numerical features, "
+                        f"but {feature!r} is categorical"
+                    )
 
     def _grid_shape(self, binding: Binding) -> GridShape:
         """Return the grid description: sizes, sharing and axis labels."""
@@ -772,6 +897,26 @@ class ExplanationGridPlot:
     def _context(self, dataset_label: str, feature: str) -> ExplanationContext:
         """Return the context that explains ``feature`` in a dataset."""
         return self._contexts[dataset_label][feature]
+
+
+def _check_smoothing_features(
+    feature_smoothing: Mapping[str, float], contexts: Mapping[str, list[ExplanationContext]]
+) -> None:
+    """Raise an error when ``categorical_smoothing`` names a studied numerical feature."""
+    numerical = sorted(
+        {
+            study_feature(context)
+            for dataset_contexts in contexts.values()
+            for context in dataset_contexts
+            if study_feature(context) in feature_smoothing
+            and feature_kind(context) is FeatureKind.NUMERICAL
+        }
+    )
+    if numerical:
+        raise ValueError(
+            f"categorical_smoothing names the numerical feature(s) {numerical}; it applies "
+            "to categorical features (see categorical_features)"
+        )
 
 
 def _normalize_bases(

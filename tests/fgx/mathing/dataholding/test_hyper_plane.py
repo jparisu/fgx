@@ -279,3 +279,52 @@ def test_reduce_raises_on_unsupported_statistic() -> None:
     hs = HyperPlane(g, np.ones((3, 4)))
     with pytest.raises(ValueError):
         hs.reduce("x", "variance")
+
+
+# ---------------------------------------------------------------------------
+# values and NumPy conversion
+# ---------------------------------------------------------------------------
+
+
+def _plane(values: np.ndarray) -> HyperPlane:
+    return HyperPlane(Grid({"a": np.arange(2.0), "b": np.arange(3.0)}), values)
+
+
+def test_values_returns_the_array_in_grid_order() -> None:
+    values = np.arange(6.0).reshape(2, 3)
+
+    np.testing.assert_array_equal(_plane(values).values(), values)
+
+
+def test_values_keeps_object_cells() -> None:
+    cells = np.empty((2, 3), dtype=object)
+    cells[...] = None
+    cells[1, 2] = {"yes": 0.4}
+
+    assert _plane(cells).values()[1, 2] == {"yes": 0.4}
+
+
+def test_values_is_a_read_only_view_edge_case() -> None:
+    plane = _plane(np.zeros((2, 3)))
+
+    with pytest.raises(ValueError, match="read-only"):
+        plane.values()[0, 0] = 1.0
+    copy = plane.values().copy()
+    copy[0, 0] = 1.0
+    assert plane.get(0, 0) == 0.0
+
+
+def test_asarray_gives_the_values_with_a_dtype() -> None:
+    plane = _plane(np.arange(6.0).reshape(2, 3))
+
+    np.testing.assert_array_equal(np.asarray(plane), plane.values())
+    assert np.asarray(plane, dtype=int).dtype == np.int_
+
+
+def test_array_copy_is_independent() -> None:
+    plane = _plane(np.zeros((2, 3)))
+
+    copy = np.array(plane, copy=True)
+    copy[0, 0] = 5.0
+
+    assert plane.get(0, 0) == 0.0

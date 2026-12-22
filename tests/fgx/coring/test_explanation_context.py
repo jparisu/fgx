@@ -88,7 +88,7 @@ def test_predictions_share_the_configuration_grid() -> None:
 
     predictions = context.predictions()
 
-    assert predictions.grid() is context.configuration.get_grid()
+    assert predictions.grid() is context.configuration.grid()
     assert predictions[1, 0] == {"target": 2.0}
 
 
@@ -128,7 +128,7 @@ def test_predictions_propagate_model_shape_errors() -> None:
 def test_weights_match_pairwise_localities_on_studied_features(name: str) -> None:
     dataset = _rng_dataset(25).assign(label="text")
     context = _context(
-        dataset, [NumericalFeatureConfiguration.from_default(dataset, "a", n_points=40)]
+        dataset, [NumericalFeatureConfiguration.from_default(dataset, "a", grid_size=40)]
     )
     locality = context.configuration.locality(name).locality
     grid_points = context.configuration.grid_points().reshape(-1, 1)
@@ -158,7 +158,7 @@ def test_weights_of_two_features_match_the_pairwise_loop_and_are_cached() -> Non
     weights = context.weights("kernel")
 
     assert weights.shape() == (4, 3, 30)
-    assert weights.grid() is context.configuration.get_grid()
+    assert weights.grid() is context.configuration.grid()
     assert context.weights("kernel") is weights
     for i in range(4):
         for j in range(3):

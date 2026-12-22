@@ -46,11 +46,12 @@ RELIABILITY_UNITS = ("auto", "count", "relative")
 class DistributionLayer(Layer):
     """Draw the distribution of the study feature: a histogram, a rug and optional lines.
 
-    A numerical feature gets a histogram (the Silverman bins of the marginal
-    locality by default) and a rug of one tick per instance; a categorical one
-    gets one bar per category at positions ``0 .. gamma - 1``.
+    A numerical feature gets a histogram (by default the bins of the marginal
+    locality: one per integer of an integer feature, Silverman bins otherwise)
+    and a rug of one tick per instance; a categorical one gets one bar per
+    category at positions ``0 .. gamma - 1``.
 
-    ``pdf`` overlays a density line over the studied grid. It uses the layer's
+    ``pdf`` overlays a density line at the feature values. It uses the layer's
     locality when that is a kernel (the l-PDP kernel by default, a cyclic one
     included), and a Gaussian KDE with the Silverman bandwidth otherwise; the
     bars become densities.
@@ -63,6 +64,14 @@ class DistributionLayer(Layer):
     ``K / N``. With ``"relative"`` units the values are ``K / max K`` and the
     line's peak is drawn at the height of the tallest bar. ``"auto"`` is
     ``"count"`` when the locality is a kernel and ``"relative"`` otherwise.
+
+    ``relative`` divides the bars and the lines by the tallest of them, so the
+    cell spans ``0`` to ``1`` and cells of different features compare on one
+    axis; the bars and lines keep their proportions.
+
+    ``fade_outside`` draws the parts of the bars of a numerical feature that lie
+    outside the feature values (before the first or after the last one, where no
+    curve is computed) faded, with ``outside_alpha``, and with a dashed border.
     """
 
     def __init__(self, locality: str = "kernel", params: Mapping[str, Any] | None = None) -> None:
@@ -89,7 +98,9 @@ class DistributionLayer(Layer):
             ``rug_color``, ``rug_size``), the density line (``pdf``,
             ``pdf_color``, ``pdf_fill``, ``pdf_fill_alpha``), the K line
             (``reliability``, ``reliability_units``, ``reliability_color``,
-            ``reliability_fill``, ``reliability_fill_alpha``) and
+            ``reliability_fill``, ``reliability_fill_alpha``), ``relative``
+            (divide everything by the tallest drawing), ``fade_outside`` and
+            ``outside_alpha`` (the bar parts outside the feature values) and
             ``top_space_factor`` (headroom above the tallest bar).
         """
         return {
@@ -111,9 +122,34 @@ class DistributionLayer(Layer):
             "reliability_color": "darkgreen",
             "reliability_fill": True,  # shade the area under the K line
             "reliability_fill_alpha": 0.3,
+            "relative": False,
+            "fade_outside": True,
+            "outside_alpha": 0.35,  # opacity of the bar parts outside the feature values
             # The tallest bar occupies (1 - top_space_factor) of the height.
             "top_space_factor": 0.05,
         }
+
+    def check(self, context: ExplanationContext) -> None:
+        """Raise an error when the layer cannot draw ``context``.
+
+        The bars, the rug and the density line need nothing but the data. The
+        K line of a numerical feature needs the layer's locality, and a kernel
+        for ``reliability_units="count"``.
+
+        Args:
+            context: An explanation context studying one feature.
+
+        Raises:
+            ValueError: If ``reliability_units`` is not supported, or the K line
+                is drawn while the context has no locality of the layer's name
+                or, with ``"count"``, the locality is not a kernel.
+        """
+        style = self.style()
+        units = validate_choice("reliability_units", style["reliability_units"], RELIABILITY_UNITS)
+        if not style["reliability"] or feature_kind(context) is not FeatureKind.NUMERICAL:
+            return
+        super().check(context)
+        self._resolve_units(context, units)
 
     def draw(
         self,
@@ -141,7 +177,7 @@ class DistributionLayer(Layer):
         numerical = kind is FeatureKind.NUMERICAL
         if numerical:
             numeric = np.asarray(column, dtype=float)
-            bins = style["bins"] if style["bins"] is not None else _silverman_bins(numeric)
+            bins = style["bins"] if style["bins"] is not None else _default_bins(numeric)
         else:
             order = categories(context)
             positions = category_positions(column, order)
@@ -154,20 +190,39 @@ class DistributionLayer(Layer):
             heights = raw_counts / (total * np.diff(bin_edges))  # matches density=True bars
         else:
             heights = raw_counts.astype(float)
-        data_max = finite_max(heights)
-        panel.draw(
-            Histogram(
-                list(numeric),
-                bins,
-                HistogramParameter(
-                    color=Color.from_name(style["color"]),
-                    edge_color=Color.from_name(style["edge_color"]),
-                    density=pdf or None,
-                ),
+        pdf_line = self._pdf_line(context, numeric) if pdf else None
+        reliability_line = None
+        if style["reliability"] and numerical:
+            reliability_line = self._reliability_line(
+                context, units, heights, bin_edges, total if pdf else None, class_selector
             )
-        )
-        if pdf:
-            data_max = max(data_max, self._draw_pdf(context, numeric, style, panel))
+        lines = [line for line in (pdf_line, reliability_line) if line is not None]
+        peak = max([finite_max(heights), *(finite_max(y) for _, y in lines)])
+        relative = bool(style["relative"]) and peak > 0.0
+        scale = 1.0 / peak if relative else 1.0
+        studied = None
+        if numerical and style["fade_outside"]:
+            grid = np.asarray(feature_configuration(context).feature_values, dtype=float)
+            if bin_edges[0] < grid.min() or bin_edges[-1] > grid.max():
+                studied = (float(grid.min()), float(grid.max()))
+        if relative or studied is not None:
+            self._draw_bars(panel, bin_edges, heights * scale, studied, style)
+        else:
+            bar_style = HistogramParameter(
+                color=Color.from_name(style["color"]),
+                edge_color=Color.from_name(style["edge_color"]),
+                density=pdf or None,
+            )
+            panel.draw(Histogram(list(numeric), bins, bar_style))
+        if pdf_line is not None:
+            _draw_filled_line(
+                pdf_line[0],
+                pdf_line[1] * scale,
+                Color.from_name(style["pdf_color"]),
+                style["pdf_fill"],
+                float(style["pdf_fill_alpha"]),
+                panel,
+            )
         if style["rug"] and numerical:
             panel.draw(
                 Rug(
@@ -180,43 +235,58 @@ class DistributionLayer(Layer):
                     ),
                 )
             )
-        if style["reliability"] and numerical:
-            rel_x, rel_y = self._reliability_line(
-                context, units, heights, bin_edges, total if pdf else None, class_selector
-            )
-            data_max = max(data_max, finite_max(rel_y))
+        if reliability_line is not None:
+            rel_x, rel_y = reliability_line
             _draw_filled_line(
                 rel_x,
-                rel_y,
+                rel_y * scale,
                 Color.from_name(style["reliability_color"]),
                 style["reliability_fill"],
                 float(style["reliability_fill_alpha"]),
                 panel,
                 linewidth=2.0,
             )
-        panel.add_headroom(float(style["top_space_factor"]), data_max)
+        panel.add_headroom(float(style["top_space_factor"]), peak * scale)
 
-    def _draw_pdf(
+    def _draw_bars(
         self,
-        context: ExplanationContext,
-        numeric: np.ndarray,
-        style: dict[str, Any],
         panel: Panel,
-    ) -> float:
-        """Draw the density line over the studied grid and return its peak."""
+        edges: np.ndarray,
+        heights: np.ndarray,
+        studied: tuple[float, float] | None,
+        style: dict[str, Any],
+    ) -> None:
+        """Draw bars of the given edges and heights, fading the parts outside ``studied``."""
+        color = Color.from_name(style["color"])
+        edge_color = Color.from_name(style["edge_color"])
+        plain = HistogramParameter(color=color, edge_color=edge_color)
+        if studied is None:
+            panel.draw(_bars(edges, heights, plain))
+            return
+        lo, hi = studied
+        inside = _clip_bars(edges, heights, lo, hi)
+        if inside is not None:
+            panel.draw(_bars(*inside, plain))
+        faded = HistogramParameter(
+            color=color.set_opacity(float(style["outside_alpha"])),
+            edge_color=edge_color,
+            linestyle="--",
+        )
+        for part in (
+            _clip_bars(edges, heights, -np.inf, lo),
+            _clip_bars(edges, heights, hi, np.inf),
+        ):
+            if part is not None:
+                panel.draw(_bars(*part, faded))
+
+    def _pdf_line(
+        self, context: ExplanationContext, numeric: np.ndarray
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """Return the density line ``(x, y)`` at the feature values."""
         grid = np.asarray(feature_configuration(context).feature_values, dtype=float)
         locality = kernel_locality(context, str(self._locality))
         kernel = locality.marginal(0) if isinstance(locality, DegeneratedKernel) else None
-        x, density = _kde_curve(numeric, float(grid.min()), float(grid.max()), kernel=kernel)
-        _draw_filled_line(
-            x,
-            density,
-            Color.from_name(style["pdf_color"]),
-            style["pdf_fill"],
-            float(style["pdf_fill_alpha"]),
-            panel,
-        )
-        return finite_max(density)
+        return grid, np.asarray(_kde_curve(numeric, grid, kernel=kernel), dtype=float)
 
     def _reliability_line(
         self,
@@ -288,22 +358,37 @@ def _draw_filled_line(
     panel.draw(Line(xs, ys, LineParameter(color=color, linewidth=linewidth)))
 
 
-def _silverman_bins(values: np.ndarray) -> list[float] | str:
-    """Return the Silverman bin edges of a numerical column, or ``"auto"`` when it has none."""
+def _bars(edges: np.ndarray, heights: np.ndarray, params: HistogramParameter) -> Histogram:
+    """Return a histogram with one bar of ``heights[i]`` from ``edges[i]`` to ``edges[i + 1]``."""
+    centres = (edges[:-1] + edges[1:]) / 2.0
+    return Histogram(list(centres), list(edges), params, weights=list(heights))
+
+
+def _clip_bars(
+    edges: np.ndarray, heights: np.ndarray, lo: float, hi: float
+) -> tuple[np.ndarray, np.ndarray] | None:
+    """Return the parts of the bars within ``[lo, hi]`` as ``(edges, heights)``, if any."""
+    clipped = np.clip(edges, lo, hi)
+    kept = np.flatnonzero(np.diff(clipped) > 0.0)
+    if kept.size == 0:
+        return None
+    return clipped[kept[0] : kept[-1] + 2], heights[kept[0] : kept[-1] + 1]
+
+
+def _default_bins(values: np.ndarray) -> list[float] | str:
+    """Return the default bin edges of a numerical column, or ``"auto"`` when it has none."""
     try:
-        return list(BinLimits.from_silverman_bins(values.reshape(-1, 1)).limits[0])
+        return list(BinLimits.from_default(values.reshape(-1, 1)).limits[0])
     except (ValueError, ZeroDivisionError, OverflowError):
         return "auto"
 
 
 def _kde_curve(
     data: np.ndarray,
-    lo: float,
-    hi: float,
-    n_points: int = 200,
+    points: np.ndarray,
     kernel: DegeneratedKernel | None = None,
-) -> tuple[list[float], list[float]]:
-    """Return a KDE density curve of ``data`` over ``[lo, hi]``.
+) -> list[float]:
+    """Return the KDE density of ``data`` at each of ``points`` (the feature values).
 
     The density is :meth:`KDEDistribution.pdfs` of ``data`` with ``kernel``, a
     one-dimensional :class:`DegeneratedKernel`. Without a kernel it uses a
@@ -313,9 +398,8 @@ def _kde_curve(
     samples = np.asarray(data, dtype=float).reshape(-1)
     if kernel is None:
         kernel = GaussianKernel(_default_bandwidth(samples))
-    grid = np.linspace(lo, hi, n_points)
-    density = KDEDistribution(samples.reshape(-1, 1), kernel).pdfs(grid)
-    return list(grid), list(density)
+    density = KDEDistribution(samples.reshape(-1, 1), kernel).pdfs(np.asarray(points, dtype=float))
+    return list(density)
 
 
 def _default_bandwidth(samples: np.ndarray) -> Bandwidth:

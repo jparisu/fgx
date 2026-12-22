@@ -308,7 +308,7 @@ def _render(context: ExplanationContext, locality: str, n_ridges: int) -> Matplo
             context.configuration.base_configuration,
             [
                 NumericalFeatureConfiguration.from_default(
-                    context.configuration.base_configuration.dataset, "x1", n_points=51
+                    context.configuration.base_configuration.dataset, "x1", grid_size=51
                 )
             ],
         )
@@ -394,7 +394,7 @@ def test_facade_from_default_builds_the_context_of_one_feature() -> None:
     calls: list[int] = []
     base = _gap_context(calls).configuration.base_configuration
     plot = FeatureDistributionSurfacePlot.from_default(base, "x2", technique="PDP")
-    assert plot._context.configuration.features_to_study() == ["x2"]
+    assert plot._context.configuration.study_features() == ["x2"]
     plot.render()
     plot.render()
     assert calls.count(60) == 1  # reference predictions are cached

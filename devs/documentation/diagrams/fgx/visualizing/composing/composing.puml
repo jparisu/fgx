@@ -29,7 +29,7 @@ package "fgx.visualizing.composing" {
         + distribution_cell(col) : Panel?
         + all_cells() / first_column()
         + figure_panel() : Panel
-        + save(path) / to_bytes() / show()
+        + save(path, **options) / to_bytes(format, **options) / show()
         + {abstract} share_distribution_y(factor)
         + {abstract} gather_legend(row, col)
         + {abstract} resize_legends(size)

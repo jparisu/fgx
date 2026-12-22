@@ -45,14 +45,14 @@ class ExplanationContext:
         """Return the grid-aligned model predictions.
 
         The model runs once, on the whole virtual dataset (see
-        :meth:`ExplanationConfiguration.get_grid_predictions`); later calls
+        :meth:`ExplanationConfiguration.grid_predictions`); later calls
         return the same hyperplane.
 
         Returns:
             The predictions ``f(x_S, x_C^(i))`` of every grid cell.
         """
         if self._predictions is None:
-            self._predictions = self.configuration.get_grid_predictions()
+            self._predictions = self.configuration.grid_predictions()
         return self._predictions
 
     def weights(self, locality: str) -> HyperPlane:
@@ -68,7 +68,7 @@ class ExplanationContext:
             locality: Name of a locality of the configuration.
 
         Returns:
-            Weights over :meth:`ExplanationConfiguration.get_grid` (the same
+            Weights over :meth:`ExplanationConfiguration.grid` (the same
             grid instance as :meth:`predictions`).
 
         Raises:
@@ -77,7 +77,7 @@ class ExplanationContext:
         """
         if locality not in self._weights:
             configured = self.configuration.locality(locality).locality
-            grid = self.configuration.get_grid()
+            grid = self.configuration.grid()
             references = self.configuration.reference_points()
             dimension = references.shape[1]
             if dimension == 0:

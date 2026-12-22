@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 
 from fgx.coring import ExplanationContext
+from fgx.coring.configuring import ExplanationConfiguration
 from fgx.explaining.layering import (
     BandLayer,
     ClassDensityLayer,
@@ -159,3 +160,37 @@ def test_registry_has_no_comparison_name() -> None:
     assert "all" not in LayerRegistry
     with pytest.raises(KeyError):
         LayerRegistry.get("all")
+
+
+# ---------------------------------------------------------------------------
+# Layer.check
+# ---------------------------------------------------------------------------
+
+
+def test_check_passes_when_the_context_has_the_locality(regression: ExplanationContext) -> None:
+    MeanLayer("kernel").check(regression)
+    IceLayer("uniform").check(regression)
+
+
+def test_check_passes_for_layers_without_locality(regression: ExplanationContext) -> None:
+    PointsLayer().check(regression)
+    _DiagonalLayer().check(regression)
+
+
+def test_check_accepts_a_custom_locality_name_edge_case(regression: ExplanationContext) -> None:
+    configuration = regression.configuration
+    localities = {"wide": configuration.locality("kernel")}
+    context = ExplanationContext(
+        ExplanationConfiguration(
+            configuration.base_configuration, configuration.feature_configurations, localities
+        )
+    )
+
+    MeanLayer("wide").check(context)
+    with pytest.raises(ValueError, match="'kernel' locality"):
+        MeanLayer("kernel").check(context)
+
+
+def test_check_rejects_a_missing_locality(regression: ExplanationContext) -> None:
+    with pytest.raises(ValueError, match=r"'gauss' locality.*\['uniform', 'marginal', 'kernel'\]"):
+        MeanLayer("gauss").check(regression)

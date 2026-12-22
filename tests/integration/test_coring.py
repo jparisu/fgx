@@ -102,7 +102,7 @@ def test_numerical_feature_with_string_complement_columns_through_a_pipeline() -
     dataset = _penguin_like_dataset()
     pipeline = _penguin_pipeline(dataset)
     base = ClassificationBaseConfiguration(pipeline.predict_proba, dataset)
-    configuration = NumericalFeatureConfiguration.from_default(dataset, "bill", n_points=25)
+    configuration = NumericalFeatureConfiguration.from_default(dataset, "bill", grid_size=25)
 
     context = ExplanationContext(ExplanationConfiguration(base, [configuration]))
 

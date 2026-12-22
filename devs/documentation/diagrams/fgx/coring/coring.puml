@@ -26,21 +26,21 @@ package "fgx.coring.configuring" {
     class ExplanationConfiguration {
         +locality_configurations : Mapping[str, LocalityConfiguration]
         +locality(name) : LocalityConfiguration
-        +features_to_study() : list[str]
+        +study_features() : list[str]
         +non_study_features() : list[str]
         +reference_points() : ndarray
         +grid_points() : ndarray
         +reference_dataframe() : DataFrame
         +virtual_dataframe() : DataFrame
-        +get_grid() : Grid
-        +get_grid_predictions() : HyperPlane
+        +grid() : Grid
+        +grid_predictions() : HyperPlane
     }
 
     abstract class BaseConfiguration {
         +features() : list[str]
         +classes() : list[str]
         +predict(X) : dict[str, ndarray]
-        +get_real_predictions() : dict[str, ndarray]
+        +real_predictions() : dict[str, ndarray]
     }
 
     class ClassificationBaseConfiguration
@@ -105,8 +105,8 @@ Locality <|-- ProductLocality
 ' Dependencies
 FGXplanation --> HyperPlane : predictions
 FGXplanation --> HyperPlane : weights
-ExplanationConfiguration --> Grid : get_grid()
-ExplanationConfiguration --> HyperPlane : get_grid_predictions()
+ExplanationConfiguration --> Grid : grid()
+ExplanationConfiguration --> HyperPlane : grid_predictions()
 
 default_localities ..> LocalityConfiguration : "uniform", "marginal", "kernel"
 LocalityConfiguration ..> FeatureConfiguration : reads the studied features

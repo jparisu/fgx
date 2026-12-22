@@ -70,7 +70,8 @@ class BandLayer(Layer):
         Args:
             context: An explanation context studying one feature.
             panel: The panel to draw on.
-            class_selector: Class of a classifier (the first class by default).
+            class_selector: Class of a classifier (by default the second of
+                two classes, the first otherwise).
 
         Raises:
             KeyError: If the context has no locality of the layer's name.

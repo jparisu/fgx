@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import warnings
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
@@ -23,7 +24,7 @@ from fgx.datasetting.modeling.ModelBuilder import ModelBuilder
 from fgx.mathing.randoming import RandomGenerator, resolve_rng
 
 _PROBLEM_TYPES = {"classification", "regression"}
-_ENCODINGS = ("onehot", "ordinal")
+_ENCODINGS = ("onehot", "ordinal", "native")
 
 
 class SklearnModelBuilder(ModelBuilder):
@@ -35,7 +36,9 @@ class SklearnModelBuilder(ModelBuilder):
     ``scale_numeric`` is set, the estimator is fitted inside a
     :class:`sklearn.pipeline.Pipeline` whose first step one-hot encodes the
     categorical columns (``handle_unknown="ignore"``) and optionally
-    standardizes the numeric ones. :meth:`model` returns that pipeline.
+    standardizes the numeric ones. :meth:`model` returns that pipeline. With
+    ``categorical_encoding="native"`` the categorical columns reach the
+    estimator as they are, named in its ``categorical_features``.
 
     Args:
         estimator: Unfitted scikit-learn estimator (or any object with
@@ -55,6 +58,10 @@ class SklearnModelBuilder(ModelBuilder):
         categorical_encoding: ``"onehot"`` (default): one 0/1 column per
             category. ``"ordinal"``: one integer code per category, ``0`` for
             the first, which suits tree models; unseen categories get ``-1``.
+            ``"native"``: no encoding; the estimator splits on the categories
+            itself, through its ``categorical_features`` parameter (the
+            scikit-learn trees and forests; their classifiers only for two
+            classes).
         category_order: Order of the categories of some columns, e.g.
             ``{"weather": ["GOOD", "MISTY", "BAD"]}``; it sets the ordinal
             codes (and the one-hot column order). Other columns use their
@@ -98,7 +105,8 @@ class SklearnModelBuilder(ModelBuilder):
         """Initialize the builder (see the class docstring).
 
         Raises:
-            ValueError: If ``search`` names a parameter ``estimator`` does not
+            ValueError: If ``categorical_encoding`` is unknown, ``category_order``
+                comes with ``"native"``, ``search`` names a parameter ``estimator`` does not
                 have or gives no value for one, or ``cv`` is below 2.
             TypeError: If ``search`` is given for an estimator without
                 ``get_params``, or ``rng`` is not a RandomGenerator, an
@@ -120,6 +128,11 @@ class SklearnModelBuilder(ModelBuilder):
         if categorical_encoding not in _ENCODINGS:
             raise ValueError(
                 f"categorical_encoding must be one of {_ENCODINGS}, got {categorical_encoding!r}"
+            )
+        if categorical_encoding == "native" and category_order:
+            raise ValueError(
+                "category_order sets the codes of the one-hot and ordinal encodings; "
+                "native categories have no order"
             )
         self._categorical_encoding = categorical_encoding
         self._category_order = {
@@ -183,7 +196,8 @@ class SklearnModelBuilder(ModelBuilder):
 
         Raises:
             ValueError: If the preset, the problem type, a hyperparameter or
-                ``categorical_encoding`` is unknown, or ``cv`` is below 2.
+                ``categorical_encoding`` is unknown, ``category_order`` is given
+                with ``"native"``, or ``cv`` is below 2.
             TypeError: If ``rng`` is not a RandomGenerator, an integer or
                 ``None``.
         """
@@ -228,8 +242,9 @@ class SklearnModelBuilder(ModelBuilder):
         Raises:
             ValueError: If ``problem_type`` is unknown or differs from the
                 preset's, the estimator lacks ``fit`` or the requested
-                prediction method, or ``scale_target`` is set for
-                classification.
+                prediction method, ``scale_target`` is set for
+                classification, or ``categorical_encoding="native"`` meets an
+                estimator without ``categorical_features``.
         """
         if problem_type not in _PROBLEM_TYPES:
             raise ValueError("problem_type must be 'classification' or 'regression'")
@@ -243,10 +258,17 @@ class SklearnModelBuilder(ModelBuilder):
             raise ValueError("scale_target is only available for regression")
 
         model = self._assemble(X)
-        if self._search:
-            model = self._fit_search(model, X, y, problem_type)
-        else:
-            model.fit(X, y)
+        with warnings.catch_warnings():
+            if self._categorical_encoding == "native":
+                # scikit-learn 1.10 forests with categorical_features fit their trees on
+                # arrays and warn that those have no feature names: nothing to act on.
+                warnings.filterwarnings(
+                    "ignore", message="X does not have valid feature names", category=UserWarning
+                )
+            if self._search:
+                model = self._fit_search(model, X, y, problem_type)
+            else:
+                model.fit(X, y)
         self._model = model
         self._resolved_method = self._resolve_method(model, problem_type)
         return self
@@ -327,6 +349,9 @@ class SklearnModelBuilder(ModelBuilder):
         model: Any = self._estimator
         if isinstance(X, DataFrame):
             categorical = categorical_columns(X, self._categorical_features) if encode else []
+            if categorical and self._categorical_encoding == "native":
+                self._set_native_categories(categorical)
+                categorical = []
             if categorical or self._scale_numeric:
                 model = Pipeline(
                     [("preprocess", self._preprocessor(X, categorical)), ("estimator", model)]
@@ -336,6 +361,22 @@ class SklearnModelBuilder(ModelBuilder):
         if self._scale_target:
             model = TransformedTargetRegressor(regressor=model, transformer=StandardScaler())
         return model
+
+    def _set_native_categories(self, categorical: list[str]) -> None:
+        """Name the categorical columns in the estimator's ``categorical_features``.
+
+        Raises:
+            ValueError: If the estimator has no ``categorical_features``
+                parameter.
+        """
+        get_params = getattr(self._estimator, "get_params", None)
+        set_params = getattr(self._estimator, "set_params", None)
+        if get_params is None or set_params is None or "categorical_features" not in get_params():
+            raise ValueError(
+                f"categorical_encoding='native' needs an estimator with categorical_features "
+                f"(such as a scikit-learn random forest), not {type(self._estimator).__name__}"
+            )
+        set_params(categorical_features=categorical)
 
     def _fit_search(self, model: Any, X: DataFrame, y: Series, problem_type: str) -> Any:
         """Run the cross-validated grid search and return the best model, refitted on ``X``.

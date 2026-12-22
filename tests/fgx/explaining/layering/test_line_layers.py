@@ -125,6 +125,26 @@ def test_mean_layer_marginal_is_cut_per_bin(
     assert MeanLayer("marginal").style()["segmented"] is True
 
 
+def test_mean_layer_draws_a_one_point_bin_flat_without_a_marker(
+    month: ExplanationContext, mpl_panel: MatplotlibPanel
+) -> None:
+    MeanLayer("marginal").draw(month, mpl_panel)
+    xs = np.concatenate([line.get_xdata() for line in mpl_panel.ax().lines])
+    assert np.nanmin(xs) == 0.5 and np.nanmax(xs) == 12.5
+    assert not _collections(mpl_panel, PathCollection)
+
+
+def test_ice_layer_draws_one_point_m_ice_bins_flat(
+    month: ExplanationContext, mpl_panel: MatplotlibPanel
+) -> None:
+    IceLayer("marginal").draw(month, mpl_panel)
+    segments = _collections(mpl_panel, LineCollection)[0].get_segments()
+    assert len(segments) == 48
+    for segment in segments:
+        assert segment[1, 0] - segment[0, 0] == pytest.approx(1.0)
+        assert segment[0, 1] == segment[1, 1]
+
+
 def test_mean_layer_marks_every_category_edge_case(
     categorical_regression: ExplanationContext, mpl_panel: MatplotlibPanel
 ) -> None:

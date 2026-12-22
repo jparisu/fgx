@@ -27,8 +27,8 @@ def test_classification_and_regression_prediction_workflows() -> None:
         dataset=dataset,
     )
 
-    classification_predictions = classification.get_real_predictions()
-    regression_predictions = regression.get_real_predictions()
+    classification_predictions = classification.real_predictions()
+    regression_predictions = regression.real_predictions()
 
     assert classification.classes() == ["class_0", "class_1"]
     np.testing.assert_array_equal(classification_predictions["class_0"], np.array([1.0, 2.0, 3.0]))
@@ -51,4 +51,4 @@ def test_classification_configuration_reads_estimator_classes() -> None:
     configuration = ClassificationBaseConfiguration(classifier.predict_proba, features)
 
     assert configuration.classes() == ["high", "low"]
-    np.testing.assert_array_equal(configuration.get_real_predictions()["high"], [0, 0, 1, 1])
+    np.testing.assert_array_equal(configuration.real_predictions()["high"], [0, 0, 1, 1])

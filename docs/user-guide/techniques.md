@@ -247,6 +247,8 @@ plot.save("registered.png")
 a name registered on it works in every plot.
 To draw something no layer draws, subclass
 [`Layer`][fgx.explaining.layering.Layer.Layer] and write its `default_params` and `draw`.
+If it needs more than its locality (a classifier, a categorical feature),
+extend `check` too: canvases and grids call it when they are built, before anything is drawn.
 
 ## Numbers instead of plots
 
@@ -277,7 +279,7 @@ lpdp = fgx.ExplanationSummary1D(context.generate("kernel"))
 print(lpdp.reliability().round(2))
 # [0.49 0.79 0.83 0.96 1.   1.   0.64]
 band = lpdp.band("std", k=2.0)  # band.lower and band.upper, one value per grid point
-curves = lpdp.ice_curves()      # curves.curves has one row per data row
+curves = lpdp.ice_curves()  # curves.curves has one row per data row
 ```
 
 The model runs once, in the first `generate`; the other localities reuse its predictions.
@@ -295,6 +297,7 @@ surface = fgx.ExplanationSummary(pair.generate("kernel"))
 print(surface.grid().keys())  # ('x1', 'x2')
 print(surface.pdp().shape())  # (7, 5): the l-PDP at every (x1, x2)
 lower, upper = surface.band("std", k=2.0)  # two hyperplanes over the same grid
+values = surface.pdp().values()  # the numbers, a NumPy array of that shape
 ```
 
 `ExplanationSummary1D` wraps one of these for a single feature; its

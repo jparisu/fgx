@@ -12,6 +12,7 @@ from fgx.explaining._shared import categories, class_names, feature_kind, finite
 from fgx.explaining.layering._shared import (
     TWO_CLASSES_NEEDED,
     as_list,
+    check_classifier,
     class_colors,
     explanation_summary,
     grouped_class_probabilities,
@@ -63,6 +64,19 @@ class ClassStackLayer(Layer):
             ValueError: If ``params`` holds an unknown name.
         """
         super().__init__(locality, params)
+
+    def check(self, context: ExplanationContext) -> None:
+        """Raise an error when the layer cannot draw ``context``.
+
+        Args:
+            context: An explanation context studying one feature.
+
+        Raises:
+            ValueError: If the model is not a classifier, or the context
+                has no locality of the layer's name.
+        """
+        super().check(context)
+        check_classifier(type(self).__name__, context)
 
     def default_params(self) -> dict[str, Any]:
         """Return the default style of the stack.

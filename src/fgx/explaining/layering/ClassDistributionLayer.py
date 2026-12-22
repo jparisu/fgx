@@ -6,9 +6,10 @@ from collections.abc import Mapping
 from typing import Any
 
 from fgx.coring import ExplanationContext
-from fgx.explaining._shared import categories, feature_kind, validate_choice
+from fgx.explaining._shared import categories, feature_kind, study_feature, validate_choice
 from fgx.explaining.layering._shared import (
     TWO_CLASSES_NEEDED,
+    check_classifier,
     class_colors,
     grouped_class_probabilities,
     raw_data,
@@ -43,6 +44,24 @@ class ClassDistributionLayer(Layer):
             ValueError: If ``params`` holds an unknown name.
         """
         super().__init__(None, params)
+
+    def check(self, context: ExplanationContext) -> None:
+        """Raise an error when the layer cannot draw ``context``.
+
+        Args:
+            context: An explanation context studying one feature.
+
+        Raises:
+            ValueError: If the model is not a classifier or the feature is
+                numerical.
+        """
+        super().check(context)
+        check_classifier(type(self).__name__, context)
+        if feature_kind(context) is not FeatureKind.CATEGORICAL:
+            raise ValueError(
+                f"{type(self).__name__} requires a categorical study feature, but "
+                f"{study_feature(context)!r} is numerical"
+            )
 
     def default_params(self) -> dict[str, Any]:
         """Return the default style of the distributions.

@@ -22,7 +22,9 @@ builder = fgx.SklearnModelBuilder.from_preset("random_forest", "regression", rng
 pipeline = fgx.DatasetPipeline(dataset, builder, test_size=1 / 3, rng=0).fit()
 
 base = pipeline.base_configuration()
-plot = fgx.ExplanationGridPlot.from_default(base, ["temp", "hum", "mnth"], cyclic_features={"mnth": 12})
+plot = fgx.ExplanationGridPlot.from_default(
+    base, ["temp", "hum", "mnth"], cyclic_features={"mnth": 12}
+)
 plot.save("bike_sharing.png")
 ```
 
@@ -118,13 +120,17 @@ model = LogisticRegression().fit(data, labels)
 
 base = fgx.ClassificationBaseConfiguration(model.predict_proba, data)
 print(base.classes())  # ['no', 'yes']
-plot = fgx.ExplanationGridPlot.from_default(base, ["x1", "x2"], techniques=["PDP-class", "l-PDP-class"])
+plot = fgx.ExplanationGridPlot.from_default(
+    base, ["x1", "x2"], techniques=["PDP-class", "l-PDP-class"]
+)
 plot.save("my_classifier.png")
 ```
 
 `PDP-class` and `l-PDP-class` stack every class.
-Line techniques such as `PDP` and `ICE` draw one class, the first by default (`class_selector` picks another),
-and their row label names it: `PDP: P(no)`.
+Line techniques such as `PDP` and `ICE` draw one class (`class_selector` picks it).
+By default it is the second class of a binary classifier, its positive class,
+and the first class of a classifier with more classes.
+Their row label names it: `PDP: P(yes)`.
 
 The model can be anything callable: a scikit-learn pipeline, a wrapper around a
 PyTorch network, or a closed-form function such as `lambda X: 2.0 * X["x1"].to_numpy()`.

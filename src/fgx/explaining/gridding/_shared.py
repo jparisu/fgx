@@ -463,7 +463,7 @@ def normalize_contexts(
     for label, entries in datasets.items():
         features: dict[str, ExplanationContext] = {}
         for context in entries:
-            studied = context.configuration.features_to_study()
+            studied = context.configuration.study_features()
             if len(studied) != 1:
                 raise ValueError(
                     "every context of a grid plot must study exactly one feature; a context of "

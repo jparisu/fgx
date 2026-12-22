@@ -44,7 +44,7 @@ Then each dataset has one cell that builds it, followed by one cell per figure.
 ## Settings
 
 **Toy datasets.** The four datasets are drawn one after another from one
-[`RandomGenerator`][fgx.mathing.randoming.RandomGenerator.RandomGenerator] seeded with 2,
+[`RandomGenerator`][fgx.mathing.randoming.RandomGenerator.RandomGenerator] seeded with `SEED`,
 with `sample_scenario` of `fgx.datasetting.synthetic_scenarios`.
 They are the point clouds of the figures.
 
@@ -57,9 +57,12 @@ and the rest for testing.
 `SklearnModelBuilder.from_preset(..., search=grid, cv=5)` picks the hyperparameters
 by a shuffled 5-fold cross-validated grid search on the training part,
 then refits the best model on it.
-The random forests read the text categories as integer codes
-(`categorical_encoding="ordinal"`, in the UCI order for bike sharing);
-the MLP and kNN models one-hot encode them.
+The bike-sharing random forest reads the text categories as they are
+(`categorical_encoding="native"`: scikit-learn splits on them itself).
+The penguins random forest reads `island` as integer codes (`categorical_encoding="ordinal"`):
+scikit-learn forests split natively on categories only for regression and two classes,
+and there are three species.
+The MLP and kNN models one-hot encode the text categories.
 Each cell prints the chosen hyperparameters, the cross-validated score and the test score.
 The explanations use the test part.
 

@@ -119,7 +119,7 @@ class ExplanationConfiguration:
             raise KeyError(f"no locality named {name!r}; localities: {list(self._localities)}")
         return self._localities[name]
 
-    def features_to_study(self) -> list[str]:
+    def study_features(self) -> list[str]:
         """Return the configured study-feature names in their configured order.
 
         Returns:
@@ -136,7 +136,7 @@ class ExplanationConfiguration:
         Returns:
             The names of the complement features ``C``, in dataset order.
         """
-        studied_features = set(self.features_to_study())
+        studied_features = set(self.study_features())
         return [
             feature
             for feature in self.base_configuration.features()
@@ -204,7 +204,7 @@ class ExplanationConfiguration:
         Each study-feature value combination produces one full copy of the
         reference dataset, with studied columns overwritten by the combination
         values while non-studied columns keep their original row values. Rows
-        are ordered like the grid of :meth:`get_grid`: combinations in
+        are ordered like the grid of :meth:`grid`: combinations in
         row-major order of the configured features, and the reference rows
         fastest. The expansion is built once (vectorized) and cached.
 
@@ -213,7 +213,7 @@ class ExplanationConfiguration:
         """
         return self._virtual().copy()
 
-    def get_grid(self) -> Grid:
+    def grid(self) -> Grid:
         """Return the grid matching the virtual dataset expansion order.
 
         Grid axes follow the configured study-feature order, and the final axis
@@ -234,7 +234,7 @@ class ExplanationConfiguration:
             self._grid = Grid(axes)
         return self._grid
 
-    def get_grid_predictions(self) -> HyperPlane:
+    def grid_predictions(self) -> HyperPlane:
         """Return grid-aligned predictions for the virtual dataset.
 
         The model is called once on the whole virtual dataset (a copy, so the
@@ -243,7 +243,7 @@ class ExplanationConfiguration:
         prediction ``f(x_S, x_C^(i))`` of that cell.
 
         Returns:
-            A hyperplane over :meth:`get_grid` with one dictionary per cell.
+            A hyperplane over :meth:`grid` with one dictionary per cell.
 
         Raises:
             ValueError: If the model output does not have one prediction per
@@ -253,7 +253,7 @@ class ExplanationConfiguration:
             UserWarning: If the model returns NaN or infinite predictions. The
                 curves are then NaN wherever such a prediction has weight.
         """
-        grid = self.get_grid()
+        grid = self.grid()
         virtual_dataframe = self._virtual()
         if isinstance(self.base_configuration.dataset, DataFrame):
             prediction_input: DataFrame | np.ndarray = virtual_dataframe.copy()
@@ -271,7 +271,7 @@ class ExplanationConfiguration:
         """Return the localities after checking each compares the studied features."""
         if not isinstance(localities, Mapping):
             raise TypeError("locality_configurations must map names to LocalityConfiguration")
-        features = tuple(self.features_to_study())
+        features = tuple(self.study_features())
         validated: dict[str, LocalityConfiguration] = {}
         for name, configuration in localities.items():
             if not isinstance(name, str):

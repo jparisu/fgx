@@ -9,6 +9,7 @@ from pandas import DataFrame, Series
 from fgx._applying._shared import (
     DEFAULT_TABLE_NAME,
     class_labels,
+    guess_problem_type,
     infer_column_types,
     is_text_column,
     load_bundled,
@@ -48,7 +49,9 @@ def profile_table(
         ``"cyclic"``), ``period`` (a number for a cyclic column, else
         ``None``) and ``class_labels`` (the classes a run names when the
         column is a classification target, for example ``"2"`` for ``2.0``;
-        ``None`` for a column with no value or more than 50 distinct values).
+        ``None`` for a column with no value or more than 50 distinct values),
+        ``task`` (the task the column calls for as the target, judged from
+        every value as a run does: ``"regression"`` or ``"classification"``).
 
     Raises:
         TypeError: If ``table`` is not a DataFrame.
@@ -129,6 +132,7 @@ def _column_profile(
         "suggested_type": suggested,
         "period": cyclic.get(name),
         "class_labels": class_labels(column),
+        "task": guess_problem_type(column),
     }
 
 

@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 from sklearn.compose import TransformedTargetRegressor
-from sklearn.ensemble import RandomForestClassifier
+from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
 from sklearn.linear_model import LinearRegression, LogisticRegression
 from sklearn.neighbors import KNeighborsRegressor
 from sklearn.pipeline import Pipeline, make_pipeline
@@ -429,4 +429,62 @@ def test_invalid_categorical_encoding_options_raise(options: dict, match: str) -
     with pytest.raises(ValueError, match=match):
         SklearnModelBuilder(LogisticRegression(), **options).fit(
             frame, target, problem_type="classification"
+        )
+
+
+# --- native categories ---
+
+
+def test_native_categories_reach_the_estimator_unencoded() -> None:
+    data = BikeSharingDatasetAsset()
+    X, y = data.feature_dataframe(), data.target_series()
+    builder = SklearnModelBuilder(
+        RandomForestRegressor(n_estimators=10, random_state=0), categorical_encoding="native"
+    ).fit(X, y, problem_type="regression")
+
+    model = builder.model()
+    assert isinstance(model, RandomForestRegressor)  # no encoding pipeline
+    assert set(model.get_params()["categorical_features"]) == {
+        "season",
+        "holiday",
+        "workday",
+        "weather",
+    }
+    assert builder.prediction_callable()(X.iloc[:3]).shape == (3,)
+
+
+def test_native_categories_work_for_a_binary_classifier() -> None:
+    data = PenguinsDatasetAsset()
+    X, y = data.feature_dataframe(), (data.target_series() == "Adelie")
+    builder = SklearnModelBuilder(
+        RandomForestClassifier(n_estimators=10, random_state=0), categorical_encoding="native"
+    ).fit(X, y, problem_type="classification")
+
+    assert builder.prediction_callable()(X.iloc[:4]).shape == (4, 2)
+
+
+def test_native_categories_without_categorical_columns_edge_case() -> None:
+    X, y = _regression_frame()
+    numeric = X.select_dtypes("number")
+    builder = SklearnModelBuilder.from_preset(
+        "random_forest", "regression", rng=0, categorical_encoding="native"
+    ).fit(numeric, y, problem_type="regression")
+
+    assert builder.model().get_params()["categorical_features"] is None
+
+
+def test_native_categories_need_an_estimator_with_categorical_features() -> None:
+    X, _ = _mixed_frame()
+    builder = SklearnModelBuilder(KNeighborsRegressor(), categorical_encoding="native")
+
+    with pytest.raises(ValueError, match="needs an estimator with categorical_features"):
+        builder.fit(X, pd.Series(np.arange(len(X), dtype=float)), problem_type="regression")
+
+
+def test_native_categories_reject_a_category_order() -> None:
+    with pytest.raises(ValueError, match="native categories have no order"):
+        SklearnModelBuilder(
+            RandomForestClassifier(),
+            categorical_encoding="native",
+            category_order={"color": ["red", "blue"]},
         )

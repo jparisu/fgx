@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import warnings
 from collections.abc import Hashable
 from numbers import Integral
 
@@ -13,9 +14,9 @@ from pandas.api.types import is_numeric_dtype
 
 from fgx.coring.configuring._shared import column_label
 from fgx.coring.configuring.featuring.FeatureConfiguration import FeatureConfiguration
-from fgx.mathing.localiting.marginalizing import BinLimits
+from fgx.mathing.localiting.marginalizing import BinLimits, integer_values
 
-_DEFAULT_N_POINTS = 100
+_DEFAULT_GRID_SIZE = 100
 
 
 class NumericalFeatureConfiguration(FeatureConfiguration):
@@ -23,8 +24,9 @@ class NumericalFeatureConfiguration(FeatureConfiguration):
 
     The candidate values are the grid of ``x_S`` values at which PDP, ICE,
     m-PDP and l-PDP are evaluated. The default constructor
-    (:meth:`from_default`) uses ``100`` evenly spaced values over the observed
-    range of the feature, as in the paper figures.
+    (:meth:`from_default`) uses every integer of an integer feature with at most
+    ``100`` values, and ``100`` evenly spaced values over the observed range of
+    any other feature, as in the paper figures.
 
     How close two values are (a kernel, bins, a period for a cyclic feature)
     is not part of the feature: it is set by the localities of the
@@ -50,24 +52,28 @@ class NumericalFeatureConfiguration(FeatureConfiguration):
         cls,
         dataset: DataFrame,
         feature: str,
-        n_points: int | None = None,
+        grid_size: int | None = None,
         n_bins: int | None = None,
     ) -> NumericalFeatureConfiguration:
         """Build a numerical configuration from the observed feature values.
 
-        By default the candidate values are ``n_points`` (``100`` when
+        By default the candidate values are ``grid_size`` (``100`` when
         omitted) evenly spaced values from the minimum to the maximum of the
-        feature column, ``numpy.linspace(min, max, n_points)``; a constant
-        column yields its single value. Alternatively, ``n_bins`` uses the
-        midpoints of ``n_bins`` equal-width bins. At most one of ``n_points``
-        and ``n_bins`` may be given.
+        feature column, ``numpy.linspace(min, max, grid_size)``; a constant
+        column yields its single value. When neither ``grid_size`` nor
+        ``n_bins`` is given and the column holds whole numbers spanning at most
+        ``100`` integers (months, weekdays), the candidate values are every
+        integer from the minimum to the maximum (see
+        :func:`~fgx.mathing.localiting.marginalizing.integer_values`).
+        Alternatively, ``n_bins`` uses the midpoints of ``n_bins`` equal-width
+        bins. At most one of ``grid_size`` and ``n_bins`` may be given.
 
         Args:
             dataset: Reference dataset containing the numerical feature.
             feature: Name of the feature column to study. A column with a
                 non-string label, such as the ``0`` of ``DataFrame(array)``,
                 is named by its string, ``"0"`` (the label itself also works).
-            n_points: Number of evenly spaced grid values (at least ``2``).
+            grid_size: Number of evenly spaced grid values (at least ``2``).
             n_bins: Number of equal-width bins whose midpoints become the
                 grid values.
 
@@ -75,16 +81,20 @@ class NumericalFeatureConfiguration(FeatureConfiguration):
             The numerical feature configuration.
 
         Raises:
-            TypeError: If ``n_points`` is not an integer.
+            TypeError: If ``grid_size`` is not an integer.
             ValueError: If the feature is missing from the dataset, names
                 more than one column, is not numeric, contains NaN values, if
-                both ``n_points`` and ``n_bins`` are given, or if
-                ``n_points < 2``.
+                both ``grid_size`` and ``n_bins`` are given, or if
+                ``grid_size < 2``.
+
+        Warns:
+            UserWarning: If the column is constant: the grid is its single
+                value.
         """
         name = str(feature)
         label = _validate_feature_column(dataset=dataset, feature=name)
-        if n_points is not None and n_bins is not None:
-            raise ValueError("Provide at most one of n_points and n_bins")
+        if grid_size is not None and n_bins is not None:
+            raise ValueError("Provide at most one of grid_size and n_bins")
 
         observed_min = float(dataset[label].min())
         observed_max = float(dataset[label].max())
@@ -93,9 +103,20 @@ class NumericalFeatureConfiguration(FeatureConfiguration):
             limits = BinLimits.from_bins(feature_data, n_bins=n_bins).limits[0]
             values = np.clip(_midpoints_from_limits(limits), observed_min, observed_max)
         else:
-            count = _DEFAULT_N_POINTS if n_points is None else _validate_n_points(n_points)
+            count = _DEFAULT_GRID_SIZE if grid_size is None else _validate_grid_size(grid_size)
+            integers = None
+            if grid_size is None:
+                integers = integer_values(dataset[label].to_numpy(dtype=float))
             if observed_min == observed_max:
+                warnings.warn(
+                    f"Feature {name!r} is constant ({observed_min:g} in every row): its grid "
+                    "is that single value, so its curves have one point.",
+                    UserWarning,
+                    stacklevel=2,
+                )
                 values = np.array([observed_min], dtype=float)
+            elif integers is not None:
+                values = integers
             else:
                 values = np.linspace(observed_min, observed_max, count, dtype=float)
 
@@ -119,13 +140,13 @@ def _numeric_values(feature_values: ndarray) -> np.ndarray:
     return values
 
 
-def _validate_n_points(n_points: object) -> int:
-    """Return ``n_points`` as an ``int`` of at least ``2``."""
-    if isinstance(n_points, bool) or not isinstance(n_points, Integral):
-        raise TypeError("n_points must be an integer")
-    count = int(n_points)
+def _validate_grid_size(grid_size: object) -> int:
+    """Return ``grid_size`` as an ``int`` of at least ``2``."""
+    if isinstance(grid_size, bool) or not isinstance(grid_size, Integral):
+        raise TypeError("grid_size must be an integer")
+    count = int(grid_size)
     if count < 2:
-        raise ValueError("n_points must be at least 2")
+        raise ValueError("grid_size must be at least 2")
     return count
 
 

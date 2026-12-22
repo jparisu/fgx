@@ -6,7 +6,7 @@ measures closeness between two values.
 
 | Kind | Grid | Kernel | How to declare it |
 |------|------|--------|-------------------|
-| Numerical | 100 evenly spaced values from the minimum to the maximum | Gaussian, Silverman bandwidth | default for numeric columns |
+| Numerical | 100 evenly spaced values from the minimum to the maximum; each integer of an integer feature with at most 25 values | Gaussian, Silverman bandwidth | default for numeric columns |
 | Categorical | the observed categories | Aitchison-Aitken, smoothing \(\lambda\) | automatic for text, `category` and boolean columns; `categorical_features` for numeric codes |
 | Cyclic | as numerical | Gaussian on the shortest distance around the period | `cyclic_features={"mnth": 12}` |
 
@@ -18,6 +18,9 @@ text columns, missing values and anything else your model accepts.
 
 A numerical feature is explained at `grid_size` evenly spaced values
 (100 by default) between its smallest and largest observed value.
+An integer feature with at most 25 values, such as a month or a weekday,
+is explained at each integer instead, with one m-PDP bin and one histogram bar
+centred on each; give `grid_size` to use evenly spaced values.
 
 ```python
 import fgx
@@ -55,7 +58,7 @@ plot = fgx.ExplanationGridPlot.from_default(
     base,
     ["season", "yr"],
     techniques=[["ICE", "PDP"], ["l-ICE", "l-PDP"]],
-    categorical_features=["yr"],   # yr holds the years 2011 and 2012
+    categorical_features=["yr"],  # yr holds the years 2011 and 2012
 )
 plot.save("categories.png")
 ```
@@ -148,7 +151,7 @@ import fgx
 
 metadata = fgx.BikeSharingDatasetAsset().metadata()
 print(dict(metadata.cyclic_features))  # {'mnth': 12.0, 'weekday': 7.0}
-print(metadata.categorical_features)   # ('season', 'holiday', 'workday', 'weather')
+print(metadata.categorical_features)  # ('season', 'holiday', 'workday', 'weather')
 ```
 
 ## Full control with feature configurations
@@ -170,7 +173,7 @@ base = pipeline.base_configuration()
 
 month = fgx.NumericalFeatureConfiguration("mnth", np.arange(1, 13))  # whole months
 season = fgx.CategoricalFeatureConfiguration.from_default(base.dataset, "season")
-temp = fgx.NumericalFeatureConfiguration.from_default(base.dataset, "temp", n_points=50)
+temp = fgx.NumericalFeatureConfiguration.from_default(base.dataset, "temp", grid_size=50)
 
 plot = fgx.ExplanationGridPlot.from_default(
     base,
@@ -184,7 +187,7 @@ plot.save("configured.png")
 | Configuration | Grid |
 |---------------|------|
 | `NumericalFeatureConfiguration(feature, values)` | the values you give |
-| `NumericalFeatureConfiguration.from_default(data, feature)` | `n_points` evenly spaced values (100), or the midpoints of `n_bins` bins |
+| `NumericalFeatureConfiguration.from_default(data, feature)` | `grid_size` evenly spaced values (100), or the midpoints of `n_bins` bins; without either, each integer of an integer feature with at most 25 values |
 | `CategoricalFeatureConfiguration(feature, categories)` | the categories you give, in that order |
 | `CategoricalFeatureConfiguration.from_default(data, feature)` | the observed categories, sorted when they can be |
 

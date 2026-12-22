@@ -156,7 +156,7 @@ class MatplotlibPanel(Panel):
         plt.close(self.figure())
         return True
 
-    def save(self, path: str | os.PathLike[str]) -> None:
+    def save(self, path: str | os.PathLike[str], **kwargs: Any) -> None:
         """Persist the parent figure via ``Figure.savefig``.
 
         The format follows the file suffix (``.png``, ``.svg``, ``.pdf``,
@@ -164,13 +164,14 @@ class MatplotlibPanel(Panel):
 
         Args:
             path: Destination file path.
+            **kwargs: Extra ``savefig`` options such as ``dpi``.
 
         Raises:
             ValueError: If the suffix names a format matplotlib cannot write.
             FileNotFoundError: If the destination directory does not exist.
         """
         name = self._suffix_format(path) or self._normalize_format(rcParams["savefig.format"])
-        self._savefig(path, name)
+        self._savefig(path, name, **kwargs)
 
     def to_bytes(self, format: str = "png", **kwargs: Any) -> bytes:
         """Encode the parent figure in memory via ``Figure.savefig``.

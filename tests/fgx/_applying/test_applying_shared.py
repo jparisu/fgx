@@ -264,4 +264,4 @@ def test_plot_options_reject_a_plan_that_is_not_a_run_plan_error() -> None:
 
 def test_export_options_depend_on_the_backend_edge_case(run_plan: RunPlanFactory) -> None:
     assert _shared.export_options(run_plan(dpi=60)) == {"dpi": 60}
-    assert _shared.export_options(run_plan(format="html")) == {}
+    assert _shared.export_options(run_plan(format="html")) == {"backend": "plotly"}

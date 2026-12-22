@@ -69,7 +69,7 @@ and averages over the rows of the data:
 builds the virtual rows \((\mathbf{x}_S, \mathbf{x}_C^{(i)})\) for every grid value and row
 ([`virtual_dataframe`][fgx.coring.configuring.ExplanationConfiguration.ExplanationConfiguration.virtual_dataframe])
 and predicts them
-([`get_grid_predictions`][fgx.coring.configuring.ExplanationConfiguration.ExplanationConfiguration.get_grid_predictions]).
+([`grid_predictions`][fgx.coring.configuring.ExplanationConfiguration.ExplanationConfiguration.grid_predictions]).
 [`UniformLocality`][fgx.mathing.localiting.UniformLocality.UniformLocality], registered as `"uniform"`,
 gives every row the weight 1, and
 [`ExplanationSummary.pdp`][fgx.explaining.summarizing.ExplanationSummary.ExplanationSummary.pdp]
@@ -129,7 +129,7 @@ The same restriction applied to the ICE curves gives m-ICE.
 [`MarginalLocality`][fgx.mathing.localiting.marginalizing.MarginalLocality.MarginalLocality],
 registered as `"marginal"`: weight 1 for rows in the same bin, 0 otherwise.
 The bins come from
-[`BinLimits.from_silverman_bins`][fgx.mathing.localiting.marginalizing.BinLimits.BinLimits.from_silverman_bins].
+[`BinLimits.from_default`][fgx.mathing.localiting.marginalizing.BinLimits.BinLimits.from_default].
 The `m-PDP` technique draws it.
 
 **Verified by**
@@ -465,10 +465,12 @@ PDP and l-PDP share all the code except the weights.
   without a bias correction.
 - **m-PDP bins.** Equal-width bins over the observed range of each feature.
   Their number is the range divided by the feature's Silverman width, rounded (at least one).
+  An integer feature with at most 25 values gets one bin centred on each integer.
   With several studied features, the regions are products of the per-feature bins.
   Categorical features get one bin per category.
 - **Grid.** 100 evenly spaced values between the observed minimum and maximum
-  (`grid_size`, or `n_points` of `NumericalFeatureConfiguration.from_default`).
+  (`grid_size`, also in `NumericalFeatureConfiguration.from_default`).
+  An integer feature with at most 25 values uses each integer instead.
   Categorical features use their observed categories.
 - **Default \(\lambda\).** 0.1. The paper's penguins example states \(1/6\).
 - **\(\gamma\).** The number of categories of the feature configuration: the observed ones by default.

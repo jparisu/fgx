@@ -49,7 +49,7 @@ def base() -> RegressionBaseConfiguration:
 
 @pytest.fixture
 def context(base: RegressionBaseConfiguration) -> ExplanationContext:
-    feature = NumericalFeatureConfiguration.from_default(_data(), "x1", n_points=10)
+    feature = NumericalFeatureConfiguration.from_default(_data(), "x1", grid_size=10)
     return ExplanationContext(ExplanationConfiguration(base, [feature]))
 
 
@@ -117,7 +117,7 @@ def test_canvas_rejects_unknown_or_malformed_techniques(
 
 def test_canvas_needs_a_context_of_one_feature(base: RegressionBaseConfiguration) -> None:
     features = [
-        NumericalFeatureConfiguration.from_default(_data(), name, n_points=4)
+        NumericalFeatureConfiguration.from_default(_data(), name, grid_size=4)
         for name in ("x1", "x2")
     ]
     two = ExplanationContext(ExplanationConfiguration(base, features))
@@ -157,6 +157,14 @@ def test_from_default_builds_the_default_context(base: RegressionBaseConfigurati
     assert set(configuration.locality_configurations) == {"uniform", "marginal", "kernel"}
 
 
+def test_from_default_studies_every_integer_of_an_integer_feature() -> None:
+    data = pd.DataFrame({"weekday": np.tile(np.arange(7), 4), "x": np.linspace(0.0, 1.0, 28)})
+    base = RegressionBaseConfiguration(lambda frame: frame["x"].to_numpy(float), data)
+    canvas = Canvas.from_default(base, "weekday", "PDP")
+    values = canvas.context().configuration.feature_configurations[0].feature_values
+    np.testing.assert_array_equal(values, np.arange(7.0))
+
+
 def test_from_default_reads_categories_and_extra_localities(
     base: RegressionBaseConfiguration,
 ) -> None:
@@ -177,7 +185,7 @@ def test_from_default_rejects_bad_options(base: RegressionBaseConfiguration) -> 
     with pytest.raises(TypeError, match="BaseConfiguration"):
         Canvas.from_default("base", "x1", "PDP")  # type: ignore[arg-type]
     with pytest.raises(ValueError, match="cyclic"):
-        Canvas.from_default(base, "g", "PDP", cyclic_period=3.0)
+        Canvas.from_default(base, "g", "PDP", cyclic_features={"g": 3.0})
 
 
 # ---------------------------------------------------------------------------
@@ -245,7 +253,7 @@ def test_figure_labels_the_axes(context: ExplanationContext) -> None:
 
 def test_figure_on_plotly(context: ExplanationContext) -> None:
     pytest.importorskip("plotly")
-    figure = Canvas(context, ["ICE", "PDP"]).figure("plotly")
+    figure = Canvas(context, ["ICE", "PDP"]).figure(backend="plotly")
     assert len(figure.data) == 2
     assert figure.layout.width == 600
 
@@ -265,4 +273,113 @@ def test_html_export_on_plotly_edge_case(context: ExplanationContext) -> None:
 
 def test_new_figure_rejects_an_unknown_backend(context: ExplanationContext) -> None:
     with pytest.raises(ValueError, match="backend"):
-        Canvas(context, "PDP").figure("svg")
+        Canvas(context, "PDP").figure(backend="svg")
+
+
+# ---------------------------------------------------------------------------
+# Checks when the canvas is built
+# ---------------------------------------------------------------------------
+
+
+def test_canvas_checks_every_layer_when_built(regression_context: ExplanationContext) -> None:
+    single = ExplanationContext(
+        ExplanationConfiguration(
+            regression_context.configuration.base_configuration,
+            regression_context.configuration.feature_configurations[:1],
+        )
+    )
+
+    with pytest.raises(ValueError, match="'gauss' locality"):
+        Canvas(single, ["PDP", MeanLayer("gauss")])
+
+
+def test_canvas_rejects_a_class_technique_on_a_regression() -> None:
+    data = pd.DataFrame({"x1": np.linspace(0.0, 1.0, 20)})
+    base = RegressionBaseConfiguration(lambda X: X["x1"].to_numpy(), data)
+
+    with pytest.raises(ValueError, match="model is a regression"):
+        Canvas.from_default(base, "x1", "l-PDP-class")
+
+
+def test_canvas_rejects_categorical_smoothing_naming_its_numerical_feature() -> None:
+    data = pd.DataFrame({"x1": np.linspace(0.0, 1.0, 20)})
+    base = RegressionBaseConfiguration(lambda X: X["x1"].to_numpy(), data)
+
+    with pytest.raises(ValueError, match=r"numerical feature\(s\) \['x1'\]"):
+        Canvas.from_default(base, "x1", "l-PDP", categorical_smoothing={"x1": 0.2})
+
+
+def test_canvas_takes_the_options_of_a_grid_for_other_features() -> None:
+    data = pd.DataFrame({"x1": np.linspace(0.0, 1.0, 24), "mnth": np.tile(np.arange(1.0, 13.0), 2)})
+    base = RegressionBaseConfiguration(lambda X: X["x1"].to_numpy(), data)
+    options = {"cyclic_features": {"mnth": 12}, "categorical_smoothing": 0.2}
+
+    canvas = Canvas.from_default(base, "x1", "l-PDP", **options)
+    month = Canvas.from_default(base, "mnth", "l-PDP", **options)
+
+    assert canvas.feature() == "x1"
+    assert month.context().configuration.locality("kernel").locality.periods == (12.0,)
+
+
+@pytest.mark.parametrize(
+    "option",
+    [
+        {"cyclic_features": {"month": 12}},
+        {"categorical_features": "isle"},
+        {"categorical_smoothing": {"isle": 0.2}},
+        {"localities": {"x9": {"kernel": UniformLocality()}}},
+    ],
+)
+def test_canvas_rejects_options_naming_no_column(option: dict[str, object]) -> None:
+    data = pd.DataFrame({"x1": np.linspace(0.0, 1.0, 20)})
+    base = RegressionBaseConfiguration(lambda X: X["x1"].to_numpy(), data)
+
+    with pytest.raises(ValueError, match="not columns of the dataset"):
+        Canvas.from_default(base, "x1", "l-PDP", **option)  # type: ignore[arg-type]
+
+
+def test_canvas_takes_per_feature_localities_edge_case() -> None:
+    data = pd.DataFrame({"x1": np.linspace(0.0, 1.0, 20)})
+    base = RegressionBaseConfiguration(lambda X: X["x1"].to_numpy(), data)
+
+    canvas = Canvas.from_default(base, "x1", "PDP", localities={"x1": {"flat": UniformLocality()}})
+
+    assert "flat" in canvas.context().configuration.locality_configurations
+
+
+def test_canvas_accepts_categorical_smoothing_of_a_categorical_feature() -> None:
+    data = pd.DataFrame({"x1": [0.0, 1.0, 2.0, 0.0, 1.0, 2.0]})
+    base = RegressionBaseConfiguration(lambda X: X["x1"].to_numpy(dtype=float), data)
+
+    canvas = Canvas.from_default(
+        base, "x1", "l-PDP", categorical_features="x1", categorical_smoothing=0.2
+    )
+
+    assert canvas.context().configuration.locality("kernel").locality.lambdas == (0.2,)
+
+
+def test_building_a_canvas_does_not_call_the_model_edge_case() -> None:
+    calls: list[int] = []
+
+    def model(X: pd.DataFrame) -> np.ndarray:
+        calls.append(len(X))
+        return X["x1"].to_numpy()
+
+    data = pd.DataFrame({"x1": np.linspace(0.0, 1.0, 20)})
+    Canvas.from_default(RegressionBaseConfiguration(model, data), "x1", ["ICE", "l-PDP"])
+
+    assert calls == []
+
+
+def test_canvas_options_are_keyword_only(context: ExplanationContext) -> None:
+    with pytest.raises(TypeError, match="positional"):
+        Canvas(context, "PDP", "class_1")  # type: ignore[misc]
+
+
+def test_canvas_save_passes_export_options(context: ExplanationContext, tmp_path: Path) -> None:
+    canvas = Canvas(context, "PDP")
+
+    canvas.save(tmp_path / "small.png", dpi=40)
+    canvas.save(tmp_path / "large.png", dpi=120)
+
+    assert (tmp_path / "small.png").stat().st_size < (tmp_path / "large.png").stat().st_size

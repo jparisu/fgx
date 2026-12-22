@@ -24,6 +24,10 @@ class RegressionBaseConfiguration(BaseConfiguration):
             model: Callable receiving a pandas DataFrame or NumPy array and
                 returning a NumPy array with the regression output.
             dataset: Reference feature dataset used for cached predictions.
+
+        Raises:
+            TypeError: If ``model`` is not callable.
+            ValueError: If the dataset has no rows or repeats a column name.
         """
         super().__init__(model=model, dataset=dataset)
 
@@ -34,3 +38,19 @@ class RegressionBaseConfiguration(BaseConfiguration):
             The single name ``["target"]``.
         """
         return ["target"]
+
+    def _non_numeric_message(self, example: str) -> str:
+        """Return the error message of a regression model that returned non-numbers.
+
+        Args:
+            example: One of the returned values, as text.
+
+        Returns:
+            The message, which points classifiers to
+            :class:`~fgx.coring.configuring.basing.ClassificationBaseConfiguration`.
+        """
+        return (
+            f"The regression model returned non-numeric values such as {example!r}. "
+            "A regression model must return numbers; for a classifier, use "
+            "ClassificationBaseConfiguration with classifier.predict_proba."
+        )

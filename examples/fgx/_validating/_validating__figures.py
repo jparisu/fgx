@@ -37,7 +37,7 @@ def validations() -> dict[str, Any]:
         data = sample_scenario(scenario, n=ROWS, rng=0)
         base = RegressionBaseConfiguration(toy_regression_model, data)
         chosen = localities(data.to_numpy(dtype=float))
-        x1 = NumericalFeatureConfiguration.from_default(data, "x1", n_points=15)
+        x1 = NumericalFeatureConfiguration.from_default(data, "x1", grid_size=15)
         suite = ValidationSuite.from_product(
             [base], list(chosen.values()), [[x1]], [FOLDS], ["mean"], rng=0
         )

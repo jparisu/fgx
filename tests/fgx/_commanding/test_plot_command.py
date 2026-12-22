@@ -130,7 +130,7 @@ def test_plot_prints_the_class_drawn(tmp_path: Path, capsys: pytest.CaptureFixtu
     argv = ["plot", "--dataset", "penguins", "--features", "bill_length_mm", *FAST]
 
     assert main([*argv, "--techniques", "PDP", "--output", str(output)]) == 0
-    assert "Note: Class drawn: 'Adelie' (the first class" in capsys.readouterr().out
+    assert "Note: Class drawn: 'Adelie' (the default class" in capsys.readouterr().out
 
 
 def test_plot_svg_pdf_and_kernel_options(tmp_path: Path) -> None:

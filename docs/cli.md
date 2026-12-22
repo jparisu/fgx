@@ -109,7 +109,7 @@ that removes it.
 | `--kernel` | `gaussian` | l-PDP kernel: `gaussian`, `epanechnikov`, `triangular` or `uniform`. |
 | `--bandwidth-factor X` | `1` | Multiplies the Silverman width of the kernel. |
 | `--smoothing LAMBDA` | `0.1` | Smoothing of the categorical kernel, at most (categories - 1) / categories. |
-| `--class-name CLASS` | first class | Class drawn by `PDP`, `m-PDP`, `l-PDP`, `l-PDP-std`, `all` and `raw` on a classifier. The stacked techniques always draw every class. A note names the class drawn. |
+| `--class-name CLASS` | second of two classes, else the first | Class drawn by `PDP`, `m-PDP`, `l-PDP`, `l-PDP-std`, `all` and `raw` on a classifier. The stacked techniques always draw every class. A note names the class drawn. |
 | `--no-distribution` | | Leave out the distribution row. |
 
 Without `--features`, bike sharing and penguins explain the features of the paper.

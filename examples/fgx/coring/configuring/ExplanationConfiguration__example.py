@@ -12,7 +12,7 @@ configuration = ExplanationConfiguration(
     base, [NumericalFeatureConfiguration("temp", [0.0, 15.0, 30.0])]
 )
 
-print(configuration.features_to_study(), configuration.non_study_features())
+print(configuration.study_features(), configuration.non_study_features())
 print(configuration.virtual_dataframe())  # 3 values x 2 rows; hum keeps each row's own value
-print(configuration.get_grid().keys(), configuration.get_grid().shape())
+print(configuration.grid().keys(), configuration.grid().shape())
 print(list(configuration.locality_configurations))  # the three default localities

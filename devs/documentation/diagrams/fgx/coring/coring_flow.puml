@@ -27,7 +27,7 @@ end
 
 Ctx -> Ctx : predictions()
 opt first call only
-    Ctx -> Conf : get_grid_predictions()
+    Ctx -> Conf : grid_predictions()
     Conf -> Conf : build the Grid and\nthe virtual dataset
     Conf -> Base : predict(virtual rows)
     note right : calls the model

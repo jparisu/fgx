@@ -40,6 +40,7 @@ def test_profile_table_describes_every_column_of_an_upload() -> None:
         "suggested_type": "numerical",
         "period": None,
         "class_labels": ["1.5", "2.0", "3.25", "7.0", "8.0"],
+        "task": "regression",
     }
     assert columns["color"]["kind"] == "categorical"
     assert columns["color"]["examples"] == ["red", "blue"]
@@ -136,3 +137,20 @@ def test_profile_table_and_dataset_reject_bad_inputs() -> None:
         profile_table([[1, 2]])  # type: ignore[arg-type]
     with pytest.raises(ValueError, match="Unknown dataset"):
         profile_dataset("nope")
+
+
+def test_profile_task_of_a_column_reads_every_value_not_only_the_examples() -> None:
+    table = pd.DataFrame({"score": [1.0, 2.0, 3.0, 4.0, 5.0, 1.0, 2.0, 2.5], "x": range(8)})
+
+    columns = _columns(profile_table(table, "scores.csv"))
+
+    assert columns["score"]["examples"] == ["1.0", "2.0", "3.0", "4.0", "5.0"]
+    assert columns["score"]["task"] == "regression"  # 2.5 is not among the examples
+
+
+def test_profile_task_of_text_and_few_integers_is_classification() -> None:
+    table = pd.DataFrame({"color": ["red", "blue"] * 4, "flag": [0, 1] * 4})
+
+    columns = _columns(profile_table(table, "flags.csv"))
+
+    assert (columns["color"]["task"], columns["flag"]["task"]) == ("classification",) * 2

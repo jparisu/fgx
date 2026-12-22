@@ -128,7 +128,7 @@ class PlotlyPanel(Panel):
         """
         return False
 
-    def save(self, path: str | os.PathLike[str]) -> None:
+    def save(self, path: str | os.PathLike[str], **kwargs: Any) -> None:
         """Persist the figure, choosing the format from the file suffix.
 
         ``.html`` and ``.json`` are written by plotly itself; image suffixes
@@ -136,6 +136,8 @@ class PlotlyPanel(Panel):
 
         Args:
             path: Destination file path.
+            **kwargs: Extra export options, as in :meth:`to_bytes` (e.g.
+                ``scale`` for an image).
 
         Raises:
             ValueError: If the suffix is missing or names an unsupported format.
@@ -148,7 +150,7 @@ class PlotlyPanel(Panel):
                 f"Cannot infer the plotly export format of {str(path)!r}: add a suffix "
                 f"({', '.join('.' + item for item in _TEXT_FORMATS + _IMAGE_FORMATS)})"
             )
-        Path(path).write_bytes(self.to_bytes(name))
+        Path(path).write_bytes(self.to_bytes(name, **kwargs))
 
     def to_bytes(self, format: str = "png", **kwargs: Any) -> bytes:
         """Encode the figure in memory.

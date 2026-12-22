@@ -30,6 +30,7 @@ class Histogram(DataPlotter):
         data: Sequence[float],
         bins: int | Sequence[float] | str = "auto",
         params: HistogramParameter | None = None,
+        weights: Sequence[float] | None = None,
     ) -> None:
         """Store the data array, bin specification, and optional styling.
 
@@ -38,10 +39,19 @@ class Histogram(DataPlotter):
             bins: Bin count, explicit edges, or a :func:`numpy.histogram_bin_edges`
                 strategy name (e.g. ``"auto"``).
             params: Optional default styling.
+            weights: Optional weight of each value (matching ``data``); a bar's
+                height sums the weights of its values instead of counting them,
+                as in :func:`numpy.histogram`.
+
+        Raises:
+            ValueError: If ``weights`` does not have one entry per value.
         """
         super().__init__(params)
+        if weights is not None and len(weights) != len(data):
+            raise ValueError("weights must have one entry per value of data")
         self.data = data
         self.bins = bins
+        self.weights = weights
 
     def render_matplotlib(
         self,
@@ -58,7 +68,9 @@ class Histogram(DataPlotter):
             ValueError: If ``bins`` is not a valid bin specification.
         """
         effective = self._effective_params(params)
-        panel.ax().hist(self.data, bins=self.bins, **effective.to_matplotlib())
+        panel.ax().hist(
+            self.data, bins=self.bins, weights=self.weights, **effective.to_matplotlib()
+        )
 
     def render_plotly(
         self,
@@ -78,13 +90,15 @@ class Histogram(DataPlotter):
         go = require_plotly()
         effective = self._effective_params(params)
         values = as_float_array(self.data)
-        values = values[np.isfinite(values)]
+        finite = np.isfinite(values)
+        weights = None if self.weights is None else as_float_array(self.weights)[finite]
+        values = values[finite]
         heights: np.ndarray
         edges: np.ndarray
         if isinstance(effective, HistogramParameter) and effective.density:
-            heights, edges = np.histogram(values, bins=self.bins, density=True)
+            heights, edges = np.histogram(values, bins=self.bins, weights=weights, density=True)
         else:
-            heights, edges = np.histogram(values, bins=self.bins)
+            heights, edges = np.histogram(values, bins=self.bins, weights=weights)
         trace_kwargs = effective.to_plotly()
         trace_kwargs.pop("histnorm", None)
         if "marker" in trace_kwargs:

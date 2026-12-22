@@ -190,7 +190,7 @@ def test_pdp_ignores_non_finite_predictions_without_weight_edge_case() -> None:
 
 def test_pdp_classification_classes_sum_to_one() -> None:
     explanation = _classification_explanation("kernel")
-    first = _values(ExplanationSummary(explanation).pdp())
+    first = _values(ExplanationSummary(explanation, class_selector="class_0").pdp())
     second = _values(ExplanationSummary(explanation, class_selector="class_1").pdp())
     np.testing.assert_allclose(first + second, 1.0)
 
@@ -360,3 +360,48 @@ def test_band_k_widens_the_envelope() -> None:
 def test_band_unknown_mode_raises() -> None:
     with pytest.raises(ValueError, match="band mode"):
         ExplanationSummary(_explanation(_PREDICTIONS, _WEIGHTS)).band("bogus")
+
+
+# ---------------------------------------------------------------------------
+# default class
+# ---------------------------------------------------------------------------
+
+
+def _binary_explanation(class_names: list[str]) -> FGXplanation:
+    data = pd.DataFrame({"x": np.linspace(0.0, 1.0, 10)})
+    width = len(class_names)
+
+    def model(X: pd.DataFrame) -> np.ndarray:
+        positive = X["x"].to_numpy()
+        columns = [1.0 - positive, positive] if width == 2 else [positive / 2] * width
+        return np.column_stack(columns)
+
+    base = ClassificationBaseConfiguration(model, data, class_names=class_names)
+    feature = NumericalFeatureConfiguration("x", np.array([0.2, 0.8]))
+    return ExplanationContext(ExplanationConfiguration(base, [feature])).generate("uniform")
+
+
+def test_binary_classifier_defaults_to_its_second_class() -> None:
+    summary = ExplanationSummary(_binary_explanation(["no", "yes"]))
+
+    np.testing.assert_allclose(summary.pdp().values(), [0.2, 0.8])
+
+
+def test_explicit_class_selector_overrides_the_default() -> None:
+    summary = ExplanationSummary(_binary_explanation(["no", "yes"]), class_selector="no")
+
+    np.testing.assert_allclose(summary.pdp().values(), [0.8, 0.2])
+
+
+def test_three_classes_default_to_the_first_class_edge_case() -> None:
+    explanation = _binary_explanation(["a", "b", "c"])
+
+    np.testing.assert_allclose(ExplanationSummary(explanation).pdp().values(), [0.1, 0.4])
+    np.testing.assert_allclose(
+        ExplanationSummary(explanation, class_selector="a").pdp().values(), [0.1, 0.4]
+    )
+
+
+def test_unknown_class_selector_raises() -> None:
+    with pytest.raises(KeyError):
+        ExplanationSummary(_binary_explanation(["no", "yes"]), class_selector="maybe")

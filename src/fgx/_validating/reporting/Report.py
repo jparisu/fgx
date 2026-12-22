@@ -390,7 +390,7 @@ def _load_configuration(raw: Any) -> ValidationConfiguration:
 
     if kind == "classification":
         feature_count = max(len(feature_names), 1)
-        dataset = np.zeros((1, feature_count), dtype=float)
+        dataset = np.zeros((2, feature_count), dtype=float)
         base_configuration = ClassificationBaseConfiguration(
             model=_classification_placeholder_model,
             dataset=dataset,
@@ -398,7 +398,7 @@ def _load_configuration(raw: Any) -> ValidationConfiguration:
         )
     elif kind == "regression":
         feature_count = max(len(feature_names), 1)
-        dataset = np.zeros((1, feature_count), dtype=float)
+        dataset = np.zeros((2, feature_count), dtype=float)
         base_configuration = RegressionBaseConfiguration(
             model=_regression_placeholder_model,
             dataset=dataset,

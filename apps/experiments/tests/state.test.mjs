@@ -345,6 +345,13 @@ describe("guessTask", () => {
     assert.equal(guessTask(bikeProfile(), "temp"), "regression");
   });
 
+  it("trusts the column task of the profile over the examples", () => {
+    const column = { name: "score", kind: "numerical", n_unique: 6, examples: ["1", "2", "3", "4", "5"] };
+    const profile = { columns: [{ ...column, task: "regression" }] };
+    assert.equal(guessTask(profile, "score"), "regression");
+    assert.equal(guessTask({ columns: [column] }, "score"), "classification");
+  });
+
   it("returns null without a profile, a target or a known column", () => {
     assert.equal(guessTask(null, "cnt"), null);
     assert.equal(guessTask(bikeProfile(), ""), null);
@@ -675,9 +682,14 @@ describe("drawsOneClass", () => {
 });
 
 describe("classSelect", () => {
-  it("names the first class and applies to techniques of one class", () => {
+  it("names the first of three classes", () => {
+    const select = classSelect(["Adelie", "Chinstrap", "Gentoo"], ["m_pdp"], options());
+    assert.equal(select.emptyLabel, "Default class (Adelie)");
+  });
+
+  it("names the second of two classes and applies to techniques of one class", () => {
     assert.deepEqual(classSelect(["Adelie", "Gentoo"], ["m_pdp"], options()), {
-      emptyLabel: "First class (Adelie)",
+      emptyLabel: "Default class (Gentoo)",
       disabled: false,
       hint: "Only the techniques of one class draw it. Stacked techniques always draw every class.",
     });
@@ -692,7 +704,7 @@ describe("classSelect", () => {
 
   it("asks for a run when the classes are unknown", () => {
     const select = classSelect([], ["m_pdp"], options());
-    assert.equal(select.emptyLabel, "First class");
+    assert.equal(select.emptyLabel, "Default class");
     assert.match(select.hint, /Run once to list the classes\.$/);
   });
 

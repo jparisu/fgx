@@ -66,7 +66,7 @@ def test_penguins_with_text_island_fit_random_forest_and_predict_proba() -> None
         base_configuration=configuration,
         feature_configurations=[NumericalFeatureConfiguration("bill_length_mm", grid)],
     )
-    assert context.get_grid_predictions().shape() == (5, 171)
+    assert context.grid_predictions().shape() == (5, 171)
 
 
 def test_bike_sharing_fits_with_library_defaults() -> None:
@@ -87,7 +87,7 @@ def test_bike_sharing_fits_with_library_defaults() -> None:
         base_configuration=configuration,
         feature_configurations=[NumericalFeatureConfiguration("temp", np.linspace(0, 30, 4))],
     )
-    assert context.get_grid_predictions().shape() == (4, 243)
+    assert context.grid_predictions().shape() == (4, 243)
 
 
 def test_synthetic_classification_closed_form_pipeline() -> None:

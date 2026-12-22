@@ -45,6 +45,10 @@ package "fgx.explaining.summarizing" {
     }
 
     class "Curve · ICEBundle · Band" as SeriesValues <<frozen dataclass, _shared.py>>
+    class "default_class(class_names)" as DefaultClass <<_shared.py>> {
+        second of two classes (the positive one)
+        first class otherwise
+    }
 
     ExplanationSummary1D *-- ExplanationSummary : wraps
     ExplanationSummary1D ..> SeriesValues : returns
@@ -53,6 +57,8 @@ package "fgx.explaining.summarizing" {
 
 ExplanationSummary --> FGXplanation : aggregates over dataset_index
 ExplanationSummary ..> HyperPlane : returns
+
+ExplanationSummary ..> DefaultClass : class_selector=None
 
 note right of ExplanationSummary
   Any number of study features.

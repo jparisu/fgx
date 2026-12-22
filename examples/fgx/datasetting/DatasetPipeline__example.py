@@ -8,4 +8,4 @@ pipeline = DatasetPipeline(PenguinsDatasetAsset(), builder, test_size=0.5, rng=0
 print(pipeline.is_fitted(), len(pipeline.train_features()), len(pipeline.test_features()))
 print("test accuracy:", round(pipeline.test_score(), 3))
 base = pipeline.base_configuration("test")  # explain the model on the rows it never saw
-print(base.classes(), len(base.get_real_predictions()["Adelie"]))
+print(base.classes(), len(base.real_predictions()["Adelie"]))

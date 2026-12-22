@@ -106,12 +106,13 @@ class Panel(ABC):
         """
 
     @abstractmethod
-    def save(self, path: str | os.PathLike[str]) -> None:
+    def save(self, path: str | os.PathLike[str], **kwargs: Any) -> None:
         """Persist the wrapped figure to a file, choosing the format from its suffix.
 
         Args:
             path: Destination file path; its suffix (e.g. ``.png``, ``.svg``,
                 ``.html``) selects the output format.
+            **kwargs: Backend-specific export options, as in :meth:`to_bytes`.
         """
 
     @abstractmethod

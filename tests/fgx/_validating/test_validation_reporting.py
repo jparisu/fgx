@@ -240,7 +240,7 @@ def test_regression_report_nn_baseline_mae_matches_manual_reference() -> None:
 
 
 def test_regression_report_baseline_metrics_return_zero_for_empty_report() -> None:
-    report = RegressionReport(_regression_configuration([1.0], UniformLocality()))
+    report = RegressionReport(_regression_configuration([1.0, 2.0], UniformLocality()))
 
     assert report.mean_baseline_mae() == pytest.approx(0.0)
     assert report.mean_baseline_rmse() == pytest.approx(0.0)
@@ -374,7 +374,7 @@ def test_classification_report_round_trip_keeps_probability_vectors(tmp_path: Pa
 
 
 def test_empty_report_round_trip(tmp_path: Path) -> None:
-    report = RegressionReport(_regression_configuration([1.0], UniformLocality()))
+    report = RegressionReport(_regression_configuration([1.0, 2.0], UniformLocality()))
     destination = tmp_path / "empty.npz"
     report.save(destination)
 
@@ -425,7 +425,7 @@ def test_legacy_report_loads_with_allow_pickle(tmp_path: Path) -> None:
 
 def test_load_rejects_unknown_report_type(tmp_path: Path) -> None:
     destination = tmp_path / "unknown.npz"
-    report = RegressionReport(_regression_configuration([1.0], UniformLocality()))
+    report = RegressionReport(_regression_configuration([1.0, 2.0], UniformLocality()))
     report.save(destination)
     with np.load(destination) as raw:
         content = {key: raw[key] for key in raw.files}

@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import warnings
 from collections.abc import Iterable, Mapping, Sequence
 from numbers import Integral, Real
 from typing import Any, TypeVar, cast
@@ -18,7 +19,7 @@ import numpy as np
 import pandas as pd
 from numpy.typing import ArrayLike
 from pandas import CategoricalDtype, DataFrame, Series
-from pandas.api.types import is_bool_dtype, is_numeric_dtype
+from pandas.api.types import is_bool_dtype, is_datetime64_any_dtype, is_numeric_dtype
 
 from fgx.coring import ExplanationContext
 from fgx.coring.configuring import ExplanationConfiguration
@@ -32,6 +33,7 @@ from fgx.coring.configuring.featuring import (
 from fgx.coring.configuring.localiting import LocalityConfiguration, default_localities
 from fgx.coring.configuring.localiting.LocalityConfiguration import KernelFactory
 from fgx.explaining.summarizing import FeatureKind
+from fgx.explaining.summarizing._shared import default_class
 from fgx.mathing.localiting import Locality
 
 _T = TypeVar("_T")
@@ -73,19 +75,22 @@ def validate_choice(name: str, value: object, choices: Sequence[str]) -> str:
     return value
 
 
-def validate_grid_size(grid_size: object) -> int:
+def validate_grid_size(grid_size: object) -> int | None:
     """Return the number of numerical grid points.
 
     Args:
-        grid_size: Requested number of evenly spaced grid values.
+        grid_size: Requested number of evenly spaced grid values, or ``None``
+            for the library default.
 
     Returns:
-        The number as an ``int``.
+        The number as an ``int``, or ``None``.
 
     Raises:
         TypeError: If ``grid_size`` is not an integer (booleans included).
         ValueError: If ``grid_size`` is smaller than ``2``.
     """
+    if grid_size is None:
+        return None
     if isinstance(grid_size, bool) or not isinstance(grid_size, Integral):
         raise TypeError(f"grid_size must be an integer, got {grid_size!r}")
     if int(grid_size) < 2:
@@ -268,7 +273,8 @@ def validate_class_selector(selector: object, classes: Sequence[str]) -> None:
 
     Args:
         selector: Class name, class position (negative ones count from the
-            end), or ``None`` (the first class).
+            end), or ``None`` (the default class: the second of two, the
+            first otherwise).
         classes: The model's class names.
 
     Raises:
@@ -293,7 +299,8 @@ def class_key(keys: Sequence[str], selector: str | int | None) -> str:
 
     Args:
         keys: Class names in model output order.
-        selector: Class name, class position, or ``None`` (the first class).
+        selector: Class name, class position, or ``None`` (the default class:
+            the second of two, the first otherwise).
 
     Returns:
         The selected class name.
@@ -304,7 +311,7 @@ def class_key(keys: Sequence[str], selector: str | int | None) -> str:
     """
     validate_class_selector(selector, keys)
     if selector is None:
-        return keys[0]
+        return default_class(list(keys))
     if isinstance(selector, str):
         return selector
     return keys[int(selector)]
@@ -411,6 +418,44 @@ def keys_as_names(option: _T) -> _T:
     return option
 
 
+def dataset_columns(bases: Iterable[BaseConfiguration]) -> list[str]:
+    """Return the feature names of every dataset, each once, in order of appearance.
+
+    Args:
+        bases: The base configurations of the datasets.
+
+    Returns:
+        The column names.
+    """
+    columns: dict[str, None] = {}
+    for base in bases:
+        columns.update(dict.fromkeys(base.features()))
+    return list(columns)
+
+
+def check_feature_names(option: str, names: Iterable[str], columns: Sequence[str]) -> None:
+    """Raise an error when an option names a feature that is not a dataset column.
+
+    A per-feature option may name a column that the figure does not study, so
+    one option can serve several figures; a name that is no column at all is
+    a typo, and the option would be silently ignored.
+
+    Args:
+        option: Name of the option, for the message.
+        names: The feature names the option holds.
+        columns: The columns of the datasets.
+
+    Raises:
+        ValueError: If a name is not in ``columns``.
+    """
+    unknown = sorted(str(name) for name in names if name not in columns)
+    if unknown:
+        raise ValueError(
+            f"{option} names {unknown}, which are not columns of the dataset; "
+            f"columns: {list(columns)}"
+        )
+
+
 def normalize_features(features: object, *, allow_empty: bool = False) -> list[str]:
     """Return feature names as a list of strings.
 
@@ -487,7 +532,7 @@ def build_feature_configuration(
     dataframe: DataFrame,
     feature: str,
     categorical: bool,
-    n_points: int | None = None,
+    grid_size: int | None = None,
 ) -> FeatureConfiguration:
     """Return the default configuration of a feature given by name.
 
@@ -500,7 +545,7 @@ def build_feature_configuration(
         dataframe: Reference dataset.
         feature: Feature name.
         categorical: Whether the feature is categorical.
-        n_points: Number of numerical grid values (library default if ``None``).
+        grid_size: Number of numerical grid values (library default if ``None``).
 
     Returns:
         The feature configuration.
@@ -511,7 +556,7 @@ def build_feature_configuration(
     """
     if categorical:
         return CategoricalFeatureConfiguration.from_default(dataframe, feature)
-    return NumericalFeatureConfiguration.from_default(dataframe, feature, n_points=n_points)
+    return NumericalFeatureConfiguration.from_default(dataframe, feature, grid_size=grid_size)
 
 
 def finite_max(values: ArrayLike) -> float:
@@ -543,7 +588,7 @@ def study_feature(context: ExplanationContext) -> str:
     """
     if not isinstance(context, ExplanationContext):
         raise TypeError(f"context must be an ExplanationContext, got {type(context).__name__}")
-    studied = context.configuration.features_to_study()
+    studied = context.configuration.study_features()
     if len(studied) != 1:
         raise ValueError(f"the context must study exactly one feature, it studies {studied}")
     return str(studied[0])
@@ -635,7 +680,7 @@ def default_context(
     categorical: bool | None = None,
     period: float | None = None,
     smoothing: float | None = None,
-    grid_size: int = 100,
+    grid_size: int | None = None,
     kernel: KernelFactory | None = None,
     bandwidth_factor: float = 1.0,
     localities: Mapping[str, Locality] | None = None,
@@ -645,8 +690,9 @@ def default_context(
     The context studies ``name`` with ``configuration``, or with its default
     configuration: the observed categories of a categorical feature
     (``categorical``, or a string / object / ``category`` / boolean column) and
-    ``grid_size`` evenly spaced values over the observed range of a numerical
-    one. Its localities are the three defaults of :func:`default_localities`
+    the default grid of a numerical one
+    (:meth:`NumericalFeatureConfiguration.from_default` with ``grid_size``).
+    Its localities are the three defaults of :func:`default_localities`
     (with ``kernel``, ``bandwidth_factor``, the cyclic ``period`` and the
     categorical ``smoothing``), then ``localities``, which replace them or add
     new names.
@@ -660,7 +706,8 @@ def default_context(
         period: Period of a cyclic numerical feature, or ``None``.
         smoothing: Aitchison-Aitken ``lambda`` of a categorical feature, or
             ``None`` for the library default.
-        grid_size: Number of grid values of a numerical feature.
+        grid_size: Number of grid values of a numerical feature, or ``None``
+            for the default grid.
         kernel: Kernel of the ``"kernel"`` locality of a numerical feature;
             the library default when ``None``.
         bandwidth_factor: Factor applied to the Silverman width of that kernel.
@@ -673,6 +720,10 @@ def default_context(
         ValueError: If ``name`` is not a feature of the dataset, a categorical
             feature has a period, or the column does not suit its
             configuration.
+
+    Warns:
+        UserWarning: If the column holds dates, which are studied as
+            categories.
     """
     available = base.features()
     if name not in available:
@@ -680,9 +731,11 @@ def default_context(
     dataframe = dataframe_of(base)
     if configuration is None:
         if categorical is None:
-            categorical = is_categorical_column(feature_column(dataframe, name))
+            column = feature_column(dataframe, name)
+            categorical = is_categorical_column(column)
+            _warn_about_dates(name, column)
         configuration = build_feature_configuration(
-            dataframe, name, categorical=categorical, n_points=grid_size
+            dataframe, name, categorical=categorical, grid_size=grid_size
         )
     is_categorical = isinstance(configuration, CategoricalFeatureConfiguration)
     if is_categorical and period is not None:
@@ -700,3 +753,14 @@ def default_context(
     for locality_name, locality in (localities or {}).items():
         localities_of[locality_name] = LocalityConfiguration([name], locality)
     return ExplanationContext(ExplanationConfiguration(base, [configuration], localities_of))
+
+
+def _warn_about_dates(name: str, column: Series) -> None:
+    """Warn that a date column is studied as categories, one per date."""
+    if is_datetime64_any_dtype(column.dtype):
+        warnings.warn(
+            f"Feature {name!r} holds dates, so it is studied as {column.nunique()} categories; "
+            "convert it to a number (e.g. days since the first date) to study it as numerical.",
+            UserWarning,
+            stacklevel=4,
+        )

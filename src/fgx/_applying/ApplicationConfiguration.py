@@ -83,7 +83,8 @@ class ApplicationConfiguration:
             kernel, in ``[0, 1]`` and at most ``(gamma - 1) / gamma`` for a
             feature with ``gamma`` categories.
         class_name: Class drawn by the one-class techniques (``PDP``, ``l-PDP``,
-            ...) of a classifier; ``None`` draws the first class.
+            ...) of a classifier; ``None`` draws the default class (the
+            second of two, the first otherwise).
         distribution: Draw the distribution row.
         format: Figure format: ``"png"``, ``"svg"``, ``"pdf"`` or ``"html"``
             (interactive, needs the plotly extra).

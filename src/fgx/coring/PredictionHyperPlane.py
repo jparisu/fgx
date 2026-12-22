@@ -14,7 +14,7 @@ class PredictionHyperPlane(HyperPlane):
 
     It is a :class:`HyperPlane` whose cells are dictionaries mapping every
     class name to the prediction of that cell, as
-    :meth:`ExplanationConfiguration.get_grid_predictions` documents. The
+    :meth:`ExplanationConfiguration.grid_predictions` documents. The
     dictionaries are only built the first time a cell is read;
     :meth:`class_values` gives the predictions of one class without them.
     """

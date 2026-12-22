@@ -53,6 +53,43 @@ def test_line_cloud_sparse_overlay_is_more_opaque_than_dense() -> None:
     assert sparse.effective_alpha() <= 1.0
 
 
+def test_line_cloud_drops_a_lone_point_without_point_spans() -> None:
+    plot = LineCloud([[0.0, 1.0, 2.0]], mask=[[True, False, True]])
+    assert plot._polylines() == []
+
+
+def test_line_cloud_point_spans_draw_a_lone_point_flat(mpl_panel: MatplotlibPanel) -> None:
+    spans = [[-0.5, 0.5], [0.5, 1.5], [1.5, 2.5]]
+    plot = LineCloud([[4.0, 5.0, 6.0]], mask=[[True, False, True]], point_spans=spans)
+    assert plot._polylines() == [([-0.5, 0.5], [4.0, 4.0]), ([1.5, 2.5], [6.0, 6.0])]
+    plot.render_matplotlib(mpl_panel)
+    assert len(mpl_panel.ax().collections[0].get_segments()) == 2
+
+
+def test_line_cloud_point_spans_keep_longer_runs_and_widths(mpl_panel: MatplotlibPanel) -> None:
+    spans = [[0.0, 1.0]] * 4
+    widths = [[1.0, 3.0, 2.0, 5.0]]
+    plot = LineCloud(
+        [[0.0, 1.0, 2.0, 3.0]],
+        mask=[[True, True, False, True]],
+        widths=widths,
+        point_spans=spans,
+    )
+    assert plot._polylines() == [([0.0, 1.0], [0.0, 1.0]), ([0.0, 1.0], [3.0, 3.0])]
+    plot.render_matplotlib(mpl_panel)
+    drawn = sorted(float(w) for c in mpl_panel.ax().collections for w in c.get_linewidths())
+    assert drawn == [2.0, 5.0]
+
+
+@pytest.mark.parametrize(
+    "spans",
+    [[[0.0, 1.0]], [[0.0, 1.0], [2.0, 1.0]], [[0.0, NAN], [0.0, 1.0]], [0.0, 1.0]],
+)
+def test_line_cloud_rejects_bad_point_spans(spans: list) -> None:
+    with pytest.raises(ValueError, match="point_spans"):
+        LineCloud([[0.0, 1.0]], point_spans=spans)
+
+
 def test_line_cloud_mask_splits_contiguous_runs() -> None:
     # One line, mask true on two disjoint runs -> two polylines.
     mask = [[True, True, False, True, True]]

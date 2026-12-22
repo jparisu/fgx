@@ -78,6 +78,49 @@ def test_histogram_plotly_invalid_bins_raises(plotly_panel: PlotlyPanel) -> None
         Histogram([1, 2, 3], bins="not_a_strategy").render_plotly(plotly_panel)
 
 
+def test_histogram_weights_sum_per_bar_matplotlib(mpl_panel: MatplotlibPanel) -> None:
+    Histogram([1.0, 2.0, 2.0], bins=[0.5, 1.5, 2.5], weights=[0.5, 0.25, 0.25]).render_matplotlib(
+        mpl_panel
+    )
+    assert [patch.get_height() for patch in mpl_panel.ax().patches] == [0.5, 0.5]
+
+
+def test_histogram_weights_sum_per_bar_plotly(plotly_panel: PlotlyPanel) -> None:
+    data = [1.0, 2.0, 2.0, NAN]
+    Histogram(data, bins=[0.5, 1.5, 2.5], weights=[2.0, 1.0, 3.0, 9.0]).render_plotly(plotly_panel)
+    np.testing.assert_allclose(plotly_panel.fig().data[0].y, [2.0, 4.0])
+
+
+def test_histogram_weights_with_density_are_normalized_edge_case(
+    mpl_panel: MatplotlibPanel,
+) -> None:
+    Histogram(
+        [1.0, 2.0],
+        bins=[0.5, 1.5, 2.5],
+        params=HistogramParameter(density=True),
+        weights=[3.0, 1.0],
+    ).render_matplotlib(mpl_panel)
+    assert [patch.get_height() for patch in mpl_panel.ax().patches] == [0.75, 0.25]
+
+
+def test_histogram_linestyle_dashes_the_bar_borders(mpl_panel: MatplotlibPanel) -> None:
+    params = HistogramParameter(edge_color=RED, linestyle="--")
+    Histogram([1.0, 2.0], bins=2, params=params).render_matplotlib(mpl_panel)
+    assert all(patch.get_linestyle() != "solid" for patch in mpl_panel.ax().patches)
+
+
+def test_histogram_linestyle_is_left_out_on_plotly_edge_case(plotly_panel: PlotlyPanel) -> None:
+    params = HistogramParameter(edge_color=RED, linestyle="--")
+    assert "linestyle" not in params.to_plotly()
+    Histogram([1.0, 2.0], bins=2, params=params).render_plotly(plotly_panel)
+    assert plotly_panel.fig().data[0].type == "bar"
+
+
+def test_histogram_weights_length_mismatch_raises() -> None:
+    with pytest.raises(ValueError, match="weights"):
+        Histogram([1.0, 2.0], weights=[1.0])
+
+
 def test_histogram_auto_bins_default(mpl_panel: MatplotlibPanel) -> None:
     Histogram([1, 2, 3, 4]).render_matplotlib(mpl_panel)
     assert len(mpl_panel.ax().patches) > 0

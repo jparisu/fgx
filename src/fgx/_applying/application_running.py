@@ -62,6 +62,7 @@ from fgx.datasetting import (
 )
 from fgx.datasetting.modeling import default_hyperparameters
 from fgx.explaining.gridding import ExplanationGridPlot
+from fgx.explaining.summarizing._shared import default_class
 from fgx.mathing.randoming import RandomGenerator
 
 _RESERVED_PARAMETERS = frozenset({"rng", "prediction_method", "categorical_features"})
@@ -526,10 +527,11 @@ def _plan_explanation(
     """Return the whole run plan once the explained rows are known."""
     data = base.dataset
     assert isinstance(data, DataFrame)
+    only_categorical = _draws_only_categorical(configuration, table)
     features = (
         configuration.features
-        or _paper_features(table, data, notes)
-        or _choose_features(base, data, table, rng, notes)
+        or _paper_features(table, data, notes, only_categorical)
+        or _choose_features(base, data, table, rng, notes, only_categorical)
     )
     _check_categories(features, table, data, configuration.categorical_smoothing)
     return RunPlan(
@@ -558,10 +560,19 @@ def _plan_explanation(
     )
 
 
-def _paper_features(table: TablePlan, data: DataFrame, notes: list[str]) -> tuple[str, ...]:
+def _draws_only_categorical(configuration: ApplicationConfiguration, table: TablePlan) -> bool:
+    """Return whether a ticked technique draws categorical features only (violins, boxes)."""
+    techniques = configuration.techniques or default_techniques(table.problem_type)
+    return any(name in CATEGORICAL_ONLY_TECHNIQUES for name in techniques)
+
+
+def _paper_features(
+    table: TablePlan, data: DataFrame, notes: list[str], only_categorical: bool = False
+) -> tuple[str, ...]:
     """Return the features the paper explains for a bundled dataset, or nothing.
 
-    They apply to the dataset's default target when none of them was dropped.
+    They apply to the dataset's default target when none of them was dropped,
+    and, with ``only_categorical``, when they are all categorical.
     """
     if table.dataset is None or table.dataset not in PAPER_FEATURES:
         return ()
@@ -569,6 +580,8 @@ def _paper_features(table: TablePlan, data: DataFrame, notes: list[str]) -> tupl
     if dataset_metadata(table.dataset).target != table.target:
         return ()
     if not all(feature in data.columns for feature in features):
+        return ()
+    if only_categorical and any(name not in table.categorical_columns for name in features):
         return ()
     notes.append(
         f"No features chosen: explaining {', '.join(features)}, the features the paper "
@@ -583,13 +596,24 @@ def _choose_features(
     table: TablePlan,
     rng: RandomGenerator,
     notes: list[str],
+    only_categorical: bool = False,
 ) -> tuple[str, ...]:
-    """Return up to three features whose shuffling changes the predictions most."""
+    """Return up to three features whose shuffling changes the predictions most.
+
+    With ``only_categorical`` (a ticked technique draws categorical features
+    only) the candidates are the categorical features.
+    """
     candidates = [
         str(name)
         for name in data.columns
         if _explainable(data[name], str(name) in table.categorical_columns)
+        and (not only_categorical or str(name) in table.categorical_columns)
     ]
+    if not candidates and only_categorical:
+        raise ValueError(
+            f"{sorted(CATEGORICAL_ONLY_TECHNIQUES)} only draw categorical features, and the "
+            "data has no categorical feature to explain; tick another technique"
+        )
     if not candidates:
         raise ValueError("No feature can be explained: every feature column is constant")
     changes = _prediction_changes(base, data, candidates, rng)
@@ -693,8 +717,8 @@ def _class_notes(plan: RunPlan, base: BaseConfiguration) -> list[str]:
     if one_class and plan.class_name is not None:
         return [f"Class drawn: {plan.class_name!r}."]
     if one_class:
-        first = str(base.classes()[0])
-        return [f"Class drawn: {first!r} (the first class; choose another class to change it)."]
+        drawn = default_class([str(name) for name in base.classes()])
+        return [f"Class drawn: {drawn!r} (the default class; choose another class to change it)."]
     if plan.class_name is not None:
         return [
             f"class_name {plan.class_name!r} is not used: {', '.join(plan.techniques)} draw "
@@ -747,7 +771,7 @@ def _lpdp_gap_notes(plan: RunPlan, base: BaseConfiguration) -> list[str]:
         if feature in plan.table.categorical_columns:
             continue
         configuration = NumericalFeatureConfiguration.from_default(
-            data, feature, n_points=plan.grid_size
+            data, feature, grid_size=plan.grid_size
         )
         period = plan.explained_cyclic.get(feature)
         kernel = LocalityConfiguration.from_kernel(

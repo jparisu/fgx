@@ -101,7 +101,7 @@ def _context(features: list[str] | None = None) -> ExplanationContext:
     configurations = [
         CategoricalFeatureConfiguration.from_default(dataset, feature)
         if feature == "g"
-        else NumericalFeatureConfiguration.from_default(dataset, feature, n_points=5)
+        else NumericalFeatureConfiguration.from_default(dataset, feature, grid_size=5)
         for feature in features or []
     ]
     return ExplanationContext(ExplanationConfiguration(base, configurations))

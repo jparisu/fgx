@@ -12,16 +12,19 @@ participant "ExplanationSummary1D" as Summary
 participant "Panel" as Panel
 
 User -> Plot : ExplanationGridPlot(contexts, techniques, ...)\nor ExplanationGridPlot.from_default(base, features, ...)
-User -> Plot : save(path) / show()
+Plot -> Layer : check(context) for every cell\n(option names, localities, model and feature kinds)
+note right : fails before drawing;\nthe model is not called
+User -> Plot : save(path, backend=...) / show(backend=...)
 
 Plot -> Plot : bind rows/cols to technique rows,\nfeatures or datasets
-Plot -> Builder : build(GridShape(rows, cols, distribution_row, shared axes))
+Plot -> Builder : build(GridShape(rows, cols, distribution_row, shared axes))\nof the chosen backend
 Builder --> Plot : PanelGrid
 
 loop each (row, col) cell
     Plot -> Canvas : Canvas(context of the cell's feature,\nrow of techniques, registry, band_mode)
     Canvas -> Registry : get(name)
     Registry --> Canvas : Layer (with the params of the entry)
+    Canvas -> Layer : check(context)
     Plot -> Grid : cell(row, col)
     Grid --> Plot : Panel
     Plot -> Canvas : draw(panel)

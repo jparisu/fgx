@@ -39,6 +39,18 @@ if TYPE_CHECKING:
         load_dataset,
     )
     from fgx.explaining import Canvas, ExplanationGridPlot
+    from fgx.explaining.layering import (
+        BandLayer,
+        ClassDensityLayer,
+        ClassDistributionLayer,
+        ClassStackLayer,
+        DistributionLayer,
+        IceLayer,
+        Layer,
+        LayerRegistry,
+        MeanLayer,
+        PointsLayer,
+    )
     from fgx.explaining.summarizing import ExplanationSummary, ExplanationSummary1D
     from fgx.mathing.localiting import ProductLocality, UniformLocality
     from fgx.mathing.localiting.kerneling import (
@@ -71,6 +83,17 @@ _EXPORTS: dict[str, str] = {
     "ExplanationGridPlot": "fgx.explaining",
     "ExplanationSummary": "fgx.explaining.summarizing",
     "ExplanationSummary1D": "fgx.explaining.summarizing",
+    # Layers: the pieces a Canvas draws, and the registry of their names
+    "Layer": "fgx.explaining.layering",
+    "LayerRegistry": "fgx.explaining.layering",
+    "IceLayer": "fgx.explaining.layering",
+    "MeanLayer": "fgx.explaining.layering",
+    "BandLayer": "fgx.explaining.layering",
+    "PointsLayer": "fgx.explaining.layering",
+    "DistributionLayer": "fgx.explaining.layering",
+    "ClassStackLayer": "fgx.explaining.layering",
+    "ClassDensityLayer": "fgx.explaining.layering",
+    "ClassDistributionLayer": "fgx.explaining.layering",
     # Localities and kernels
     "UniformLocality": "fgx.mathing.localiting",
     "ProductLocality": "fgx.mathing.localiting",
@@ -116,6 +139,16 @@ __all__ = [
     "ExplanationGridPlot",
     "ExplanationSummary",
     "ExplanationSummary1D",
+    "Layer",
+    "LayerRegistry",
+    "IceLayer",
+    "MeanLayer",
+    "BandLayer",
+    "PointsLayer",
+    "DistributionLayer",
+    "ClassStackLayer",
+    "ClassDensityLayer",
+    "ClassDistributionLayer",
     "UniformLocality",
     "ProductLocality",
     "MarginalLocality",

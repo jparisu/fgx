@@ -134,9 +134,11 @@ class LocalityConfiguration:
     ) -> LocalityConfiguration:
         """Build the m-PDP locality: ``1`` when an instance shares the bin of ``x_S``.
 
-        A numerical feature uses the univariate Silverman bins of
-        :meth:`BinLimits.from_silverman_bins` on ``data`` (a single row gets
-        the bin ``[v - 0.5, v + 0.5]``); a categorical feature uses one bin per
+        A numerical feature uses the default bins of
+        :meth:`BinLimits.from_default` on ``data``: one bin centred on each
+        integer of an integer feature with at most ``25`` values, the
+        univariate Silverman bins otherwise (a single row gets the bin
+        ``[v - 0.5, v + 0.5]``); a categorical feature uses one bin per
         category. Dimensions multiply, so the weight is ``1`` only when the
         instance shares the bin of the grid point in every feature.
 
@@ -162,7 +164,7 @@ class LocalityConfiguration:
         if numerical:
             columns = points[:, numerical]
             if columns.shape[0] >= 2:
-                limits = BinLimits.from_silverman_bins(columns).limits
+                limits = BinLimits.from_default(columns).limits
             else:
                 limits = [np.array([value - 0.5, value + 0.5]) for value in columns[0]]
             numerical_limits = dict(zip(numerical, limits, strict=True))

@@ -92,6 +92,41 @@ def test_bin_segments_cut_a_marginal_mean_per_bin(regression: ExplanationContext
     assert sum(len(xs) for xs, _ in segments) == 12
 
 
+def test_marginal_spans_give_each_value_its_bin(month: ExplanationContext) -> None:
+    x = np.arange(1.0, 13.0)
+    spans = _shared.marginal_spans(month, "marginal", x)
+    assert spans is not None
+    np.testing.assert_allclose(spans, np.column_stack([x - 0.5, x + 0.5]))
+
+
+def test_marginal_spans_follow_silverman_bins(regression: ExplanationContext) -> None:
+    x = _shared.feature_positions(_shared.explanation_summary(regression, "marginal"))
+    spans = _shared.marginal_spans(regression, "marginal", x)
+    assert spans is not None
+    assert np.all((spans[:, 0] <= x) & (x <= spans[:, 1]))
+
+
+def test_marginal_spans_are_none_without_a_marginal_locality_edge_case(
+    month: ExplanationContext,
+) -> None:
+    x = np.arange(1.0, 13.0)
+    assert _shared.marginal_spans(month, "uniform", x) is None
+    assert _shared.marginal_spans(month, "kernel", x) is None
+    assert _shared.marginal_spans(month, "missing", x) is None
+
+
+def test_bin_segments_draw_a_one_point_bin_flat_across_its_span(
+    month: ExplanationContext,
+) -> None:
+    summary = _shared.explanation_summary(month, "marginal")
+    spans = _shared.marginal_spans(month, "marginal", _shared.feature_positions(summary))
+    segments = _shared.bin_segments(summary, spans)
+    assert len(segments) == 12
+    first_x, first_y = segments[0]
+    assert first_x == [0.5, 1.5] and first_y[0] == first_y[1]
+    assert all(len(xs) == 1 for xs, _ in _shared.bin_segments(summary))
+
+
 def test_draw_markers_draws_finite_points_only(mpl_panel: MatplotlibPanel) -> None:
     navy = Color.from_name("navy")
     _shared.draw_markers(

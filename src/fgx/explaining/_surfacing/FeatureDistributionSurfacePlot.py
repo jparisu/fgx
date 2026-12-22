@@ -75,7 +75,7 @@ class FeatureDistributionSurfacePlot:
             raise ValueError(f"Unknown technique: {technique!r}")
         if not isinstance(context, ExplanationContext):
             raise TypeError(f"context must be an ExplanationContext, got {type(context).__name__}")
-        studied = context.configuration.features_to_study()
+        studied = context.configuration.study_features()
         if len(studied) != 1:
             raise ValueError(f"the context must study exactly one feature, it studies {studied}")
         self._context = context
@@ -199,7 +199,7 @@ class FeatureDistributionSurfacePlot:
         base = self._context.configuration.base_configuration
         dataframe = dataframe_of(base)
         raw_x = _numeric_column(feature_column(dataframe, self._feature).to_numpy())
-        predictions = base.get_real_predictions()
+        predictions = base.real_predictions()
         raw_y = np.asarray(predictions[class_key(list(predictions), self._class_selector)])
         return raw_x, raw_y.astype(float)
 

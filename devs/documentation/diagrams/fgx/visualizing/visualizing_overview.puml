@@ -30,7 +30,7 @@ package "fgx.visualizing  (src/fgx/visualizing/)" #FFF6E5 {
                 +{abstract} hide_ticks() / hide_y_ticks()
                 +{abstract} add_headroom() / add_color_legend()
                 +{abstract} backend_figure()
-                +{abstract} save(path) / to_bytes() / show() / close()
+                +{abstract} save(path, **options) / to_bytes() / show() / close()
             }
             class MatplotlibPanel {
                 +ax() / figure()
@@ -78,7 +78,7 @@ package "fgx.visualizing  (src/fgx/visualizing/)" #FFF6E5 {
             +cell(row, col) : Panel
             +distribution_cell(col) : Panel
             +figure_panel() : Panel
-            +save(path) / to_bytes() / show()
+            +save(path, **options) / to_bytes() / show()
             +{abstract} share_distribution_y() / gather_legend()
             +{abstract} resize_legends() / set_panel_labels()
             +{abstract} set_column_titles()

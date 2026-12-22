@@ -28,22 +28,62 @@ For the interactive plotly backend, use `pip install "fgx[plotly] @ git+https://
 ## Example
 
 ```python
+import numpy as np
+
 import fgx
 
-dataset = fgx.BikeSharingDatasetAsset()
+features = [
+    "season",
+    "yr",
+    "mnth",
+    "holiday",
+    "weekday",
+    "workday",
+    "weather",
+    "temp",
+    "hum",
+    "windspeed",
+    "days_since_2011",
+]
+dataset = fgx.BikeSharingDatasetAsset(features=features)
 builder = fgx.SklearnModelBuilder.from_preset("random_forest", "regression", rng=0)
 pipeline = fgx.DatasetPipeline(dataset, builder, test_size=1 / 3, rng=0).fit()
 
-base = pipeline.base_configuration()
+month = fgx.NumericalFeatureConfiguration("mnth", np.arange(1, 13, dtype=float))  # whole months
+base = pipeline.base_configuration("test")
+
+points = ("raw", {"size": 12.0, "alpha": 0.4})  # the test rows, under the curves
 plot = fgx.ExplanationGridPlot.from_default(
-    base, ["temp", "hum", "mnth"], cyclic_features={"mnth": 12}
+    base,
+    ["temp", "hum", month],
+    cyclic_features={"mnth": 12},  # December and January are one month apart
+    techniques=[
+        [points, "ICE", "PDP"],
+        [points, "m-ICE", "m-PDP"],
+        [points, "l-PDP-std", "l-PDP"],
+    ],
+    distribution_pdf=True,
+    grid_size=120,
+    shared_y="all",
+    legend_cell=None,
+    width=12.0,
+    height=8.8,
+    axis_font_size=13,
+    axis_labels={
+        "raw + ICE + PDP": "PDP",
+        "raw + m-ICE + m-PDP": "m-PDP",
+        "raw + l-PDP-std + l-PDP": "l-PDP ± std",
+    },
+    feature_ticks={"mnth": {2: "Feb", 5: "May", 8: "Aug", 11: "Nov"}},
 )
 plot.save("bike_sharing.png")
 ```
 
-This trains a random forest on the bundled bike-sharing data and writes the figure above:
-one column per feature, one row per technique (PDP, l-PDP and m-PDP, each over its ICE curves)
-and the data distribution at the bottom.
+This trains a random forest on the bundled bike-sharing data and draws the figure above
+(saved as `bike_sharing.png`): one column per feature, with the test rows as grey points.
+The rows are PDP over its ICE curves, m-PDP over its m-ICE curves,
+and l-PDP with one and two standard deviations;
+the bottom row is the data distribution with its kernel density estimate.
 To explain your own fitted model, pass its prediction function and your DataFrame `X`
 (for a classifier, `predict_proba` and `ClassificationBaseConfiguration`):
 
@@ -52,8 +92,8 @@ base = fgx.RegressionBaseConfiguration(model.predict, X)
 fgx.ExplanationGridPlot.from_default(base, ["feature_a", "feature_b"]).save("my_model.png")
 ```
 
-For a classifier, line techniques such as PDP draw one class: the first by default,
-or the one `class_selector` picks. The row label names it.
+For a classifier, line techniques such as PDP draw one class: by default the second of two
+(the positive class), the first of more, or the one `class_selector` picks. The row label names it.
 
 One cell on its own is a `Canvas`. Save it, or draw it in your own matplotlib axes or plotly subplot:
 

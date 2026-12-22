@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -31,6 +33,10 @@ def test_validate_choice() -> None:
 @pytest.mark.parametrize("size", [2, 100, np.int64(30)])
 def test_validate_grid_size_accepts_integers(size: int) -> None:
     assert _shared.validate_grid_size(size) == int(size)
+
+
+def test_validate_grid_size_keeps_none_for_the_default_edge_case() -> None:
+    assert _shared.validate_grid_size(None) is None
 
 
 @pytest.mark.parametrize(("size", "error"), [(1, ValueError), (2.0, TypeError), (False, TypeError)])
@@ -146,7 +152,7 @@ def _context(features: list[str] | None = None) -> ExplanationContext:
     configurations = [
         CategoricalFeatureConfiguration.from_default(dataset, feature)
         if feature == "g"
-        else NumericalFeatureConfiguration.from_default(dataset, feature, n_points=5)
+        else NumericalFeatureConfiguration.from_default(dataset, feature, grid_size=5)
         for feature in features or []
     ]
     return ExplanationContext(ExplanationConfiguration(base, configurations))
@@ -205,7 +211,7 @@ def test_dataframe_of() -> None:
 
 def test_build_feature_configuration() -> None:
     frame = _context().configuration.reference_dataframe()
-    numerical = _shared.build_feature_configuration(frame, "x", False, n_points=4)
+    numerical = _shared.build_feature_configuration(frame, "x", False, grid_size=4)
     assert isinstance(numerical, NumericalFeatureConfiguration)
     assert len(numerical.feature_values) == 4
     categorical = _shared.build_feature_configuration(frame, "g", True)
@@ -267,7 +273,7 @@ def _classifier_context() -> ExplanationContext:
         return np.column_stack([values, 1.0 - values])
 
     base = ClassificationBaseConfiguration(model=model, dataset=dataset, class_names=["yes", "no"])
-    configuration = NumericalFeatureConfiguration.from_default(dataset, "x", n_points=4)
+    configuration = NumericalFeatureConfiguration.from_default(dataset, "x", grid_size=4)
     return ExplanationContext(ExplanationConfiguration(base, [configuration]))
 
 
@@ -320,3 +326,22 @@ def test_default_context_rejects_a_missing_or_cyclic_categorical_feature() -> No
         _shared.default_context(base, "missing")
     with pytest.raises(ValueError, match="cyclic"):
         _shared.default_context(base, "g", period=3.0)
+
+
+def test_default_context_warns_that_dates_are_studied_as_categories() -> None:
+    data = pd.DataFrame({"day": pd.date_range("2024-01-01", periods=4), "y": np.arange(4.0)})
+    base = RegressionBaseConfiguration(lambda X: X["y"].to_numpy(), data)
+
+    with pytest.warns(UserWarning, match="'day' holds dates, so it is studied as 4 categories"):
+        context = _shared.default_context(base, "day")
+
+    assert _shared.feature_kind(context).name == "CATEGORICAL"
+
+
+def test_default_context_does_not_warn_about_dates_declared_categorical_edge_case() -> None:
+    data = pd.DataFrame({"day": pd.date_range("2024-01-01", periods=4), "y": np.arange(4.0)})
+    base = RegressionBaseConfiguration(lambda X: X["y"].to_numpy(), data)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        _shared.default_context(base, "day", categorical=True)

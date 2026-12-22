@@ -34,7 +34,7 @@ package "fgx.explaining.canvasing" {
     class Canvas {
         + draw(target, row?, col?)
         + figure(backend)
-        + save(path) / show()
+        + save(path, backend) / show(backend)
     }
 }
 
@@ -42,8 +42,9 @@ package "fgx.explaining.gridding" {
     class ExplanationGridPlot {
         + {static} from_default(base, features, …) : ExplanationGridPlot
         + canvas(row, col) : Canvas
-        + save(path)
-        + show()
+        + figure(backend)
+        + save(path, backend)
+        + show(backend)
     }
 }
 

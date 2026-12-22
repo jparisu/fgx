@@ -40,7 +40,7 @@ def test_feature_defaults_follow_the_paper_grid() -> None:
         }
     )
 
-    month = NumericalFeatureConfiguration.from_default(dataset, "month", n_points=12)
+    month = NumericalFeatureConfiguration.from_default(dataset, "month", grid_size=12)
     island = CategoricalFeatureConfiguration.from_default(dataset, "island")
 
     np.testing.assert_allclose(month.feature_values, np.arange(1.0, 13.0))

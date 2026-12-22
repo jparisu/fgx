@@ -31,6 +31,11 @@ class LineCloud(DataPlotter):
     one :class:`LineBundle`: one ``LineCollection`` on matplotlib and at most 16
     traces on plotly, whatever the number of curves.
 
+    A run of a single point has no line and is not drawn, unless
+    ``point_spans`` gives each x value an interval: the point is then drawn as
+    a flat segment across the interval of its x value (e.g. an m-ICE curve
+    whose bin holds one grid value).
+
     Opacity resolution:
 
     - **Explicit** -- when ``alpha`` is given, every line uses it directly.
@@ -59,6 +64,7 @@ class LineCloud(DataPlotter):
         max_lines: int | None = None,
         params: LineParameter | None = None,
         widths: Sequence[Sequence[float]] | np.ndarray | None = None,
+        point_spans: Sequence[Sequence[float]] | np.ndarray | None = None,
     ) -> None:
         """Store the curves, mask, color, and opacity policy.
 
@@ -82,10 +88,15 @@ class LineCloud(DataPlotter):
             widths: Optional per-point line widths in points, same shape as
                 ``series``. When given they replace ``linewidth``; a non-finite
                 width hides the segments touching that point.
+            point_spans: Optional ``(start, end)`` interval of each x value. A
+                run of a single point is drawn flat across the interval of its
+                x value; without it, such a run is not drawn.
 
         Raises:
-            ValueError: If ``series`` is empty or not 2-D, or if ``x`` / ``mask``
-                / ``widths`` shapes are inconsistent with ``series``.
+            ValueError: If ``series`` is empty or not 2-D, if ``x`` / ``mask``
+                / ``widths`` shapes are inconsistent with ``series``, or if
+                ``point_spans`` is not one finite ``(start, end)`` pair with
+                ``start <= end`` per x value.
         """
         super().__init__(params)
         matrix = _as_matrix(series, dtype=float, name="series")
@@ -110,6 +121,7 @@ class LineCloud(DataPlotter):
             if width_matrix.shape != matrix.shape:
                 raise ValueError("widths shape must match series shape")
         self._x = xs
+        self._point_spans = None if point_spans is None else _as_spans(point_spans, length)
         self._series = matrix
         self._mask = mask_matrix
         self._widths = width_matrix
@@ -154,21 +166,33 @@ class LineCloud(DataPlotter):
         return float(min(self._max_alpha, max(self._min_alpha, raw)))
 
     def _runs(self) -> list[tuple[int, np.ndarray]]:
-        """Return ``(row, indices)`` for every drawable run of at least two points."""
+        """Return ``(row, indices)`` for every drawable run.
+
+        A run needs two points, or one when ``point_spans`` is given.
+        """
+        shortest = 2 if self._point_spans is None else 1
         drawable = self._drawable()
         runs: list[tuple[int, np.ndarray]] = []
         for row in self._selected_rows():
             active = np.flatnonzero(drawable[row])
-            if active.size < 2:
+            if active.size < shortest:
                 continue
             for run in np.split(active, np.flatnonzero(np.diff(active) != 1) + 1):
-                if run.size >= 2:
+                if run.size >= shortest:
                     runs.append((int(row), run))
         return runs
 
+    def _polyline(self, row: int, run: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """Return the x and y values of a run; a single point spans its interval."""
+        spans = self._point_spans
+        if run.size == 1 and spans is not None:
+            return spans[run[0]], np.repeat(self._series[row, run[0]], 2)
+        return self._x[run], self._series[row][run]
+
     def _polylines(self) -> list[tuple[list[float], list[float]]]:
         return [
-            (self._x[run].tolist(), self._series[row][run].tolist()) for row, run in self._runs()
+            (xs.tolist(), ys.tolist())
+            for xs, ys in (self._polyline(row, run) for row, run in self._runs())
         ]
 
     def _bundle(self) -> LineBundle:
@@ -178,12 +202,10 @@ class LineCloud(DataPlotter):
             alpha=self.effective_alpha(),
         )
         runs = self._runs()
-        polylines = [(self._x[run], self._series[row][run]) for row, run in runs]
+        polylines = [self._polyline(row, run) for row, run in runs]
         if self._widths is None:
             return LineBundle(polylines, params)
-        segment_widths = [
-            (self._widths[row][run][:-1] + self._widths[row][run][1:]) / 2.0 for row, run in runs
-        ]
+        segment_widths = [_segment_widths(self._widths[row][run]) for row, run in runs]
         return LineBundle(polylines, params, widths=segment_widths)
 
     def render_matplotlib(
@@ -214,6 +236,31 @@ class LineCloud(DataPlotter):
             ImportError: If plotly is not installed.
         """
         self._bundle().render_plotly(panel, params)
+
+
+def _segment_widths(point_widths: np.ndarray) -> np.ndarray:
+    """Return the width of each segment of a run: the mean of its two end points.
+
+    A single point (drawn across its span) keeps its own width.
+    """
+    if point_widths.size == 1:
+        return point_widths
+    return np.asarray((point_widths[:-1] + point_widths[1:]) / 2.0)
+
+
+def _as_spans(point_spans: Any, length: int) -> np.ndarray:
+    """Return ``point_spans`` as a ``(length, 2)`` array of finite, ordered intervals.
+
+    Raises:
+        ValueError: If the spans are not one finite ``(start, end)`` pair with
+            ``start <= end`` per x value.
+    """
+    spans = _as_matrix(point_spans, dtype=float, name="point_spans")
+    if spans.shape != (length, 2):
+        raise ValueError("point_spans must hold one (start, end) pair per x value")
+    if not np.all(np.isfinite(spans)) or np.any(spans[:, 0] > spans[:, 1]):
+        raise ValueError("point_spans must hold finite intervals with start <= end")
+    return spans
 
 
 def _as_matrix(values: Any, dtype: type, name: str) -> np.ndarray:

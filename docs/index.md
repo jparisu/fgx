@@ -36,8 +36,19 @@ import numpy as np
 
 import fgx
 
-features = ["season", "yr", "mnth", "holiday", "weekday", "workday", "weather",
-            "temp", "hum", "windspeed", "days_since_2011"]
+features = [
+    "season",
+    "yr",
+    "mnth",
+    "holiday",
+    "weekday",
+    "workday",
+    "weather",
+    "temp",
+    "hum",
+    "windspeed",
+    "days_since_2011",
+]
 dataset = fgx.BikeSharingDatasetAsset(features=features)
 builder = fgx.SklearnModelBuilder.from_preset("random_forest", "regression", rng=0)
 pipeline = fgx.DatasetPipeline(dataset, builder, test_size=1 / 3, rng=0).fit()
@@ -56,7 +67,6 @@ plot = fgx.ExplanationGridPlot.from_default(
         [points, "l-PDP-std", "l-PDP"],
     ],
     distribution_pdf=True,
-    feature_bins={"mnth": 12},
     grid_size=120,
     shared_y="all",
     legend_cell=None,

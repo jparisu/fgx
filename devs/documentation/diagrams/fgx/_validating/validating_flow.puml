@@ -11,7 +11,7 @@ ValidationRunner -> ValidationRunner : split dataset into k folds\n(k=-1 → LOO
 
 loop for each fold (train_indices, test_indices)
 
-    ValidationRunner -> CC : new(BaseConfiguration(train_subset),\nFeatureConfigurations(features_to_study),\nno localities)
+    ValidationRunner -> CC : new(BaseConfiguration(train_subset),\nFeatureConfigurations(study_features),\nno localities)
     ValidationRunner -> CC : virtual_dataframe()
     ValidationRunner -> BC : predict(virtual rows) → predictions by class
     ValidationRunner -> ValidationRunner : normalize training rows once\n(nearest-neighbor baseline)
@@ -22,7 +22,7 @@ loop for each fold (train_indices, test_indices)
         ValidationRunner -> ValidationRunner : explanation_value = statistic(weights, predictions)\n(weighted mean / median / mode)
         ValidationRunner -> ValidationRunner : actual_value = base_configuration.predict(p)\n(full feature vector, not fold-restricted)
         ValidationRunner -> ValidationRunner : weight_sum = sum(weights)
-        ValidationRunner -> ValidationRunner : feature_coords = p[features_to_study]
+        ValidationRunner -> ValidationRunner : feature_coords = p[study_features]
         ValidationRunner -> Report : add_point(explanation_value, actual_value,\nweight_sum, feature_coords, baselines)
 
     end

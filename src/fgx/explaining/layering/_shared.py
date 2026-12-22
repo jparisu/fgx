@@ -14,6 +14,7 @@ from typing import Any
 import numpy as np
 
 from fgx.coring import ExplanationContext
+from fgx.coring.configuring.basing import ClassificationBaseConfiguration
 from fgx.explaining._shared import (
     base_dataframe,
     categories,
@@ -26,6 +27,7 @@ from fgx.explaining._shared import (
 )
 from fgx.explaining.summarizing import ExplanationSummary1D, FeatureKind
 from fgx.mathing.localiting import Locality
+from fgx.mathing.localiting.marginalizing import MarginalLocality
 from fgx.visualizing import Color, Scatter, ScatterParameter
 from fgx.visualizing.elementing.paneling import Panel
 
@@ -34,6 +36,28 @@ TWO_CLASSES_NEEDED = (
     "(one probability column per class, e.g. predict_proba)"
 )
 """End of the error message of a layer drawn on a model with fewer than two classes."""
+
+
+def check_classifier(layer_name: str, context: ExplanationContext) -> None:
+    """Raise an error when the model of ``context`` cannot be a classifier.
+
+    A classification configuration passes: its classes may be known only after
+    the model runs, so the layer checks their number when it draws. Any other
+    configuration must name two classes or more without running the model.
+
+    Args:
+        layer_name: Name of the layer, for the message.
+        context: An explanation context.
+
+    Raises:
+        ValueError: If the model has a single output (a regression).
+    """
+    base = context.configuration.base_configuration
+    if isinstance(base, ClassificationBaseConfiguration):
+        return
+    if len(base.classes()) < 2:
+        raise ValueError(f"{layer_name} {TWO_CLASSES_NEEDED}, but the model is a regression")
+
 
 _PALETTES: dict[str, tuple[str, str]] = {
     "uniform": ("lightblue", "navy"),
@@ -90,7 +114,8 @@ def explanation_summary(
     Args:
         context: An explanation context studying one feature.
         locality: Name of a locality of the context.
-        class_selector: Class of a classifier (the first class by default).
+        class_selector: Class of a classifier (by default the second of two
+            classes, the first otherwise).
 
     Returns:
         The one-feature summary of ``context.generate(locality)``.
@@ -107,13 +132,13 @@ def raw_data(context: ExplanationContext, class_selector: str | int | None = Non
     """Return the per-instance data of an explanation context.
 
     The predictions come from the base configuration's cached
-    :meth:`BaseConfiguration.get_real_predictions`, so the model runs on the
+    :meth:`BaseConfiguration.real_predictions`, so the model runs on the
     reference dataset at most once.
 
     Args:
         context: An explanation context studying one feature.
-        class_selector: Class whose probability is ``y`` (the first class by
-            default).
+        class_selector: Class whose probability is ``y`` (by default the
+            second of two classes, the first otherwise).
 
     Returns:
         The feature value and model response of every instance, plus the
@@ -124,7 +149,7 @@ def raw_data(context: ExplanationContext, class_selector: str | int | None = Non
         raw_x = category_positions(column, categories(context))
     else:
         raw_x = np.asarray(column, dtype=float)
-    predictions = context.configuration.base_configuration.get_real_predictions()
+    predictions = context.configuration.base_configuration.real_predictions()
     selected = class_key(list(predictions), class_selector)
     raw_y = np.asarray(predictions[selected], dtype=float)
     classes = class_names(context)
@@ -148,6 +173,27 @@ def kernel_locality(context: ExplanationContext, locality: str) -> Locality | No
     """
     configuration = context.configuration.locality_configurations.get(locality)
     return None if configuration is None else configuration.locality
+
+
+def marginal_spans(context: ExplanationContext, locality: str, x: np.ndarray) -> np.ndarray | None:
+    """Return the bin ``(start, end)`` of each drawn x value under a marginal locality.
+
+    Args:
+        context: An explanation context studying one feature.
+        locality: The locality name.
+        x: The drawn positions of the feature values (:func:`feature_positions`).
+
+    Returns:
+        A ``(len(x), 2)`` array of bin edges, or ``None`` when the locality is
+        not a one-dimensional
+        :class:`~fgx.mathing.localiting.marginalizing.MarginalLocality`.
+    """
+    marginal = kernel_locality(context, locality)
+    if not isinstance(marginal, MarginalLocality) or marginal.dimension != 1:
+        return None
+    edges = marginal.bin_limits[0]
+    bins = np.clip(np.searchsorted(edges, x, side="right") - 1, 0, edges.size - 2)
+    return np.column_stack([edges[bins], edges[bins + 1]])
 
 
 def class_colors(palette_name: str, count: int) -> list[Color]:
@@ -213,6 +259,7 @@ def grouped_class_probabilities(
 
 def bin_segments(
     summary: ExplanationSummary1D,
+    spans: np.ndarray | None = None,
 ) -> list[tuple[list[float], list[float]]]:
     """Split a marginal mean curve into one full segment per bin.
 
@@ -220,7 +267,9 @@ def bin_segments(
     constant, and the set changes at each bin edge. Points are grouped into bins
     by that active-instance set; each bin keeps all of its points (so a segment
     spans exactly its bin, matching the m-ICE extent) and segments are returned
-    separately so they render disconnected.
+    separately so they render disconnected. With ``spans`` (the bin of each
+    point, see :func:`marginal_spans`), a bin holding a single point is drawn
+    flat across that bin.
     """
     x = feature_positions(summary)
     y = np.asarray(summary.pdp_curve().y, dtype=float)
@@ -229,15 +278,18 @@ def bin_segments(
         return [([float(v) for v in x], [float(v) for v in y])]
     active = weights >= 0.5
 
+    def segment(start: int, stop: int) -> tuple[list[float], list[float]]:
+        if spans is not None and stop - start == 1:
+            return [float(v) for v in spans[start]], [float(y[start])] * 2
+        return [float(v) for v in x[start:stop]], [float(v) for v in y[start:stop]]
+
     segments: list[tuple[list[float], list[float]]] = []
     start = 0
     for index in range(1, len(x)):
         if bool(np.any(active[:, index] != active[:, index - 1])):
-            segments.append(
-                ([float(v) for v in x[start:index]], [float(v) for v in y[start:index]])
-            )
+            segments.append(segment(start, index))
             start = index
-    segments.append(([float(v) for v in x[start:]], [float(v) for v in y[start:]]))
+    segments.append(segment(start, len(x)))
     return segments
 
 

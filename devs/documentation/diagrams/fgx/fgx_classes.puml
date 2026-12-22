@@ -14,15 +14,16 @@ title fgx — simplified class diagram
 
 package "fgx.explaining" #EAF2FB {
     class ExplanationGridPlot {
-        +render() / canvas(row, col)
-        +save(path) / show()
+        +render(backend) / canvas(row, col)
+        +figure(backend) / save(path, backend) / show(backend)
     }
     class Canvas {
-        +draw(target) / figure()
-        +save(path) / show()
+        +draw(target) / figure(backend)
+        +save(path, backend) / show(backend)
     }
     abstract class Layer {
         +locality()
+        +check(context)
         +draw(context, panel)
     }
     class "MeanLayer · IceLayer · BandLayer · PointsLayer\nClassStackLayer · ClassDensityLayer\nClassDistributionLayer · DistributionLayer" as Layers <<family>>
@@ -62,8 +63,8 @@ package "fgx.coring" #EAF7EA {
     class ExplanationConfiguration {
         +locality(name) : LocalityConfiguration
         +virtual_dataframe()
-        +get_grid() : Grid
-        +get_grid_predictions() : HyperPlane
+        +grid() : Grid
+        +grid_predictions() : HyperPlane
     }
     class LocalityConfiguration {
         +study_features

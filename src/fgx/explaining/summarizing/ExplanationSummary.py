@@ -6,7 +6,7 @@ import numpy as np
 
 from fgx.coring.FGXplanation import FGXplanation
 from fgx.coring.PredictionHyperPlane import PredictionHyperPlane
-from fgx.explaining.summarizing._shared import DATASET_AXIS_KEY
+from fgx.explaining.summarizing._shared import DATASET_AXIS_KEY, default_class
 from fgx.mathing.dataholding import Grid, HyperPlane
 
 
@@ -34,7 +34,9 @@ class ExplanationSummary:
                 ``[<study features...>, dataset_index]``: one or more
                 study-feature axes, then the dataset axis last.
             class_selector: For classification explanations, the class to
-                summarize; defaults to the first class. Ignored for regression.
+                summarize; by default the second class of a binary
+                classifier (its positive class), the first class otherwise.
+                Ignored for regression.
 
         Raises:
             ValueError: If the last grid axis is not ``dataset_index``, or the
@@ -224,7 +226,7 @@ class ExplanationSummary:
             if not isinstance(sample, dict):
                 return explanation
             class_names = list(sample)
-        selector = class_selector if class_selector is not None else class_names[0]
+        selector = class_selector if class_selector is not None else default_class(class_names)
         return explanation.for_class(selector)
 
 

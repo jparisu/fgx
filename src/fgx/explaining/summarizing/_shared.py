@@ -11,6 +11,22 @@ DATASET_AXIS_KEY = "dataset_index"
 """Key of the dataset axis, the last axis of every explanation grid."""
 
 
+def default_class(class_names: list[str]) -> str:
+    """Return the class drawn when no class is selected.
+
+    A binary classifier draws its second class, the positive one of
+    scikit-learn (``classes_`` sorted, e.g. ``[0, 1]`` or ``["no", "yes"]``);
+    any other classifier draws its first class.
+
+    Args:
+        class_names: The class names in model output order (at least one).
+
+    Returns:
+        The default class name.
+    """
+    return class_names[1] if len(class_names) == 2 else class_names[0]
+
+
 class FeatureKind(Enum):
     """Kind of a study feature, used to choose continuous vs discrete rendering."""
 

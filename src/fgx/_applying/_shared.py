@@ -357,7 +357,6 @@ def plot_options(plan: RunPlan) -> dict[str, Any]:
         "distribution": (plan.distribution, True),
         "width": (plan.width, None),
         "height": (plan.height, None),
-        "backend": (plan.backend, "matplotlib"),
     }
     options.update({name: value for name, (value, default) in optional.items() if value != default})
     return options
@@ -370,9 +369,9 @@ def export_options(plan: RunPlan) -> dict[str, Any]:
         plan: The run.
 
     Returns:
-        ``dpi`` for a matplotlib figure; nothing for HTML.
+        ``dpi`` for a matplotlib figure; the plotly ``backend`` for HTML.
     """
-    return {} if plan.backend == "plotly" else {"dpi": plan.dpi}
+    return {"backend": "plotly"} if plan.backend == "plotly" else {"dpi": plan.dpi}
 
 
 def technique_names(problem_type: str) -> tuple[str, ...]:

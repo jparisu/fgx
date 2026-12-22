@@ -107,7 +107,8 @@ plot.save("penguins_scaled_stack.png")
 
 `class_selector` picks the class that the line techniques (`ICE`, `PDP` and `PDP-std`, their `m-` and `l-` versions, and `raw`) draw.
 The y axis is then the probability of that class.
-By default it is the first class.
+By default it is the second class of a binary classifier (its positive class, as in scikit-learn)
+and the first class otherwise.
 Their row label names it, as in `ICE + PDP: P(Gentoo)`.
 
 ```python
@@ -180,7 +181,7 @@ plot = fgx.ExplanationGridPlot.from_default(
     base,
     "island",
     techniques=["PDP-class", "l-PDP-class"],
-    categorical_smoothing=1 / 6,   # the paper's value for island
+    categorical_smoothing=1 / 6,  # the paper's value for island
 )
 plot.save("island.png")
 ```

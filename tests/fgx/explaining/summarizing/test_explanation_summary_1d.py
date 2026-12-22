@@ -222,7 +222,7 @@ def test_pdp_curve_ignores_non_finite_predictions_without_weight_edge_case() -> 
 
 def test_pdp_curve_class_selection_changes_curve() -> None:
     explanation = _classification_explanation()
-    first = ExplanationSummary1D(explanation).pdp_curve().y
+    first = ExplanationSummary1D(explanation, class_selector="class_0").pdp_curve().y
     other = ExplanationSummary1D(explanation, class_selector="class_1").pdp_curve().y
     assert not np.allclose(first, other)
     np.testing.assert_allclose(first + other, 1.0)
@@ -231,7 +231,7 @@ def test_pdp_curve_class_selection_changes_curve() -> None:
 def test_pdp_curve_reads_the_class_arrays_without_building_cells() -> None:
     explanation = _classification_explanation()
 
-    summary = ExplanationSummary1D(explanation)
+    summary = ExplanationSummary1D(explanation, class_selector="class_0")
 
     assert explanation.predictions._cells is None
     np.testing.assert_allclose(summary.pdp_curve().y, 1.0 - _VALUES / 3.0)
@@ -243,7 +243,7 @@ def test_m_pdp_keeps_the_bins_without_the_nan_row() -> None:
     base = RegressionBaseConfiguration(
         model=lambda f: 2.0 * f["x"].to_numpy(float) + f["z"].to_numpy(float), dataset=dataset
     )
-    feature = NumericalFeatureConfiguration.from_default(dataset, "x", n_points=5)
+    feature = NumericalFeatureConfiguration.from_default(dataset, "x", grid_size=5)
     with pytest.warns(UserWarning, match="non-finite"):
         explanation = ExplanationContext(ExplanationConfiguration(base, [feature])).generate(
             "marginal"

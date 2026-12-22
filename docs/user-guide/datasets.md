@@ -79,13 +79,13 @@ import fgx
 
 asset = fgx.SyntheticRegressionDatasetAsset("non_uniform_x1", n=500, sigma=1.0, rng=0)
 pipeline = fgx.DatasetPipeline(asset, asset.model_builder()).fit()
-base = pipeline.base_configuration()   # g(x1, x2) on the 500 generated rows
+base = pipeline.base_configuration()  # g(x1, x2) on the 500 generated rows
 ```
 
 `sigma`, `half_width` (the \(\pi/2\) of `correlation`) and `n` change the scenario.
 The functions behind them are in `fgx.datasetting.synthetic_scenarios`.
-The paper's figures draw the four scenarios one after another from one generator seeded with 2
-(\(\sigma = \pi/2\) for `non_uniform_x1`); the [paper notebook](../paper.md) shows how.
+The paper's figures draw the four scenarios one after another from one generator;
+the [paper notebook](../paper.md) sets the seed, `n` and `sigma` of each.
 
 ### Your own data
 
@@ -182,7 +182,10 @@ print(builder.best_params(), round(builder.cv_score(), 2), round(pipeline.test_s
 ```
 
 Text columns are one-hot encoded by default. `categorical_encoding="ordinal"` gives each category an
-integer code instead, which suits tree models; `category_order` sets the order of the codes:
+integer code instead, which suits tree models; `category_order` sets the order of the codes.
+`categorical_encoding="native"` gives the categories to the estimator as they are,
+for estimators that split on categories themselves (the scikit-learn random forests;
+their classifiers only for two classes):
 
 ```python
 import fgx

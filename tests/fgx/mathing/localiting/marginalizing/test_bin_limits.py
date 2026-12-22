@@ -154,3 +154,49 @@ def test_from_silverman_bins_rejects_single_sample() -> None:
 def test_from_silverman_rejects_non_finite_data() -> None:
     with pytest.raises(ValueError):
         BinLimits.from_silverman(np.array([[1.0], [np.nan], [2.0]]))
+
+
+def test_from_integers_centres_one_bin_on_each_integer() -> None:
+    bin_limits = BinLimits.from_integers(np.array([[1.0, 10.0], [3.0, 11.0], [2.0, 10.0]]))
+    np.testing.assert_allclose(bin_limits.limits[0], [0.5, 1.5, 2.5, 3.5])
+    np.testing.assert_allclose(bin_limits.limits[1], [9.5, 10.5, 11.5])
+
+
+def test_from_integers_puts_each_value_in_its_own_bin() -> None:
+    values = np.arange(1.0, 13.0)
+    limits = BinLimits.from_integers(values.reshape(-1, 1)).limits[0]
+    assert np.all(np.searchsorted(limits, values) - 1 == np.arange(12))
+
+
+def test_from_integers_constant_column_gets_one_unit_bin_edge_case() -> None:
+    np.testing.assert_allclose(BinLimits.from_integers(np.full((3, 1), 4.0)).limits[0], [3.5, 4.5])
+
+
+def test_from_integers_rejects_fractions() -> None:
+    with pytest.raises(ValueError, match="whole numbers"):
+        BinLimits.from_integers(np.array([[1.0], [1.5]]))
+
+
+def test_from_default_uses_integer_bins_for_a_short_integer_column() -> None:
+    months = np.arange(1.0, 13.0).reshape(-1, 1)
+    np.testing.assert_allclose(BinLimits.from_default(months).limits[0], np.arange(0.5, 13.0, 1.0))
+
+
+def test_from_default_uses_silverman_bins_for_other_columns() -> None:
+    rng = np.random.default_rng(0)
+    data = np.column_stack([rng.normal(size=50), np.tile([0.0, 1.0], 25)])
+    limits = BinLimits.from_default(data).limits
+    np.testing.assert_allclose(limits[0], BinLimits.from_silverman_bins(data[:, :1]).limits[0])
+    np.testing.assert_allclose(limits[1], [-0.5, 0.5, 1.5])
+
+
+def test_from_default_long_integer_range_uses_silverman_bins_edge_case() -> None:
+    days = np.arange(0.0, 365.0).reshape(-1, 1)
+    np.testing.assert_allclose(
+        BinLimits.from_default(days).limits[0], BinLimits.from_silverman_bins(days).limits[0]
+    )
+
+
+def test_from_default_rejects_a_single_row() -> None:
+    with pytest.raises(ValueError, match="at least two samples"):
+        BinLimits.from_default(np.array([[1.0]]))

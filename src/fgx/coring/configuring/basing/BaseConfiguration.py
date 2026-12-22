@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import warnings
 from abc import ABC, abstractmethod
 from collections import Counter
 from collections.abc import Callable
@@ -36,10 +37,19 @@ class BaseConfiguration(ABC):
                 by ``model``.
 
         Raises:
-            ValueError: If two DataFrame columns have the same name (compared
-                as strings, so ``1`` and ``"1"`` clash).
+            TypeError: If ``model`` is not callable (e.g. a fitted estimator
+                instead of its ``predict`` method).
+            ValueError: If the dataset has no rows, or two DataFrame columns
+                have the same name (compared as strings, so ``1`` and ``"1"``
+                clash).
+
+        Warns:
+            UserWarning: If the dataset has a single row: the explanations
+                need at least two rows to show anything.
         """
+        _check_callable(model)
         _check_unique_columns(dataset)
+        _check_row_count(dataset)
         self.model = model
         self.dataset = dataset
         self._real_predictions_cache: dict[str, ndarray] | None = None
@@ -114,19 +124,37 @@ class BaseConfiguration(ABC):
         return {class_name: predictions[:, index] for index, class_name in enumerate(class_names)}
 
     def _model_output(self, X: DataFrame | ndarray) -> ndarray:
-        """Run the model on ``X`` and return its raw output as an array.
-
-        Subclasses extend this to reject outputs they cannot explain.
+        """Run the model on ``X`` and check that it returned numbers.
 
         Args:
             X: Input rows in the layout of the configured dataset.
 
         Returns:
             The model output, before it is split by class.
-        """
-        return np.asarray(self.model(X))
 
-    def get_real_predictions(self) -> dict[str, ndarray]:
+        Raises:
+            TypeError: If the output holds values that are not numbers; the
+                message is :meth:`_non_numeric_message`.
+        """
+        predictions = np.asarray(self.model(X))
+        if not _is_numeric(predictions):
+            raise TypeError(self._non_numeric_message(str(predictions.reshape(-1)[0])))
+        return predictions
+
+    def _non_numeric_message(self, example: str) -> str:
+        """Return the error message of a model that returned non-numeric values.
+
+        Subclasses override it to say what their model should return.
+
+        Args:
+            example: One of the returned values, as text.
+
+        Returns:
+            The message.
+        """
+        return f"The model returned non-numeric values such as {example!r}; it must return numbers."
+
+    def real_predictions(self) -> dict[str, ndarray]:
         """Return cached predictions for the configured reference dataset.
 
         Returns:
@@ -135,6 +163,63 @@ class BaseConfiguration(ABC):
         if self._real_predictions_cache is None:
             self._real_predictions_cache = self.predict(self.dataset)
         return self._real_predictions_cache
+
+
+def _is_numeric(values: ndarray) -> bool:
+    """Return whether ``values`` hold numbers, or values that convert to them.
+
+    Args:
+        values: The model output.
+
+    Returns:
+        ``True`` for a numeric dtype, or for any other dtype whose values all
+        convert to ``float``.
+    """
+    if np.issubdtype(values.dtype, np.number):
+        return True
+    try:
+        values.astype(float)
+    except (TypeError, ValueError):
+        return False
+    return True
+
+
+def _check_callable(model: object) -> None:
+    """Reject a model that cannot be called.
+
+    Args:
+        model: The model callable.
+
+    Raises:
+        TypeError: If ``model`` is not callable.
+    """
+    if not callable(model):
+        raise TypeError(
+            f"model must be callable, got a {type(model).__name__} object; pass its "
+            "prediction method, e.g. model.predict (regression) or model.predict_proba "
+            "(classification)"
+        )
+
+
+def _check_row_count(dataset: DataFrame | ndarray) -> None:
+    """Reject an empty dataset and warn about a dataset of one row.
+
+    Args:
+        dataset: The reference dataset.
+
+    Raises:
+        ValueError: If the dataset has no rows.
+    """
+    rows = len(dataset) if isinstance(dataset, DataFrame) else int(np.shape(dataset)[0])
+    if rows == 0:
+        raise ValueError("The dataset has no rows; the explanations average over its rows")
+    if rows == 1:
+        warnings.warn(
+            "The dataset has a single row: the explanations need at least two rows "
+            "to show anything.",
+            UserWarning,
+            stacklevel=4,
+        )
 
 
 def _check_unique_columns(dataset: DataFrame | ndarray) -> None:

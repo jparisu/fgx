@@ -158,6 +158,15 @@ def test_from_marginal_bins_studied_features_with_one_bin_per_category() -> None
     np.testing.assert_allclose(marginal.bin_limits[1], [-0.5, 0.5, 1.5, 2.5])
 
 
+def test_from_marginal_gives_an_integer_feature_one_bin_per_integer() -> None:
+    dataset = _rng_dataset().assign(month=np.tile(np.arange(1, 13), 5))
+
+    marginal = LocalityConfiguration.from_marginal(dataset, _numerical("month")).locality
+
+    assert isinstance(marginal, MarginalLocality)
+    np.testing.assert_allclose(marginal.bin_limits[0], np.arange(0.5, 13.0, 1.0))
+
+
 def test_from_marginal_ignores_constant_non_studied_columns() -> None:
     dataset = _rng_dataset()
 

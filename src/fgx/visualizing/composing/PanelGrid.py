@@ -84,13 +84,15 @@ class PanelGrid(ABC):
             self._finalized = True
         return self._panel_factory()
 
-    def save(self, path: str | os.PathLike[str]) -> None:
+    def save(self, path: str | os.PathLike[str], **kwargs: Any) -> None:
         """Finalize and persist the whole figure; the file suffix selects the format.
 
         Args:
             path: Destination file path (see :meth:`Panel.save`).
+            **kwargs: Backend-specific export options (e.g. ``dpi`` on
+                matplotlib).
         """
-        self.figure_panel().save(path)
+        self.figure_panel().save(path, **kwargs)
 
     def to_bytes(self, format: str = "png", **kwargs: Any) -> bytes:
         """Finalize and encode the whole figure in memory.

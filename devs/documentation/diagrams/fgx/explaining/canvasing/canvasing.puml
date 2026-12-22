@@ -32,16 +32,17 @@ package "fgx.visualizing" {
 
 package "fgx.explaining.canvasing" {
     class Canvas {
-        + Canvas(context, techniques, class_selector, registry, band_mode)
-        + {static} from_default(base, feature, techniques, …) : Canvas
+        + Canvas(context, techniques, *, class_selector, registry, band_mode)
+        + {static} from_default(base, feature, techniques, *, …) : Canvas
         + context() : ExplanationContext
         + feature() : str
         + layers() : list[Layer]
         + label() : str
         + draws_one_class() : bool
         + draw(target, row?, col?)
-        + figure(backend, width, height)
-        + save(path, backend) / to_bytes(format, backend) / show(backend)
+        + figure(*, backend, width, height)
+        + save(path, *, backend, **options) / to_bytes(format, *, backend)
+        + show(*, backend)
     }
     class "LayerEntry" as LayerEntry <<_shared.py>> {
         name | (name, params) | Layer
@@ -56,7 +57,7 @@ LayerEntry ..> LayerRegistry : looks names up
 Canvas ..> Panel : draw(Panel)
 Canvas ..> MatplotlibPanel : draw(matplotlib Axes)
 Canvas ..> PlotlyPanel : draw(plotly Figure)
-Canvas ..> PlotlyFigureBuilder : draw(plotly Figure, row, col): merge_cell\nfigure("plotly")
+Canvas ..> PlotlyFigureBuilder : draw(plotly Figure, row, col): merge_cell\nfigure(backend="plotly")
 Canvas ..> MatplotlibFigureBuilder : figure() / save() / show()
 
 note bottom of Canvas
@@ -65,6 +66,8 @@ note bottom of Canvas
   then merged into (row, col) with merge_cell.
   figure() builds a 1x1 grid: x label the feature,
   y label the techniques joined with " + ".
+  Built: every layer runs Layer.check on the context;
+  from_default takes the grid's option names.
 end note
 
 @enduml

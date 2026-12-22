@@ -19,6 +19,7 @@ from fgx.explaining.layering._shared import (
     TWO_CLASSES_NEEDED,
     RawData,
     as_list,
+    check_classifier,
     class_colors,
     ordered_classes,
     raw_data,
@@ -58,6 +59,18 @@ class ClassDensityLayer(Layer):
             ValueError: If ``params`` holds an unknown name.
         """
         super().__init__(None, params)
+
+    def check(self, context: ExplanationContext) -> None:
+        """Raise an error when the layer cannot draw ``context``.
+
+        Args:
+            context: An explanation context studying one feature.
+
+        Raises:
+            ValueError: If the model is not a classifier.
+        """
+        super().check(context)
+        check_classifier(type(self).__name__, context)
 
     def default_params(self) -> dict[str, Any]:
         """Return the default style of the densities.

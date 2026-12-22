@@ -259,7 +259,7 @@ def _bimodal_context() -> ExplanationContext:
     x = np.concatenate([rng.normal(-3.0, 0.3, 100), rng.normal(3.0, 0.3, 100)])
     data = pd.DataFrame({"x": x, "z": rng.normal(size=200)})
     base = RegressionBaseConfiguration(lambda X: X["x"].to_numpy() + X["z"].to_numpy(), data)
-    feature = NumericalFeatureConfiguration.from_default(data, "x", n_points=40)
+    feature = NumericalFeatureConfiguration.from_default(data, "x", grid_size=40)
     return ExplanationContext(ExplanationConfiguration(base, [feature]))
 
 

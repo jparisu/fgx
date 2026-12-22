@@ -43,7 +43,7 @@ def test_features_to_study_preserves_feature_configuration_order() -> None:
         ],
     )
 
-    assert context.features_to_study() == ["city", "age"]
+    assert context.study_features() == ["city", "age"]
 
 
 def test_non_study_features_are_complement_in_base_feature_order() -> None:
@@ -99,7 +99,7 @@ def test_get_grid_shape_matches_feature_value_lengths_plus_dataset_size() -> Non
         ],
     )
 
-    grid = context.get_grid()
+    grid = context.grid()
 
     assert grid.shape() == (2, 3, len(_base_dataset()))
 
@@ -113,7 +113,7 @@ def test_get_grid_axis_keys_match_features_plus_dataset_index_axis() -> None:
         ],
     )
 
-    grid = context.get_grid()
+    grid = context.grid()
 
     assert grid.keys() == ("age", "city", "dataset_index")
 
@@ -127,9 +127,9 @@ def test_get_grid_predictions_shape_aligns_with_grid_shape() -> None:
         ],
     )
 
-    predictions = context.get_grid_predictions()
+    predictions = context.grid_predictions()
 
-    assert predictions.shape() == context.get_grid().shape()
+    assert predictions.shape() == context.grid().shape()
     assert predictions[1, 1, 0] == {"target": 7.0}
 
 
@@ -141,8 +141,8 @@ def test_single_study_feature_edge_case() -> None:
         ],
     )
 
-    assert context.features_to_study() == ["age"]
-    assert context.get_grid().shape() == (3, len(_base_dataset()))
+    assert context.study_features() == ["age"]
+    assert context.grid().shape() == (3, len(_base_dataset()))
 
 
 def test_all_dataset_features_as_study_features_edge_case() -> None:
@@ -201,8 +201,8 @@ def test_constructor_defaults_to_no_studied_feature() -> None:
     context = ExplanationConfiguration(_base_configuration())
 
     assert context.feature_configurations == []
-    assert context.features_to_study() == []
-    assert context.get_grid().keys() == ("dataset_index",)
+    assert context.study_features() == []
+    assert context.grid().keys() == ("dataset_index",)
 
 
 def test_constructor_accepts_a_tuple_and_copies_it_into_a_list() -> None:
@@ -228,7 +228,9 @@ def test_reference_dataframe_returns_a_copy_of_a_dataframe_dataset() -> None:
 
 
 def test_reference_dataframe_names_numpy_columns() -> None:
-    base = RegressionBaseConfiguration(model=lambda X: X[:, 0], dataset=np.array([[1.0, 2.0]]))
+    base = RegressionBaseConfiguration(
+        model=lambda X: X[:, 0], dataset=np.array([[1.0, 2.0], [3.0, 4.0]])
+    )
 
     reference = ExplanationConfiguration(base).reference_dataframe()
 
@@ -331,7 +333,7 @@ def test_virtual_dataframe_without_studied_features_is_the_reference_edge_case()
 
 
 # ---------------------------------------------------------------------------
-# get_grid (cached)
+# grid (cached)
 # ---------------------------------------------------------------------------
 
 
@@ -340,14 +342,14 @@ def test_get_grid_returns_the_same_cached_instance() -> None:
         _base_configuration(), [NumericalFeatureConfiguration("age", np.array([0.0, 1.0]))]
     )
 
-    assert context.get_grid() is context.get_grid()
+    assert context.grid() is context.grid()
 
 
 def test_get_grid_axes_are_read_only() -> None:
     context = ExplanationConfiguration(
         _base_configuration(), [NumericalFeatureConfiguration("age", np.array([0.0, 1.0]))]
     )
-    grid = context.get_grid()
+    grid = context.grid()
 
     with pytest.raises(ValueError):
         grid["age"][0] = 5.0
@@ -356,7 +358,7 @@ def test_get_grid_axes_are_read_only() -> None:
 
 
 # ---------------------------------------------------------------------------
-# get_grid_predictions
+# grid_predictions
 # ---------------------------------------------------------------------------
 
 
@@ -365,7 +367,7 @@ def test_get_grid_predictions_cells_are_python_float_dictionaries() -> None:
         _base_configuration(), [NumericalFeatureConfiguration("age", np.array([0.0, 1.0]))]
     )
 
-    predictions = context.get_grid_predictions()
+    predictions = context.grid_predictions()
 
     assert predictions[0, 1] == {"target": 200.0}
     assert type(predictions[0, 1]["target"]) is float
@@ -383,7 +385,7 @@ def test_get_grid_predictions_for_classification_keys_every_class() -> None:
     base = ClassificationBaseConfiguration(model=model, dataset=dataset, class_names=["no", "yes"])
     context = ExplanationConfiguration(base, [NumericalFeatureConfiguration("x", np.array([2.0]))])
 
-    predictions = context.get_grid_predictions()
+    predictions = context.grid_predictions()
 
     assert predictions[0, 0] == {"no": 0.0, "yes": 1.0}
 
@@ -399,7 +401,7 @@ def test_get_grid_predictions_calls_the_model_with_an_independent_copy() -> None
         base, [NumericalFeatureConfiguration("age", np.array([3.0]))]
     )
 
-    context.get_grid_predictions()
+    context.grid_predictions()
 
     assert context.virtual_dataframe()["age"].tolist() == [3.0, 3.0]
 
@@ -411,7 +413,7 @@ def test_get_grid_predictions_rejects_wrong_output_size() -> None:
     )
 
     with pytest.raises(ValueError, match="expected"):
-        context.get_grid_predictions()
+        context.grid_predictions()
 
 
 def test_get_grid_predictions_keeps_one_array_per_class() -> None:
@@ -421,7 +423,7 @@ def test_get_grid_predictions_keeps_one_array_per_class() -> None:
         _base_configuration(), [NumericalFeatureConfiguration("age", np.array([0.0, 1.0]))]
     )
 
-    predictions = context.get_grid_predictions()
+    predictions = context.grid_predictions()
 
     assert isinstance(predictions, PredictionHyperPlane)
     np.testing.assert_array_equal(predictions.class_values("target"), [[100, 200], [101, 201]])
@@ -435,7 +437,7 @@ def test_get_grid_predictions_warns_about_nan_predictions() -> None:
     )
 
     with pytest.warns(UserWarning, match="3 non-finite predictions .* out of 6"):
-        context.get_grid_predictions()
+        context.grid_predictions()
 
 
 def test_get_grid_predictions_warns_about_infinite_predictions() -> None:
@@ -448,24 +450,17 @@ def test_get_grid_predictions_warns_about_infinite_predictions() -> None:
         np.errstate(divide="ignore"),
         pytest.warns(UserWarning, match="2 non-finite predictions"),
     ):
-        context.get_grid_predictions()
+        context.grid_predictions()
 
 
-def test_get_grid_predictions_does_not_warn_for_finite_or_non_numeric_output_edge_case() -> None:
-    labels = RegressionBaseConfiguration(
-        model=lambda X: np.where(X["age"] > 15.0, "old", "young"), dataset=_base_dataset()
+def test_get_grid_predictions_does_not_warn_for_finite_output_edge_case() -> None:
+    context = ExplanationConfiguration(
+        _base_configuration(), [NumericalFeatureConfiguration("age", [1.0])]
     )
-    contexts = [
-        ExplanationConfiguration(
-            _base_configuration(), [NumericalFeatureConfiguration("age", [1.0])]
-        ),
-        ExplanationConfiguration(labels, [NumericalFeatureConfiguration("age", [1.0, 20.0])]),
-    ]
 
     with warnings.catch_warnings():
         warnings.simplefilter("error")
-        for context in contexts:
-            context.get_grid_predictions()
+        context.grid_predictions()
 
 
 def test_integer_column_labels_are_studied_through_their_string_names() -> None:

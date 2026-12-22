@@ -109,7 +109,6 @@ def example_bike_sharing() -> ExplanationGridPlot:
             [points, "l-PDP-std", "l-PDP"],
         ],
         distribution_pdf=True,
-        feature_bins={"mnth": 12},
         grid_size=120,
         shared_y="all",
         legend_cell=None,
@@ -206,7 +205,7 @@ def plotting_synthetic() -> ExplanationGridPlot:
         panel_labels=True,
         axis_labels={"x1": "$x_1$"},
         distribution_reliability=True,
-        distribution_shared_y=True,
+        distribution_relative=False,
     )
 
 
@@ -230,7 +229,7 @@ def render(name: str) -> Path:
     """
     plot = FIGURES[name]()
     path = IMAGES / f"{name}.png"
-    figure = plot.figure
+    figure = plot.figure()
     figure.savefig(path, dpi=DPI, metadata={"Software": None})
     plt.close(figure)
     return path

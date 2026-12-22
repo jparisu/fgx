@@ -21,7 +21,7 @@ package "fgx.mathing  (src/fgx/mathing/)" #FFF6E5 {
             +__init__(grid, values)
             +{static} from_function(grid, f)
             +dim() / shape() / grid()
-            +get(*indices)
+            +values() / get(*indices)
             +reduce(key, statistic) : HyperPlane
         }
     }

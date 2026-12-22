@@ -476,8 +476,10 @@ export function buildConfiguration(form, context = {}) {
 /**
  * Guess whether a target column calls for regression or classification.
  *
- * Text columns and numeric columns with at most
- * {@link CLASSIFICATION_MAX_LEVELS} distinct integer values look like classes.
+ * The profile's own guess for the column (`task`, judged in Python from every
+ * value, as a run does) wins. Without it, text columns and numeric columns with
+ * at most {@link CLASSIFICATION_MAX_LEVELS} distinct integer values among the
+ * examples look like classes.
  *
  * @param {object|null} profile Profile of the data, or null while none is loaded.
  * @param {string|null} target Target column.
@@ -490,6 +492,7 @@ export function guessTask(profile, target) {
   if (profile.task && profile.target === target) return profile.task;
   const column = (profile.columns ?? []).find((item) => item.name === target);
   if (!column) return null;
+  if (PROBLEM_TYPES.includes(column.task)) return column.task;
   if (column.kind === "categorical") return "classification";
   const integers = (column.examples ?? []).every((example) => INTEGER_TEXT.test(String(example).trim()));
   return integers && column.n_unique <= CLASSIFICATION_MAX_LEVELS ? "classification" : "regression";
@@ -762,12 +765,14 @@ export function drawsOneClass(options, techniques) {
  * @param {string[]} techniques Names of the ticked techniques.
  * @param {object} options Result of `options_json`.
  * @returns {{emptyLabel: string, hint: string, disabled: boolean}} Text of the
- *   empty option ("First class", with its name when known), the hint, and
+ *   empty option ("Default class", with its name when known: the second of
+ *   two classes, the first otherwise, as in fgx), the hint, and
  *   whether the select is disabled (no technique of one class is ticked).
  */
 export function classSelect(choices, techniques, options) {
   if (!Array.isArray(choices)) throw new TypeError("choices must be a list");
-  const emptyLabel = choices.length > 0 ? `First class (${choices[0]})` : "First class";
+  const drawn = choices.length === 2 ? choices[1] : choices[0];
+  const emptyLabel = choices.length > 0 ? `Default class (${drawn})` : "Default class";
   const disabled = !drawsOneClass(options, techniques);
   const use = disabled
     ? "Only the techniques of one class draw a single class: tick one to choose it."

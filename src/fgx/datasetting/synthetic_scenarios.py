@@ -15,15 +15,15 @@ redrawn, never clipped):
 - ``"correlation"``: ``x1 ~ U(-pi, pi)`` and
   ``x2 ~ U(max(-pi, x1 - w), min(pi, x1 + w))`` with half-width ``w``.
 
-The paper uses ``sigma = 2 pi / 5`` and ``w = pi / 2``. The classification
+The defaults are ``sigma = 2 pi / 5`` and ``w = pi / 2``. The classification
 version uses the probability model ``g_c = s(g)`` with ``s`` the sigmoid
 (paper Eq. (9)) and the label ``y = 1`` if ``g > 0`` else ``0``.
 
 Every draw goes through fgx's
 :class:`~fgx.mathing.randoming.RandomGenerator`, so a dataset is reproducible
 from its ``rng`` argument. The paper's figures draw the four datasets one after
-the other from one generator with seed ``2``, ``n = 500``, ``sigma = 2 pi / 5``
-for ``"non_uniform_x2"`` and ``sigma = pi / 2`` for ``"non_uniform_x1"``.
+the other from one generator; the paper notebook
+(``resources/lpdp_paper_experiments.ipynb``) sets their seed, ``n`` and ``sigma``.
 """
 
 from __future__ import annotations

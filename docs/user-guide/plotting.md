@@ -65,7 +65,7 @@ plot = fgx.ExplanationGridPlot.from_default(
     panel_labels=True,
     axis_labels={"x1": "$x_1$"},
     distribution_reliability=True,
-    distribution_shared_y=True,
+    distribution_relative=False,  # the same feature in every column: compare absolute counts
 )
 plot.save("synthetic.png")
 ```
@@ -100,8 +100,10 @@ For a categorical feature, one bar per category.
 | `distribution_pdf=True` | Draw the kernel density estimate of the feature, with the l-PDP kernel. The bars become densities. |
 | `distribution_reliability=True` | Draw the normalization factor \(\mathcal{K}_{\mathbf{x}_S}\) of l-PDP over the bars of a numerical feature. |
 | `reliability_units` | Units of that line. `"count"`: \(\mathcal{K}_{\mathbf{x}_S}\) itself, in the units of the bars (the expected count of a bin, or a density with `distribution_pdf=True`). `"relative"`: \(\mathcal{K}_{\mathbf{x}_S} / \max \mathcal{K}\), with its peak at the tallest bar. `"auto"` (default): `"count"` when the l-PDP locality is a kernel, `"relative"` otherwise. `"count"` with a locality that is not a kernel raises `ValueError`. |
-| `distribution_shared_y=True` | One y range for every column. Use it when the columns show the same feature. |
-| `feature_bins={"temp": 20}` | Number of bins, or bin edges, per feature. The default bins follow Silverman's width. |
+| `distribution_relative=False` | Draw absolute counts or densities. By default each column's bars and lines are divided by the tallest one, so every column spans 0 to 1 and different features compare on the shared axis. Use `False` when every column shows the same feature. |
+| `distribution_fade_outside=False` | Draw every bar alike. By default the parts of the bars outside the feature values (where no curve is computed) are faded, with a dashed border. |
+| `distribution_shared_y=False` | Give each column its own y range. By default every column shares the y range of the tallest bar. |
+| `feature_bins={"temp": 20}` | Number of bins, or bin edges, per feature. The default bins follow Silverman's width, or centre one bin on each integer of an integer feature with at most 25 values. |
 | `rug_size`, `top_space_factor` | Rug marker size and the space above the tallest bar. |
 
 With a kernel, \(\mathcal{K}_{\mathbf{x}_S} \approx N\, p(\mathbf{x}_S)\),
@@ -129,7 +131,9 @@ For a classifier, a row that draws one class names it, as in `ICE + PDP: P(yes)`
 ## Backends
 
 The default backend is matplotlib.
-`backend="plotly"` draws the same grid as an interactive plotly figure.
+The backend is chosen when the figure is drawn:
+`backend="plotly"` in `save`, `to_bytes`, `figure`, `show` or `render`
+draws the same grid as an interactive plotly figure.
 It needs the `plotly` extra ([Installation](../installation.md)).
 
 ```python
@@ -139,11 +143,12 @@ from fgx.datasetting.synthetic_scenarios import toy_regression_model
 data = fgx.SyntheticRegressionDatasetAsset("correlation", rng=0).feature_dataframe()
 base = fgx.RegressionBaseConfiguration(toy_regression_model, data)
 
-plot = fgx.ExplanationGridPlot.from_default(base, ["x1", "x2"], backend="plotly")
-plot.save("interactive.html")
+plot = fgx.ExplanationGridPlot.from_default(base, ["x1", "x2"])
+plot.save("interactive.html", backend="plotly")
 ```
 
 Every option works on both backends.
+The grid keeps the figure it drew, so later calls reuse it unless they ask for the other backend.
 
 ## Export
 
@@ -154,8 +159,8 @@ Plotly image formats need kaleido (part of the `plotly` extra).
 
 `to_bytes(format)` returns the encoded figure without writing a file,
 for a web server, a database or a notebook.
-Extra keyword arguments go to the backend:
-`dpi` for matplotlib, `include_plotlyjs` or `scale` for plotly.
+Extra keyword arguments of both go to the backend:
+`dpi` for matplotlib (`save("figure.png", dpi=300)`), `include_plotlyjs` or `scale` for plotly.
 
 ```python
 import fgx
@@ -170,7 +175,7 @@ svg = plot.to_bytes("svg")
 print(png[:4])  # b'\x89PNG'
 ```
 
-`figure` returns the backend figure (a matplotlib `Figure` or a plotly `Figure`) for changes fgx does not cover:
+`figure()` returns the backend figure (a matplotlib `Figure` or a plotly `Figure`) for changes fgx does not cover:
 
 ```python
 import fgx
@@ -180,7 +185,7 @@ data = fgx.SyntheticRegressionDatasetAsset("correlation", rng=0).feature_datafra
 base = fgx.RegressionBaseConfiguration(toy_regression_model, data)
 plot = fgx.ExplanationGridPlot.from_default(base, "x1")
 
-figure = plot.figure
+figure = plot.figure()
 figure.suptitle("g(x1, x2) = sin(x1) + x2 on correlated data")
 figure.savefig("titled.png", dpi=150)
 ```
@@ -224,9 +229,10 @@ figure.savefig("lpdp_band.png")
 ```
 
 A canvas takes the techniques of one row of the grid, drawn in order.
-`Canvas.from_default` takes the options of the grid's `from_default` for one feature:
-`categorical`, `cyclic_period`, `categorical_smoothing`, `grid_size`, `kernel`,
+`Canvas.from_default` takes the options of the grid's `from_default`, with the same names and types:
+`categorical_features`, `cyclic_features`, `categorical_smoothing`, `grid_size`, `kernel`,
 `bandwidth_factor` and `localities`, plus the constructor's `class_selector`, `registry` and `band_mode`.
+So one dictionary of options serves both.
 `Canvas(context, techniques)` takes an `ExplanationContext` that studies one feature.
 `save`, `to_bytes`, `show` and `figure` draw it on a new figure,
 with `backend`, `width` and `height` arguments;

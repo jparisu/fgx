@@ -13,6 +13,7 @@ from fgx.explaining.layering._shared import (
     as_list,
     explanation_summary,
     feature_positions,
+    marginal_spans,
     palette,
     selected_rows,
 )
@@ -30,7 +31,8 @@ class IceLayer(Layer):
     Each curve is clipped where its normalized locality weight is below
     ``threshold``, and the kept part is split into its contiguous runs, so a
     uniform locality draws full ICE curves (PDP), a marginal one per-bin
-    segments (m-ICE) and a kernel one local curves (l-ICE).
+    segments (m-ICE) and a kernel one local curves (l-ICE). An m-ICE curve in a
+    bin holding one grid value is drawn flat across the bin.
 
     In ``"opacity"`` mode every curve has one opacity, which adapts to how many
     curves overlap unless ``alpha`` sets it. In ``"width"`` mode each point's
@@ -102,7 +104,8 @@ class IceLayer(Layer):
         Args:
             context: An explanation context studying one feature.
             panel: The panel to draw on.
-            class_selector: Class of a classifier (the first class by default).
+            class_selector: Class of a classifier (by default the second of
+                two classes, the first otherwise).
 
         Raises:
             KeyError: If the context has no locality of the layer's name.
@@ -117,6 +120,7 @@ class IceLayer(Layer):
         weights = np.asarray(ice.weights, dtype=float)[rows]
         color = Color.from_name(style["color"])
         mask = weights >= style["threshold"]
+        spans = marginal_spans(context, str(self._locality), x)
         if mode == "width":
             alpha = style["alpha"] if style["alpha"] is not None else style["min_alpha"]
             span = style["max_width"] - style["min_width"]
@@ -127,6 +131,7 @@ class IceLayer(Layer):
                 color=color,
                 alpha=alpha,
                 widths=style["min_width"] + weights * span,
+                point_spans=spans,
             )
         else:
             cloud = LineCloud(
@@ -139,5 +144,6 @@ class IceLayer(Layer):
                 max_alpha=style["max_alpha"],
                 alpha_factor=style["alpha_factor"],
                 linewidth=style["linewidth"],
+                point_spans=spans,
             )
         panel.draw(cloud)
