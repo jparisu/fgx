@@ -83,18 +83,21 @@ The version is the `PYODIDE_VERSION` constant at the top of `js/worker.js`, and
 only there: the tests read it from there. Before you change it, check in the
 [Pyodide package list](https://pyodide.org/en/stable/usage/packages-in-pyodide.html)
 that the new release ships NumPy, pandas, SciPy, scikit-learn and Matplotlib.
-micropip installs the fgx wheel with `deps=False` (`MICROPIP_INSTALL_OPTIONS` in
-`js/worker.js`), so it uses the versions Pyodide ships even when they are older
-than the floors in `pyproject.toml`. Pyodide 0.27.2 ships scikit-learn 1.6.1,
-and fgx asks for 1.10 only for `categorical_encoding="native"`, which the app
-does not offer. tqdm is not installed: the app never imports it. If the app
+The worker unpacks the fgx wheel into site-packages with `pyodide.unpackArchive`
+and resolves no dependencies, so fgx uses the versions Pyodide ships even when
+they are older than the floors in `pyproject.toml`. It does not use micropip:
+micropip refuses those versions, and with `deps=False` the micropip of Pyodide
+0.27 fails with "attempted to install wheel before downloading it?".
+Pyodide 0.27.2 ships scikit-learn 1.6.1, and fgx asks for 1.10 only for
+`categorical_encoding="native"`, which the app does not offer. tqdm is not installed: the app never imports it. If the app
 starts to use a newer package feature or another dependency, add the package to
 `PYODIDE_PACKAGES` or bump Pyodide.
 
 ## How the page talks to Python
 
 The worker loads the packages, sets `MPLBACKEND=AGG`, installs the wheel named
-in `wheels/manifest.json` with micropip and imports `fgx._applying.json_api`.
+in `wheels/manifest.json` (downloaded and unpacked into site-packages) and imports
+`fgx._applying.json_api`.
 Each function takes and returns JSON text and never raises:
 
 | Function | Answer |

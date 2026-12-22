@@ -1,17 +1,23 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { FgxError } from "../js/state.mjs";
+
 import {
   API_MODULE,
   PYODIDE_INDEX_URL,
   PYODIDE_PACKAGES,
   PYODIDE_VERSION,
+  REFRESH_IMPORTS_PYTHON,
   SETUP_PYTHON,
+  SITE_PACKAGES_PYTHON,
   createWorkerHandler,
 } from "../js/worker.js";
 
 const WHEELS_URL = "https://example.test/fgx/wheels/";
 const WHEEL = "fgx-1.0.0-py3-none-any.whl";
+const WHEEL_BYTES = new Uint8Array([80, 75, 3, 4]);
+const SITE_PACKAGES = "/lib/python3.12/site-packages";
 
 const ok = (result) => JSON.stringify({ ok: true, result });
 
@@ -28,19 +34,15 @@ function fakePyodide(answers = {}) {
       return (answers[name] ?? (() => ok({ called: name })))(...args);
     };
   }
-  // Python callables take keyword arguments through PyProxy.callKwargs.
-  const install = async (url) => log.push(["micropip.install", url, {}]);
-  install.callKwargs = async (url, kwargs) => log.push(["micropip.install", url, kwargs]);
-  const micropip = {
-    install,
-    destroy: () => log.push(["micropip.destroy"]),
-  };
   const pyodide = {
     loadPackage: async (names) => log.push(["loadPackage", names]),
-    runPython: (code) => log.push(["runPython", code]),
+    runPython: (code) => {
+      log.push(["runPython", code]);
+      return code === SITE_PACKAGES_PYTHON ? SITE_PACKAGES : undefined;
+    },
+    unpackArchive: (buffer, format, options) => log.push(["unpackArchive", buffer, format, options]),
     pyimport: (name) => {
       log.push(["pyimport", name]);
-      if (name === "micropip") return micropip;
       if (name === API_MODULE) return api;
       throw new Error(`No module named '${name}'`);
     },
@@ -49,7 +51,7 @@ function fakePyodide(answers = {}) {
 }
 
 /** Handler wired to a fake Pyodide; `posted` collects every reply. */
-function setup({ answers, manifest = { wheel: WHEEL }, loadPyodide } = {}) {
+function setup({ answers, manifest = { wheel: WHEEL }, loadPyodide, fetchBytes } = {}) {
   const { pyodide, log } = fakePyodide(answers);
   const posted = [];
   const loads = [];
@@ -64,6 +66,12 @@ function setup({ answers, manifest = { wheel: WHEEL }, loadPyodide } = {}) {
       log.push(["fetchJson", url]);
       return typeof manifest === "function" ? manifest() : manifest;
     },
+    fetchBytes:
+      fetchBytes ??
+      (async (url) => {
+        log.push(["fetchBytes", url]);
+        return WHEEL_BYTES;
+      }),
     wheelsUrl: WHEELS_URL,
     post: (message) => posted.push(message),
   });
@@ -78,7 +86,7 @@ describe("worker constants", () => {
   });
 
   it("loads the scientific stack and selects the Agg backend", () => {
-    assert.deepEqual([...PYODIDE_PACKAGES], ["numpy", "pandas", "scipy", "scikit-learn", "matplotlib", "micropip"]);
+    assert.deepEqual([...PYODIDE_PACKAGES], ["numpy", "pandas", "scipy", "scikit-learn", "matplotlib"]);
     assert.match(SETUP_PYTHON, /os\.environ\["MPLBACKEND"\] = "AGG"/);
   });
 });
@@ -90,13 +98,13 @@ describe("createWorkerHandler", () => {
     assert.deepEqual(loads, [{ indexURL: PYODIDE_INDEX_URL }]);
     assert.deepEqual(
       log.map((entry) => entry[0]),
-      ["loadPackage", "runPython", "fetchJson", "pyimport", "micropip.install", "micropip.destroy", "pyimport"],
+      ["loadPackage", "runPython", "fetchJson", "fetchBytes", "runPython", "unpackArchive", "runPython", "pyimport"],
     );
     assert.deepEqual(log[0], ["loadPackage", [...PYODIDE_PACKAGES]]);
     assert.deepEqual(log[1], ["runPython", SETUP_PYTHON]);
     assert.deepEqual(log[2], ["fetchJson", `${WHEELS_URL}manifest.json`]);
-    assert.deepEqual(log[4], ["micropip.install", `${WHEELS_URL}${WHEEL}`, { deps: false }]);
-    assert.deepEqual(log[6], ["pyimport", API_MODULE]);
+    assert.deepEqual(log[3], ["fetchBytes", `${WHEELS_URL}${WHEEL}`]);
+    assert.deepEqual(log[7], ["pyimport", API_MODULE]);
     assert.deepEqual(
       posted.map((message) => [message.id, message.kind, message.stage]),
       [
@@ -109,17 +117,35 @@ describe("createWorkerHandler", () => {
     assert.deepEqual(posted[3], { id: 1, kind: "result", ok: true, result: { pyodideVersion: PYODIDE_VERSION } });
   });
 
-  it("installs the wheel when Pyodide ships an older scikit-learn than pyproject.toml asks", async () => {
-    const { pyodide } = fakePyodide();
-    const micropip = pyodide.pyimport("micropip");
-    const refuse = async () => {
-      throw new Error("Requested 'scikit-learn>=1.10.0', but scikit-learn==1.6.1 is already installed");
-    };
-    micropip.install = refuse;
-    micropip.install.callKwargs = async (url, kwargs) => (kwargs.deps === false ? undefined : refuse());
-    const { handle, results } = setup({ loadPyodide: async () => pyodide });
+  it("unpacks the downloaded wheel into site-packages before importing fgx", async () => {
+    const { handle, results, log } = setup();
     await handle({ id: 1, type: "init" });
-    assert.deepEqual(results(), [{ id: 1, kind: "result", ok: true, result: { pyodideVersion: PYODIDE_VERSION } }]);
+    const unpack = log.findIndex((entry) => entry[0] === "unpackArchive");
+    assert.deepEqual(log[unpack], ["unpackArchive", WHEEL_BYTES, "wheel", { extractDir: SITE_PACKAGES }]);
+    const refresh = log.findIndex((entry) => entry[0] === "runPython" && entry[1] === REFRESH_IMPORTS_PYTHON);
+    const importApi = log.findIndex((entry) => entry[0] === "pyimport" && entry[1] === API_MODULE);
+    assert.ok(unpack < refresh && refresh < importApi);
+    assert.ok(!log.some((entry) => entry[0] === "pyimport" && entry[1] === "micropip"));
+    assert.equal(results()[0].ok, true);
+  });
+
+  it("reports a wheel that cannot be downloaded and retries it on the next request", async () => {
+    let available = false;
+    const { handle, results, log } = setup({
+      fetchBytes: async (url) => {
+        if (!available) throw new FgxError("SetupError", `Could not load ${url} (HTTP 404).`);
+        return WHEEL_BYTES;
+      },
+    });
+    await handle({ id: 1, type: "init" });
+    assert.deepEqual(results()[0].error, {
+      type: "SetupError",
+      message: `Could not load ${WHEELS_URL}${WHEEL} (HTTP 404).`,
+    });
+    assert.ok(!log.some((entry) => entry[0] === "unpackArchive"));
+    available = true;
+    await handle({ id: 2, type: "init" });
+    assert.equal(results()[1].ok, true);
   });
 
   it("starts Python once for many requests and parses answers", async () => {

@@ -8,6 +8,8 @@
 
 **Distribution-aware feature response explanations for any machine learning model.**
 
+📖 [Documentation](https://fgx.readthedocs.io) · 🧪 [Try it in your browser](https://jparisu.github.io/fgx/experiments/)
+
 fgx shows how a model's prediction responds to a feature.
 Besides the classic partial dependence plot (PDP) and ICE curves, it implements the
 **local partial dependence plot (l-PDP)**: a kernel-weighted PDP that only averages

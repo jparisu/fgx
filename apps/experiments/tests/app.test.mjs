@@ -85,13 +85,11 @@ const jsonApi = {
   },
 };
 
-// Python callables take keyword arguments through PyProxy.callKwargs.
-const install = Object.assign(async () => {}, { callKwargs: async () => {} });
-
 const fakePyodide = {
   loadPackage: async () => {},
   runPython: () => {},
-  pyimport: (name) => (name === "micropip" ? { install, destroy: () => {} } : jsonApi),
+  unpackArchive: () => {},
+  pyimport: () => jsonApi,
 };
 
 class MockWorker {
@@ -112,6 +110,7 @@ class MockWorker {
     this.handle = createWorkerHandler({
       loadPyodide: async () => fakePyodide,
       fetchJson: async () => ({ wheel: "fgx-1.0.0-py3-none-any.whl" }),
+      fetchBytes: async () => new Uint8Array([80, 75]),
       wheelsUrl: "http://localhost:8000/wheels/",
       post: (message) => {
         setTimeout(() => {
