@@ -11,8 +11,9 @@ import { FgxError, describeError, parseEnvelope, wheelUrl } from "./state.mjs";
 
 /**
  * Pyodide release loaded from jsDelivr. This is the only place to bump it.
- * The new release must ship NumPy, pandas, SciPy, scikit-learn and Matplotlib
- * versions that satisfy the dependencies in pyproject.toml.
+ * The new release must ship NumPy, pandas, SciPy, scikit-learn and Matplotlib.
+ * Their versions may be older than the floors in pyproject.toml (0.27.2 ships
+ * scikit-learn 1.6.1, fgx asks for 1.10): see MICROPIP_INSTALL_OPTIONS.
  */
 export const PYODIDE_VERSION = "0.27.2";
 
@@ -27,6 +28,14 @@ export const PYODIDE_PACKAGES = Object.freeze([
   "matplotlib",
   "micropip",
 ]);
+
+/**
+ * Keyword arguments of micropip.install for the fgx wheel. `deps: false` skips
+ * dependency resolution, which refuses the scikit-learn that Pyodide ships when
+ * it is older than the floor in pyproject.toml. The app does not use the parts
+ * of fgx that need the newer version (categorical_encoding="native") nor tqdm.
+ */
+export const MICROPIP_INSTALL_OPTIONS = Object.freeze({ deps: false });
 
 /** Selects the non-interactive Matplotlib backend; workers have no DOM. */
 export const SETUP_PYTHON = 'import os\nos.environ["MPLBACKEND"] = "AGG"\n';
@@ -75,7 +84,7 @@ export function createWorkerHandler({ loadPyodide, fetchJson, wheelsUrl, post })
     const url = wheelUrl(manifest, wheelsUrl);
     const micropip = pyodide.pyimport("micropip");
     try {
-      await micropip.install(url);
+      await micropip.install.callKwargs(url, { ...MICROPIP_INSTALL_OPTIONS });
     } finally {
       micropip.destroy?.();
     }

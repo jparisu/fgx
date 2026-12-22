@@ -85,11 +85,13 @@ const jsonApi = {
   },
 };
 
+// Python callables take keyword arguments through PyProxy.callKwargs.
+const install = Object.assign(async () => {}, { callKwargs: async () => {} });
+
 const fakePyodide = {
   loadPackage: async () => {},
   runPython: () => {},
-  pyimport: (name) =>
-    name === "micropip" ? { install: async () => {}, destroy: () => {} } : jsonApi,
+  pyimport: (name) => (name === "micropip" ? { install, destroy: () => {} } : jsonApi),
 };
 
 class MockWorker {

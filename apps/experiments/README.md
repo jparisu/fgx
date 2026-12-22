@@ -77,10 +77,14 @@ wheel built from the pull request, at `/app/` of the documentation preview
 The version is the `PYODIDE_VERSION` constant at the top of `js/worker.js`, and
 only there: the tests read it from there. Before you change it, check in the
 [Pyodide package list](https://pyodide.org/en/stable/usage/packages-in-pyodide.html)
-that the new release ships versions of NumPy, pandas, SciPy, scikit-learn and
-Matplotlib that satisfy the dependencies in `pyproject.toml`. micropip installs
-the remaining pure-Python dependencies, such as tqdm, from the Pyodide
-distribution or PyPI.
+that the new release ships NumPy, pandas, SciPy, scikit-learn and Matplotlib.
+micropip installs the fgx wheel with `deps=False` (`MICROPIP_INSTALL_OPTIONS` in
+`js/worker.js`), so it uses the versions Pyodide ships even when they are older
+than the floors in `pyproject.toml`. Pyodide 0.27.2 ships scikit-learn 1.6.1,
+and fgx asks for 1.10 only for `categorical_encoding="native"`, which the app
+does not offer. tqdm is not installed: the app never imports it. If the app
+starts to use a newer package feature or another dependency, add the package to
+`PYODIDE_PACKAGES` or bump Pyodide.
 
 ## How the page talks to Python
 
