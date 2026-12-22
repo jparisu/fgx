@@ -86,7 +86,7 @@ jobs:
           PLANTUML_JAR="$jar" python devs/documentation/tools/render_diagrams.py
       - name: Put the site together
         run: python web/build_site.py --out _site
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@v6
         if: github.event_name != 'pull_request'
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request'
