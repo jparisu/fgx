@@ -7,14 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-### Fixed
-
-- Web app: Python no longer fails to start with "Micropip internal error:
-  attempted to install wheel before downloading it?". The worker now unpacks
-  the fgx wheel with `pyodide.unpackArchive` instead of micropip.
-
 ## [1.0.0] - 2026-12-22
 
 First public release.
 
+[Unreleased]: https://github.com/jparisu/fgx/compare/v1.0.0...HEAD
 [1.0.0]: https://github.com/jparisu/fgx/releases/tag/v1.0.0
