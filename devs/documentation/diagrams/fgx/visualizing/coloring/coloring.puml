@@ -4,8 +4,7 @@ skinparam classAttributeIconSize 0
 
 package "fgx.utilizing.structuring" {
     class "GenericRegistry<T>" as GenericRegistry
-    class "GenericSingleton<T>" as GenericSingleton
-    GenericSingleton --> GenericRegistry : creates / wraps
+    class GenericSingleton
 }
 
 package "fgx.visualizing.coloring" {
@@ -27,19 +26,19 @@ package "fgx.visualizing.coloring" {
         + lighten(amount: float) : Color
     }
 
-    object "ColorRegistry" as ColorRegistryInstance <<module-level singleton>> {
-        GenericSingleton(tuple)
+    class ColorRegistry {
+        + __init__()
     }
 
-    Color ..> ColorRegistryInstance : from_name uses
-    ColorRegistryInstance --|> GenericSingleton
+    Color ..> ColorRegistry : from_name uses
+    ColorRegistry --|> GenericRegistry : <RGBA>
+    ColorRegistry --|> GenericSingleton
 }
 
-note right of ColorRegistryInstance
-  Module-level instance:
-  ColorRegistry = GenericSingleton(tuple)
+note right of ColorRegistry
+  ColorRegistry() is always the same registry.
   Maps str → RGBA tuple[float,float,float,float]
-  Falls back to matplotlib.colors.to_rgba
+  Color.from_name falls back to matplotlib.colors.to_rgba
 end note
 
 @enduml

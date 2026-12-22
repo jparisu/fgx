@@ -15,8 +15,8 @@ package "fgx.coring" {
         +predictions : HyperPlane
         +weights : HyperPlane
         +for_point(n) : FGXplanation
+        +for_grid_point(index) : FGXplanation
         +for_class(c) : FGXplanation
-        +distributions(type) : HyperPlane
         +normalization_factor() : HyperPlane
     }
 }

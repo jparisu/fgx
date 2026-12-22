@@ -13,7 +13,7 @@ from fgx.coring.configuring._shared import column_label, studied_points
 from fgx.coring.configuring.basing import BaseConfiguration
 from fgx.coring.configuring.featuring import FeatureConfiguration
 from fgx.coring.configuring.localiting import LocalityConfiguration, default_localities
-from fgx.coring.configuring.PredictionHyperPlane import PredictionHyperPlane
+from fgx.coring.PredictionHyperPlane import PredictionHyperPlane
 from fgx.mathing.dataholding import Grid, HyperPlane
 
 _DATASET_AXIS_KEY = "dataset_index"

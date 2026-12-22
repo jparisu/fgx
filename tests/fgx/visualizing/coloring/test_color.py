@@ -7,7 +7,7 @@ from fgx.visualizing.coloring import Color, ColorRegistry
 
 @pytest.fixture(autouse=True)
 def _reset_registry() -> None:
-    ColorRegistry.reset()
+    ColorRegistry.reset_instance()
 
 
 # ---------------------------------------------------------------------------

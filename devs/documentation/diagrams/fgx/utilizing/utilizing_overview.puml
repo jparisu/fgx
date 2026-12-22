@@ -19,12 +19,10 @@ package "fgx.utilizing  (src/fgx/utilizing/)" #F3EEF8 {
             +contains(key) / keys() / values() / aliases()
             .. type-checked named store ..
         }
-        class "GenericSingleton[T]" as GenericSingleton {
-            +__init__(element_type)
-            +get_instance() : GenericRegistry[T]
-            +__call__()
-            +reset()
-            .. lazily creates one shared GenericRegistry ..
+        class GenericSingleton {
+            +{static} get_instance() : Self
+            +{static} reset_instance()
+            .. base class: A() always returns the one instance of A ..
         }
     }
     package "imaging/" {
@@ -38,12 +36,14 @@ package "fgx.utilizing  (src/fgx/utilizing/)" #F3EEF8 {
 package "users" #FFFFFF {
     class "LayerRegistry\n(Layer)" as U2
     class "ColorRegistry\n(RGBA tuple)" as U3
+    class "DefaultRandomGenerator\n(mathing.randoming)" as U5
     class "fgx trim-borders\n(_commanding)" as U4
 }
 
 U2 ..> GenericRegistry
-U3 ..> GenericSingleton
-GenericSingleton ..> GenericRegistry : holds
+U3 --|> GenericRegistry
+U3 --|> GenericSingleton
+U5 --|> GenericSingleton
 U4 ..> Trim
 
 @enduml

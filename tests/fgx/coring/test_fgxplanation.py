@@ -8,10 +8,9 @@ from fgx.coring import ExplanationContext
 from fgx.coring.configuring import ExplanationConfiguration
 from fgx.coring.configuring.basing import RegressionBaseConfiguration
 from fgx.coring.configuring.featuring import NumericalFeatureConfiguration
-from fgx.coring.configuring.PredictionHyperPlane import PredictionHyperPlane
 from fgx.coring.FGXplanation import FGXplanation
+from fgx.coring.PredictionHyperPlane import PredictionHyperPlane
 from fgx.mathing.dataholding import Grid, HyperPlane
-from fgx.mathing.distributing import Distribution
 
 
 def _classification_explanation() -> FGXplanation:
@@ -65,34 +64,6 @@ def test_for_class_returns_predictions_for_the_requested_label() -> None:
     assert class_explanation.predictions.shape() == explanation.predictions.shape()
     assert class_explanation.predictions[1, 2] == 13.0
     assert class_explanation.weights.grid() is class_explanation.predictions.grid()
-
-
-def test_distributions_returns_distribution_instances() -> None:
-    grid = Grid({"feature": np.array([0.0, 1.0]), "dataset_index": np.array([0, 1, 2])})
-    predictions = HyperPlane(grid, np.array([[0.0, 1.0, 2.0], [2.0, 3.0, 4.0]], dtype=float))
-    weights = HyperPlane(grid, np.array([[1.0, 0.5, 0.25], [1.0, 0.5, 0.25]], dtype=float))
-    explanation = FGXplanation(predictions=predictions, weights=weights)
-
-    distributions = explanation.distributions("weighted_kde")
-
-    assert distributions.shape() == (2,)
-    assert isinstance(distributions[0], Distribution)
-    assert isinstance(distributions[1], Distribution)
-
-
-def test_histogram_distribution_is_not_degenerate_single_bin() -> None:
-    # Regression test: the histogram locality must build multiple bins so the
-    # density reflects where the predictions cluster instead of being flat.
-    grid = Grid({"feature": np.array([0.0]), "dataset_index": np.arange(6)})
-    predictions = HyperPlane(grid, np.array([[0.0, 0.0, 0.0, 0.0, 10.0, 10.0]], dtype=float))
-    weights = HyperPlane(grid, np.ones(grid.shape(), dtype=float))
-    explanation = FGXplanation(predictions=predictions, weights=weights)
-
-    distribution = explanation.distributions("histogram")[0]
-
-    # Dense region has positive density; the empty middle region does not.
-    assert distribution.pdf(np.array([0.0])) > 0.0
-    assert distribution.pdf(np.array([0.0])) > distribution.pdf(np.array([5.0]))
 
 
 # ---------------------------------------------------------------------------
@@ -218,107 +189,64 @@ def test_normalization_factor_rejects_grids_without_a_study_axis() -> None:
 
 
 # ---------------------------------------------------------------------------
-# distributions
+# for_grid_point
 # ---------------------------------------------------------------------------
 
 
-def test_distributions_of_classification_return_one_distribution_per_class() -> None:
-    distributions = _classification_explanation().distributions("weighted_histogram")
-
-    assert set(distributions[0].keys()) == {"negative", "positive"}
-    assert isinstance(distributions[0]["positive"], Distribution)
-
-
-def test_distributions_with_a_single_instance_edge_case() -> None:
-    grid = Grid({"feature": np.array([0.0, 1.0]), "dataset_index": np.array([0])})
-    explanation = FGXplanation(
-        HyperPlane(grid, np.array([[1.0], [2.0]])), HyperPlane(grid, np.ones((2, 1)))
-    )
-
-    histogram = explanation.distributions("histogram")[1]
-    kde = explanation.distributions("kde")[1]
-
-    assert histogram.pdf(np.array([2.0])) > 0.0
-    assert kde.pdf(np.array([2.0])) > kde.pdf(np.array([4.0]))
-
-
-def test_distributions_with_constant_predictions_use_unit_width_edge_case() -> None:
-    grid = Grid({"feature": np.array([0.0]), "dataset_index": np.arange(4)})
-    explanation = FGXplanation(
-        HyperPlane(grid, np.full((1, 4), 5.0)), HyperPlane(grid, np.ones((1, 4)))
-    )
-
-    kde = explanation.distributions("kde")[0]
-
-    assert kde.pdf(np.array([5.0])) == pytest.approx(1.0 / np.sqrt(2.0 * np.pi))
-
-
-def test_distributions_reject_unknown_types() -> None:
-    with pytest.raises(ValueError, match="Unsupported"):
-        _classification_explanation().distributions("violin")
-
-
-def test_distributions_are_none_where_no_row_has_weight() -> None:
-    grid = Grid({"feature": np.array([0.0, 1.0, 2.0]), "dataset_index": np.arange(3)})
-    weights = np.array([[1.0, 1.0, 0.0], [0.0, 0.0, 0.0], [0.0, 0.5, 2.0]])
-    explanation = FGXplanation(HyperPlane(grid, np.ones((3, 3))), HyperPlane(grid, weights))
-
-    distributions = explanation.distributions("histogram")
-
-    assert distributions[1] is None
-    assert isinstance(distributions[0], Distribution)
-    assert isinstance(distributions[2], Distribution)
-
-
-def test_distributions_of_m_pdp_are_none_in_empty_bins() -> None:
-    explanation = _bimodal_context().generate("marginal")
-
-    distributions = explanation.distributions("kde")._values
-    unsupported = explanation.normalization_factor()._values == 0.0
-
-    assert unsupported.any() and not unsupported.all()
-    assert all(cell is None for cell in distributions[unsupported])
-    assert all(isinstance(cell["target"], Distribution) for cell in distributions[~unsupported])
-
-
-def test_distributions_of_l_pdp_cover_every_supported_point() -> None:
-    explanation = _bimodal_context().generate("kernel").for_class("target")
-
-    distributions = explanation.distributions("kde")._values
-
-    assert all(isinstance(cell, Distribution) for cell in distributions)
-
-
-def test_distributions_of_classification_are_none_without_weight_edge_case() -> None:
+def test_for_grid_point_keeps_every_instance_of_one_feature_value() -> None:
     explanation = _classification_explanation()
-    explanation = FGXplanation(
-        explanation.predictions,
-        HyperPlane(explanation.weights.grid(), np.array([[0.0, 0.0, 0.0], [1.0, 1.0, 1.0]])),
-    )
 
-    distributions = explanation.distributions("kde")
+    grid_point = explanation.for_grid_point(1)
 
-    assert distributions[0] is None
-    assert set(distributions[1]) == {"negative", "positive"}
-
-
-def test_distributions_reject_unknown_types_without_any_weight() -> None:
-    grid = Grid({"feature": np.array([0.0]), "dataset_index": np.arange(2)})
-    explanation = FGXplanation(
-        HyperPlane(grid, np.ones((1, 2))), HyperPlane(grid, np.zeros((1, 2)))
-    )
-
-    with pytest.raises(ValueError, match="Unsupported"):
-        explanation.distributions("violin")
+    assert grid_point.predictions.grid().keys() == ("dataset_index",)
+    assert grid_point.predictions.shape() == (3,)
+    assert grid_point.predictions[2] == {"negative": 3.0, "positive": 13.0}
+    np.testing.assert_allclose(grid_point.weights._values, [1.0, 0.5, 1.0 / 3.0])
+    assert grid_point.weights.grid() is grid_point.predictions.grid()
 
 
-def test_distributions_reject_negative_weights() -> None:
-    grid = Grid({"feature": np.array([0.0]), "dataset_index": np.arange(2)})
-    weights = np.array([[1.0, -1.0]])
-    explanation = FGXplanation(HyperPlane(grid, np.ones((1, 2))), HyperPlane(grid, weights))
+def test_for_grid_point_takes_one_position_per_study_feature() -> None:
+    grid = Grid({"a": np.arange(2), "b": np.arange(3), "dataset_index": np.arange(4)})
+    predictions = np.arange(24, dtype=float).reshape(2, 3, 4)
+    weights = predictions / 24.0
+    explanation = FGXplanation(HyperPlane(grid, predictions), HyperPlane(grid, weights))
 
-    with pytest.raises(ValueError, match="non-negative"):
-        explanation.distributions("kde")
+    grid_point = explanation.for_grid_point((1, 2))
+
+    np.testing.assert_array_equal(grid_point.predictions._values, predictions[1, 2])
+    np.testing.assert_array_equal(grid_point.weights._values, weights[1, 2])
+
+
+def test_for_grid_point_accepts_negative_positions_edge_case() -> None:
+    explanation = _classification_explanation()
+
+    last = explanation.for_grid_point(-1)
+
+    assert last.predictions[0] == explanation.for_grid_point(1).predictions[0]
+    assert explanation.for_grid_point((0,)).predictions[0] == {"negative": 0.0, "positive": 10.0}
+
+
+def test_for_grid_point_rejects_out_of_bounds_positions() -> None:
+    with pytest.raises(IndexError):
+        _classification_explanation().for_grid_point(2)
+
+
+def test_for_grid_point_rejects_a_wrong_number_of_positions() -> None:
+    with pytest.raises(ValueError, match="one position per study-feature axis"):
+        _classification_explanation().for_grid_point((0, 1))
+
+
+def test_for_grid_point_rejects_non_integer_positions() -> None:
+    with pytest.raises(TypeError):
+        _classification_explanation().for_grid_point(0.5)  # type: ignore[arg-type]
+
+
+def test_for_grid_point_rejects_grids_without_a_study_axis() -> None:
+    grid = Grid({"dataset_index": np.array([0, 1])})
+    explanation = FGXplanation(HyperPlane(grid, np.ones(2)), HyperPlane(grid, np.ones(2)))
+
+    with pytest.raises(ValueError, match="study-feature axis"):
+        explanation.for_grid_point(0)
 
 
 # ---------------------------------------------------------------------------
@@ -394,4 +322,14 @@ def test_for_point_of_class_arrays_keeps_one_array_per_class() -> None:
 
     assert isinstance(point.predictions, PredictionHyperPlane)
     assert point.predictions[1] == {"negative": 0.5, "positive": 0.5}
+    assert explanation.predictions._cells is None
+
+
+def test_for_grid_point_of_class_arrays_keeps_one_array_per_class() -> None:
+    explanation = _plane_explanation(_probabilities())
+
+    grid_point = explanation.for_grid_point(1)
+
+    assert isinstance(grid_point.predictions, PredictionHyperPlane)
+    np.testing.assert_allclose(grid_point.predictions.class_values("positive"), [0.3, 0.4, 0.5])
     assert explanation.predictions._cells is None

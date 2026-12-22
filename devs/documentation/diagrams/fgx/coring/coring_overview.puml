@@ -23,9 +23,9 @@ package "fgx.coring  (src/fgx/coring/)" #EAF7EA {
         +predictions : HyperPlane
         +weights : HyperPlane
         +for_point(n) : FGXplanation
+        +for_grid_point(index) : FGXplanation
         +for_class(c) : FGXplanation
         +normalization_factor() : HyperPlane
-        +distributions(type) : HyperPlane
     }
 
     package "configuring/" {
@@ -97,7 +97,6 @@ package "fgx.mathing" #FFF6E5 {
     class HyperPlane
     abstract class Locality
     class "UniformLocality · NormalizedGaussianKernel (+Cyclic/Categorical) · MarginalLocality · ProductLocality" as BuiltinLocalities
-    class "WeightedHistogram · WeightedKDE" as WeightedDists
 }
 ExplanationContext *-- ExplanationConfiguration
 ExplanationContext ..> FGXplanation : creates
@@ -117,7 +116,6 @@ FeatureConfiguration <|-- CategoricalFeatureConfiguration
 
 FGXplanation --> "2" HyperPlane : same Grid
 HyperPlane --> Grid
-FGXplanation ..> WeightedDists : distributions()
 
 note right of ExplanationConfiguration
   <b>Virtual dataset</b>

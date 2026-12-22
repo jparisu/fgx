@@ -7,7 +7,7 @@ from fgx.visualizing.coloring import ColorRegistry
 
 @pytest.fixture(autouse=True)
 def _reset_registry() -> None:
-    ColorRegistry.reset()
+    ColorRegistry.reset_instance()
 
 
 # ---------------------------------------------------------------------------
@@ -46,14 +46,14 @@ def test_register_duplicate_key_raises_key_error() -> None:
 
 def test_reset_clears_registered_colors() -> None:
     ColorRegistry().register("temp", (0.5, 0.5, 0.5, 1.0))
-    ColorRegistry.reset()
+    ColorRegistry.reset_instance()
     with pytest.raises(KeyError):
         ColorRegistry().get("temp")
 
 
 def test_reset_allows_reregistering_same_key() -> None:
     ColorRegistry().register("key", (0.1, 0.1, 0.1, 1.0))
-    ColorRegistry.reset()
+    ColorRegistry.reset_instance()
     ColorRegistry().register("key", (0.9, 0.9, 0.9, 1.0))
     assert ColorRegistry().get("key") == pytest.approx((0.9, 0.9, 0.9, 1.0))
 

@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from fgx.coring.configuring.PredictionHyperPlane import PredictionHyperPlane
+from fgx.coring.PredictionHyperPlane import PredictionHyperPlane
 from fgx.mathing.dataholding import Grid
 
 grid = Grid({"x": np.array([0.0, 1.0, 2.0])})

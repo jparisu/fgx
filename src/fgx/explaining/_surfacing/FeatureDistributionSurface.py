@@ -9,8 +9,8 @@ import numpy as np
 from fgx.coring.FGXplanation import FGXplanation
 from fgx.explaining._shared import BACKENDS, finite_max, validate_choice
 from fgx.explaining.summarizing import ExplanationSummary1D
-from fgx.mathing.dataholding import Grid, HyperPlane
-from fgx.mathing.distributing.Distribution import Distribution
+from fgx.mathing.distributing.sampling import WeightedKDEDistribution
+from fgx.mathing.localiting.kerneling import Bandwidth, NormalizedGaussianKernel
 from fgx.visualizing import Color
 from fgx.visualizing._surfacing import RidgelinePlot
 from fgx.visualizing.elementing.lining.LineParameter import LineParameter
@@ -113,7 +113,7 @@ class FeatureDistributionSurface:
         # while the best-supported one keeps a unit area.
         z = []
         for distribution, index in zip(distributions, indices, strict=True):
-            pdf = np.asarray(_pdfs(distribution, y_grid), dtype=float)
+            pdf = np.asarray(distribution.pdfs(y_grid), dtype=float)
             if style["scale_by_reliability"]:
                 pdf = pdf * float(reliability[index])
             z.append(pdf.tolist())
@@ -193,11 +193,15 @@ def _ridge_indices(total: int, limit: int | None) -> np.ndarray:
     return np.unique(np.linspace(0, total - 1, int(limit)).round().astype(int))
 
 
-def _ridge_distributions(explanation: FGXplanation, indices: np.ndarray) -> list[Distribution]:
+def _ridge_distributions(
+    explanation: FGXplanation, indices: np.ndarray
+) -> list[WeightedKDEDistribution]:
     """Return the weighted-KDE prediction distribution of the selected grid values.
 
-    Only the ridges that are drawn are built (each needs a positive weight),
-    from an explanation restricted to those study-feature values.
+    Only the ridges that are drawn are built (each needs a positive weight).
+    Each one is the locality-weighted KDE of the ICE predictions at its
+    study-feature value. A classification explanation that was not reduced to
+    one class beforehand uses its first class.
 
     Args:
         explanation: Single study-feature explanation (grid ``[feature,
@@ -209,22 +213,22 @@ def _ridge_distributions(explanation: FGXplanation, indices: np.ndarray) -> list
     """
     if indices.size == 0:
         return []
-    grid = explanation.predictions.grid()
-    feature_key, dataset_key = grid.keys()
-    selected = Grid({feature_key: grid[feature_key][indices], dataset_key: grid[dataset_key]})
-    restricted = FGXplanation(
-        predictions=HyperPlane(selected, explanation.predictions._values[indices]),
-        weights=HyperPlane(selected, explanation.weights._values[indices]),
-    )
-    return list(restricted.distributions("weighted_kde")._values)
+    scalar = explanation.for_class(0)
+    return [_weighted_kde(scalar.for_grid_point(int(index))) for index in indices]
 
 
-def _pdfs(distribution: Distribution, y_grid: np.ndarray) -> np.ndarray:
-    """Return the density of ``distribution`` on ``y_grid``.
+def _weighted_kde(grid_point: FGXplanation) -> WeightedKDEDistribution:
+    """Return the weighted KDE of the predictions of one study-grid point.
 
-    A single-class regression cell is stored as a one-key mapping; the enclosed
-    distribution is used in that case.
+    The kernel is a normalized Gaussian (the density integrates to 1) with
+    Silverman's width; a constant or single prediction gets the width ``1.0``.
     """
-    if isinstance(distribution, dict):
-        distribution = next(iter(distribution.values()))
-    return distribution.pdfs(y_grid)
+    samples = np.asarray(grid_point.predictions._values, dtype=float).reshape(-1, 1)
+    weights = np.asarray(grid_point.weights._values, dtype=float)
+    if samples.shape[0] < 2:
+        bandwidth = Bandwidth.from_widths(np.ones(1))
+    else:
+        bandwidth = Bandwidth.from_silverman(samples)
+    return WeightedKDEDistribution(
+        samples=samples, kernel=NormalizedGaussianKernel(bandwidth), weights=weights
+    )

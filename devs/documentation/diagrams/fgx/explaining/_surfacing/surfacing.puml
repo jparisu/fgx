@@ -37,7 +37,7 @@ FeatureDistributionSurfacePlot --> ExplanationContext : generates
 FeatureDistributionSurfacePlot --> SurfaceFigureBuilder : builds 3D scene
 FeatureDistributionSurfacePlot --> ExplanationSummary1D : per feature
 FeatureDistributionSurfacePlot --> FeatureDistributionSurface : renders
-FeatureDistributionSurface ..> FGXplanation : distributions("weighted_kde")
+FeatureDistributionSurface ..> FGXplanation : for_grid_point(i)\n-> weighted KDE
 FeatureDistributionSurface ..> ExplanationSummary1D : pdp_curve / feature_values
 FeatureDistributionSurface ..> RidgelinePlot : draws via _surfacing
 SurfaceFigureBuilder ..> Panel : one 3D scene

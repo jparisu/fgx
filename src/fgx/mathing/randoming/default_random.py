@@ -3,8 +3,9 @@
 Public APIs that need randomness take an argument
 ``rng: RandomGenerator | int | None = None`` and call :func:`resolve_rng`:
 
-- ``None`` uses the library-wide default generator (seeded with ``42`` at
-  import time and re-seeded with :func:`set_seed`);
+- ``None`` uses the library-wide default generator,
+  :class:`~fgx.mathing.randoming.DefaultRandomGenerator.DefaultRandomGenerator`
+  (seeded with ``42`` and re-seeded with :func:`set_seed`);
 - an ``int`` builds a fresh :class:`RandomGenerator` with that seed;
 - a :class:`RandomGenerator` is used as it is.
 
@@ -21,9 +22,8 @@ from __future__ import annotations
 
 from numbers import Integral
 
+from fgx.mathing.randoming.DefaultRandomGenerator import DefaultRandomGenerator
 from fgx.mathing.randoming.RandomGenerator import RandomGenerator
-
-_DEFAULT_RNG = RandomGenerator(42)
 
 
 def set_seed(seed: int | None) -> None:
@@ -39,16 +39,16 @@ def set_seed(seed: int | None) -> None:
         TypeError: If ``seed`` is neither ``None`` nor an integer.
         ValueError: If ``seed`` is negative.
     """
-    _DEFAULT_RNG.set_seed(seed)
+    DefaultRandomGenerator().set_seed(seed)
 
 
 def get_default_rng() -> RandomGenerator:
     """Return the library-wide default generator.
 
     Returns:
-        The shared :class:`RandomGenerator` used when ``rng=None``.
+        The shared :class:`DefaultRandomGenerator` used when ``rng=None``.
     """
-    return _DEFAULT_RNG
+    return DefaultRandomGenerator()
 
 
 def resolve_rng(rng: RandomGenerator | int | None) -> RandomGenerator:
@@ -68,7 +68,7 @@ def resolve_rng(rng: RandomGenerator | int | None) -> RandomGenerator:
         ValueError: If ``rng`` is a negative integer.
     """
     if rng is None:
-        return _DEFAULT_RNG
+        return DefaultRandomGenerator()
     if isinstance(rng, RandomGenerator):
         return rng
     if isinstance(rng, Integral) and not isinstance(rng, bool):

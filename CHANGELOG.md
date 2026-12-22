@@ -31,6 +31,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   `PlotlyFigureBuilder.merge_cell` copies a figure into a cell of a subplot figure.
 - `WeightedWidthLine` and `WeightedOpacityLine` also take one width or weight per point (a segment takes the
   mean of its two points).
+- `DeltaLocality(tolerance, value)`: `value` (default `1.0`, in `[0, 1]`) is the locality of two points equal
+  within the tolerance.
+- `FGXplanation.for_grid_point(index)`: the explanation of one study-grid point, the ICE predictions and locality
+  weights of every row at that value (an integer for one studied feature, a tuple of positions for several).
+- `DefaultRandomGenerator` (`fgx.mathing.randoming`): the library-wide default generator, now a
+  `GenericSingleton`. `get_default_rng()`, `set_seed` and `rng=None` use it, as before.
 
 ### Changed
 
@@ -71,6 +77,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Breaking: the 3D ridgeline (`FeatureDistributionSurfacePlot`, `FeatureDistributionSurface` and
   `fgx.visualizing.surfacing`) is private work in progress: `fgx.explaining._surfacing` and
   `fgx.visualizing._surfacing`. `fgx.FeatureDistributionSurfacePlot` is no longer exported.
+- Breaking: `GenericSingleton` is a base class. A class that inherits from it is a singleton: every call
+  `A()` returns the same instance, built without arguments. `A.get_instance()` is the same call and
+  `A.reset_instance()` discards the instance. It no longer wraps a `GenericRegistry` (`GenericSingleton(str)` and
+  `reset()` are gone); for a shared registry, inherit from both `GenericRegistry` and `GenericSingleton`.
+- Breaking: `ColorRegistry` is a class (a `GenericRegistry` and a `GenericSingleton`). `ColorRegistry()` returns
+  the shared registry as before; `ColorRegistry.reset()` is now `ColorRegistry.reset_instance()`.
+- Breaking: `PredictionHyperPlane` moved from `fgx.coring.configuring.PredictionHyperPlane` to
+  `fgx.coring.PredictionHyperPlane`.
+
+### Removed
+
+- Breaking: `FGXplanation.distributions`. The 3D ridgeline builds its own weighted KDEs from
+  `FGXplanation.for_grid_point`.
 
 ## [1.0.0] - 2026-12-18
 

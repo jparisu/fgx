@@ -137,7 +137,7 @@ package "fgx.visualizing" #FFF6E5 {
 
 package "fgx.utilizing" #F3EEF8 {
     class GenericRegistry<T>
-    class GenericSingleton<T>
+    class GenericSingleton
 }
 
 ' --- explaining
@@ -206,6 +206,6 @@ DataPlotter <|-- Plotters
 DataPlotter --> DataPlotterParameter : style
 Panel ..> DataPlotter : draws
 DataPlotterParameter --> Color
-Color ..> GenericSingleton : ColorRegistry
+Color ..> GenericSingleton : ColorRegistry()
 
 @enduml

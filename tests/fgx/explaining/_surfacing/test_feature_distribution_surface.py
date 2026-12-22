@@ -15,11 +15,18 @@ from fgx.coring.configuring import ExplanationConfiguration  # noqa: E402
 from fgx.coring.configuring.basing import RegressionBaseConfiguration  # noqa: E402
 from fgx.coring.configuring.featuring import NumericalFeatureConfiguration  # noqa: E402
 from fgx.coring.configuring.localiting import LocalityConfiguration  # noqa: E402
+from fgx.coring.FGXplanation import FGXplanation  # noqa: E402
+from fgx.coring.PredictionHyperPlane import PredictionHyperPlane  # noqa: E402
 from fgx.explaining._surfacing import (  # noqa: E402
     FeatureDistributionSurface,
     FeatureDistributionSurfacePlot,
 )
+from fgx.explaining._surfacing.FeatureDistributionSurface import (  # noqa: E402
+    _ridge_distributions,
+)
 from fgx.explaining.summarizing import ExplanationSummary1D  # noqa: E402
+from fgx.mathing.dataholding import Grid, HyperPlane  # noqa: E402
+from fgx.mathing.distributing.sampling import WeightedKDEDistribution  # noqa: E402
 from fgx.visualizing import MatplotlibPanel, PlotlyPanel  # noqa: E402
 
 N_BINS = 8
@@ -134,6 +141,73 @@ def test_surface_render_rejects_unknown_backend() -> None:
             explanation, summary, np.array([0.0]), np.array([0.0]), canvas, "svg"
         )
     matplotlib.pyplot.close(figure)
+
+
+# ---------------------------------------------------------------------------
+# The ridge distributions: one weighted KDE per drawn feature value
+# ---------------------------------------------------------------------------
+
+
+def _explanation(predictions: np.ndarray, weights: np.ndarray) -> FGXplanation:
+    grid = Grid(
+        {
+            "x1": np.arange(predictions.shape[0], dtype=float),
+            "dataset_index": np.arange(predictions.shape[1]),
+        }
+    )
+    return FGXplanation(HyperPlane(grid, predictions), HyperPlane(grid, weights))
+
+
+def test_ridge_distributions_follow_the_weighted_predictions() -> None:
+    predictions = np.array([[0.0, 0.1, 5.0], [9.0, 9.1, 9.2]])
+    weights = np.array([[1.0, 1.0, 0.0], [1.0, 1.0, 1.0]])
+
+    first, second = _ridge_distributions(_explanation(predictions, weights), np.array([0, 1]))
+
+    assert isinstance(first, WeightedKDEDistribution)
+    assert first.pdf(np.array([0.05])) > first.pdf(np.array([5.0]))
+    assert second.pdf(np.array([9.1])) > second.pdf(np.array([0.05]))
+
+
+def test_ridge_distributions_of_a_classification_use_its_first_class() -> None:
+    explanation = _context().generate("kernel")
+    grid = explanation.predictions.grid()
+    target = explanation.for_class("target")
+    two_classes = FGXplanation(
+        PredictionHyperPlane(
+            grid,
+            {"first": target.predictions._values, "second": -target.predictions._values},
+        ),
+        explanation.weights,
+    )
+
+    from_two = _ridge_distributions(two_classes, np.array([3]))[0]
+    from_first = _ridge_distributions(target, np.array([3]))[0]
+
+    y = np.linspace(-2.0, 2.0, 9)
+    np.testing.assert_allclose(from_two.pdfs(y), from_first.pdfs(y))
+
+
+def test_ridge_distributions_of_constant_or_single_predictions_use_unit_width_edge_case() -> None:
+    constant = _explanation(np.full((1, 4), 5.0), np.ones((1, 4)))
+    single = _explanation(np.array([[2.0]]), np.ones((1, 1)))
+
+    for explanation, center in ((constant, 5.0), (single, 2.0)):
+        kde = _ridge_distributions(explanation, np.array([0]))[0]
+        assert kde.pdf(np.array([center])) == pytest.approx(1.0 / np.sqrt(2.0 * np.pi))
+
+
+def test_ridge_distributions_without_selected_values_edge_case() -> None:
+    explanation = _explanation(np.ones((2, 3)), np.ones((2, 3)))
+
+    assert _ridge_distributions(explanation, np.array([], dtype=int)) == []
+
+
+def test_ridge_distributions_reject_negative_weights() -> None:
+    explanation = _explanation(np.ones((1, 2)), np.array([[1.0, -1.0]]))
+
+    with pytest.raises(ValueError, match="non-negative"):
+        _ridge_distributions(explanation, np.array([0]))
 
 
 # ---------------------------------------------------------------------------

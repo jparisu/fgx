@@ -415,7 +415,7 @@ def test_get_grid_predictions_rejects_wrong_output_size() -> None:
 
 
 def test_get_grid_predictions_keeps_one_array_per_class() -> None:
-    from fgx.coring.configuring.PredictionHyperPlane import PredictionHyperPlane
+    from fgx.coring.PredictionHyperPlane import PredictionHyperPlane
 
     context = ExplanationConfiguration(
         _base_configuration(), [NumericalFeatureConfiguration("age", np.array([0.0, 1.0]))]

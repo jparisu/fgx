@@ -3,7 +3,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from fgx.coring.configuring.PredictionHyperPlane import PredictionHyperPlane
+from fgx.coring.PredictionHyperPlane import PredictionHyperPlane
 from fgx.mathing.dataholding import Grid, HyperPlane
 
 

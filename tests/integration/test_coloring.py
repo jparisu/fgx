@@ -7,12 +7,12 @@ from fgx.visualizing import Color, ColorRegistry
 
 @pytest.fixture(autouse=True)
 def _reset_registry() -> None:
-    ColorRegistry.reset()
+    ColorRegistry.reset_instance()
 
 
 def test_visualizing_exports_coloring_public_api() -> None:
     assert Color.__name__ == "Color"
-    assert ColorRegistry.__class__.__name__ == "GenericSingleton"
+    assert ColorRegistry() is ColorRegistry()
 
 
 def test_coloring_workflow_prefers_registered_names_and_falls_back_to_matplotlib() -> None:

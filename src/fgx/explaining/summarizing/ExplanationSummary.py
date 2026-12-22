@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import numpy as np
 
-from fgx.coring.configuring.PredictionHyperPlane import PredictionHyperPlane
 from fgx.coring.FGXplanation import FGXplanation
+from fgx.coring.PredictionHyperPlane import PredictionHyperPlane
 from fgx.explaining.summarizing._shared import DATASET_AXIS_KEY
 from fgx.mathing.dataholding import Grid, HyperPlane
 

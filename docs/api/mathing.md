@@ -88,6 +88,8 @@ from fgx.mathing.randoming import RandomGenerator, set_seed
 
 ::: fgx.mathing.randoming.RandomGenerator.RandomGenerator
 
+::: fgx.mathing.randoming.DefaultRandomGenerator.DefaultRandomGenerator
+
 ::: fgx.mathing.randoming.default_random.set_seed
 
 ::: fgx.mathing.randoming.default_random.get_default_rng

@@ -19,7 +19,7 @@ package "fgx.visualizing  (src/fgx/visualizing/)" #FFF6E5 {
             +to_hex / to_rgb / to_rgba / to_rgba255
             +blend / lighten / set_opacity
         }
-        class ColorRegistry <<GenericSingleton instance>>
+        class ColorRegistry <<singleton>>
     }
 
     package "elementing/  (primitives)" {
@@ -129,7 +129,7 @@ DataPlotter <|-- RidgelinePlot
 RidgelinePlot *-- Elements3D
 SurfaceFigureBuilder ..> Panel : creates one 3D scene
 
-ColorRegistry ..> GenericSingleton : instance of
+ColorRegistry --|> GenericSingleton
 Color ..> ColorRegistry : from_name lookup
 
 note bottom of DataPlotter

@@ -1,12 +1,18 @@
-"""One registry, created on first use and shared by every caller."""
+"""A class with one instance: inherit from GenericSingleton and every call returns it."""
 
-from fgx.utilizing.structuring import GenericSingleton
+from fgx.utilizing.structuring import GenericRegistry, GenericSingleton
 
-COLORS = GenericSingleton(str)  # module level: every import sees the same registry
 
-COLORS().register("pdp", "#1f62b0")  # calling it returns the registry
-COLORS.get_instance().register("lpdp", "#2b8a3e")
-print(COLORS().keys(), COLORS() is COLORS.get_instance())
+class Palette(GenericRegistry[str], GenericSingleton):
+    """One registry of colour codes, shared by every caller."""
 
-COLORS.reset()  # a fresh, empty registry on the next use (for tests)
-print(len(COLORS()))
+    def __init__(self) -> None:
+        super().__init__(str)
+
+
+Palette().register("pdp", "#1f62b0")  # built on the first call
+Palette.get_instance().register("lpdp", "#2b8a3e")
+print(Palette().keys(), Palette() is Palette.get_instance())
+
+Palette.reset_instance()  # a fresh, empty registry on the next call (for tests)
+print(len(Palette()))

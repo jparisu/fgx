@@ -30,11 +30,11 @@ class Color:
     def from_name(cls, name: str) -> Color:
         """Create from a named color string (e.g. ``'red'``, ``'blue'``).
 
-        Custom names registered in :data:`ColorRegistry` take priority;
+        Custom names registered in :class:`ColorRegistry` take priority;
         unregistered names fall back to :func:`matplotlib.colors.to_rgba`.
 
         Args:
-            name: Color name recognised by :data:`ColorRegistry` or matplotlib.
+            name: Color name recognised by :class:`ColorRegistry` or matplotlib.
 
         Raises:
             ValueError: If *name* is not recognised by matplotlib.

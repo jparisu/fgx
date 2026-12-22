@@ -14,20 +14,22 @@ def test_generic_singleton_is_importable_from_public_module() -> None:
 
 
 def test_generic_singleton_full_workflow() -> None:
-    s: GenericSingleton[str] = GenericSingleton(str)
+    class Words(GenericRegistry[str], GenericSingleton):
+        def __init__(self) -> None:
+            super().__init__(str)
 
-    s.get_instance().register("a", "alpha", aliases=["aa"])
-    s.get_instance().register("b", "beta")
+    Words().register("a", "alpha", aliases=["aa"])
+    Words.get_instance().register("b", "beta")
 
-    assert s().get("a") == "alpha"
-    assert s().get("aa") == "alpha"
-    assert s().get("b") == "beta"
-    assert len(s()) == 2
+    assert Words().get("a") == "alpha"
+    assert Words().get("aa") == "alpha"
+    assert Words().get("b") == "beta"
+    assert len(Words()) == 2
 
-    s.reset()
+    Words.reset_instance()
 
-    assert len(s.get_instance()) == 0
-    assert not s.get_instance().contains("a")
+    assert len(Words()) == 0
+    assert not Words().contains("a")
 
 
 def test_full_workflow_register_get_remove() -> None:

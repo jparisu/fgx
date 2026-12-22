@@ -38,7 +38,7 @@ package "fgx.mathing  (src/fgx/mathing/)" #FFF6E5 {
             constant value
         }
         class DeltaLocality {
-            1 if |p1 - p2| <= tolerance
+            value if |p1 - p2| <= tolerance, else 0
         }
         class "silverman_bandwidth(data, dimensions)" as SilvermanFn <<function>>
 
@@ -132,8 +132,15 @@ package "fgx.mathing  (src/fgx/mathing/)" #FFF6E5 {
             +rand / randint / integers / shuffle / permutation / choose / choice / samples
             +gaussian / uniform / exponential / truncated_normal
         }
+        class DefaultRandomGenerator <<singleton>> {
+            .. the one generator of rng=None, seeded 42 ..
+        }
         class "default_random: set_seed / get_default_rng / resolve_rng" as DefaultRandom <<module>>
     }
+}
+
+package "fgx.utilizing" #F3EEF8 {
+    class GenericSingleton
 }
 
 HyperPlane --> Grid
@@ -166,7 +173,9 @@ KDEDistribution <|-- WeightedKDEDistribution
 HistogramDistribution --> MarginalLocality : bins
 KDEDistribution --> DegeneratedKernel : kernel
 Distribution ..> DefaultRandom : sample(n, rng)
-DefaultRandom --> RandomGenerator
+DefaultRandom --> DefaultRandomGenerator
+RandomGenerator <|-- DefaultRandomGenerator
+DefaultRandomGenerator --|> GenericSingleton
 
 note bottom of DegeneratedKernel
   locality = K(‖H^-1/2 (p1 - p2)‖) · |H|^-1/2

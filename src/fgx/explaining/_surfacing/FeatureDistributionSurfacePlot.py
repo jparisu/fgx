@@ -11,8 +11,8 @@ from fgx.coring import ExplanationContext
 from fgx.coring.configuring import ExplanationConfiguration
 from fgx.coring.configuring.basing import BaseConfiguration
 from fgx.coring.configuring.featuring import FeatureConfiguration
-from fgx.coring.configuring.PredictionHyperPlane import PredictionHyperPlane
 from fgx.coring.FGXplanation import FGXplanation
+from fgx.coring.PredictionHyperPlane import PredictionHyperPlane
 from fgx.explaining._shared import (
     build_feature_configuration,
     class_key,

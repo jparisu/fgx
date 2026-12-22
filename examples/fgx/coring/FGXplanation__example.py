@@ -1,4 +1,4 @@
-"""An explanation: predictions and locality weights over the same grid, sliced by row or class."""
+"""An explanation: predictions and weights on one grid, sliced by row, grid value or class."""
 
 import pandas as pd
 
@@ -15,4 +15,6 @@ explanation = ExplanationContext(ExplanationConfiguration(base, [grid])).generat
 print(explanation.predictions.shape())  # 3 grid values x 4 rows
 one_row = explanation.for_point(1)  # the ICE of row 1: its prediction at every grid value
 print(one_row.predictions.shape())
+one_value = explanation.for_grid_point(2)  # every row at x = 3.0: its predictions and weights
+print(one_value.predictions.shape())
 print(explanation.normalization_factor().shape())  # summed weight at each grid value

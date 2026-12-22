@@ -8,7 +8,6 @@ from fgx.coring import ExplanationContext
 from fgx.coring.configuring import ExplanationConfiguration
 from fgx.coring.configuring.basing import ClassificationBaseConfiguration
 from fgx.coring.configuring.featuring import NumericalFeatureConfiguration
-from fgx.mathing.distributing import Distribution
 
 
 def test_full_coring_workflow_with_marginal_locality() -> None:
@@ -32,14 +31,14 @@ def test_full_coring_workflow_with_marginal_locality() -> None:
     explanation = explanation_context.generate("marginal")
     point_explanation = explanation.for_point(0)
     class_explanation = explanation.for_class("class_1")
-    distributions = class_explanation.distributions("weighted_histogram")
+    grid_point = class_explanation.for_grid_point(1)
 
     assert explanation.predictions.shape() == (2, 3)
     assert explanation.weights.shape() == (2, 3)
     assert point_explanation.predictions.shape() == (2,)
     assert class_explanation.predictions[1, 2] == 6.0
-    assert distributions.shape() == (2,)
-    assert isinstance(distributions[0], Distribution)
+    assert grid_point.predictions.shape() == (3,)
+    assert grid_point.predictions[2] == 6.0
 
 
 def _penguin_like_dataset() -> pd.DataFrame:
@@ -152,7 +151,7 @@ def test_mixed_cyclic_and_categorical_study_features_work_end_to_end() -> None:
     assert explanation.predictions.shape() == (12, 3, 120)
     assert factor.shape() == (12, 3)
     assert np.all(factor._values > 0.0)
-    assert explanation.distributions("kde").shape() == (12, 3)
+    assert explanation.for_grid_point((11, 2)).predictions.shape() == (120,)
     marginal = np.asarray(context.generate("marginal").weights._values, dtype=float)
     assert set(np.unique(marginal).tolist()) <= {0.0, 1.0}
     assert np.all(marginal.sum(axis=1) <= 1.0)

@@ -40,8 +40,8 @@ The distribution of the model's predictions given a value of the studied feature
 Every technique describes it: PDP and l-PDP by its mean, the bands by its spread.
 
 **Implemented in**
-[`FGXplanation.distributions`][fgx.coring.FGXplanation.FGXplanation.distributions]
-(one weighted distribution of the ICE predictions per grid value) and
+[`FGXplanation.for_grid_point`][fgx.coring.FGXplanation.FGXplanation.for_grid_point]
+(the ICE predictions at one grid value and their locality weights: the weighted samples of the distribution) and
 [`ExplanationSummary.band`][fgx.explaining.summarizing.ExplanationSummary.ExplanationSummary.band].
 
 **Verified by** the checks of its weighted mean, Eq. (7), and of its weighted standard deviation, below.
@@ -479,7 +479,7 @@ PDP and l-PDP share all the code except the weights.
   A full covariance bandwidth is an option (`LocalityConfiguration.from_covariance`,
   see [Kernels](user-guide/kernels.md#several-features)).
 - **No support.** Where \(\mathcal{K}_{\mathbf{x}_S} = 0\), l-PDP, m-PDP and the bands are undefined:
-  fgx returns NaN, `FGXplanation.distributions` returns `None`, and the plots leave a gap.
+  fgx returns NaN and the plots leave a gap.
   The Gaussian kernel is never 0, but it underflows to 0 when every row is more than about 38 bandwidths away,
   for example where an outlier stretches the grid; an l-PDP there would rest on almost no data.
 - **Other kernels.** The Epanechnikov, triangular and uniform kernels, any kernel class of your own,
