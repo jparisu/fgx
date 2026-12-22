@@ -1,4 +1,4 @@
-// Shared test data shaped like the answers of fgx.applying.json_api.
+// Shared test data shaped like the answers of fgx._applying.json_api.
 // Every helper returns a fresh copy, so tests can change what they get.
 
 import { DEFAULT_CONFIGURATION, KERNELS } from "../js/state.mjs";

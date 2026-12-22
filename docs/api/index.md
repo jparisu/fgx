@@ -10,10 +10,18 @@ Most users only need `fgx.coring`, `fgx.explaining` and, for the bundled data an
 | [`fgx.datasetting`](datasetting.md) | Datasets, model presets and the training pipeline. | `DatasetPipeline`, `SklearnModelBuilder`, `load_dataset` |
 | [`fgx.mathing`](mathing.md) | Kernels, bandwidths, distributions, grids and random numbers. | `NormalizedGaussianKernel`, `Bandwidth`, `RandomGenerator` |
 | [`fgx.visualizing`](visualizing.md) | Backend-agnostic drawing on matplotlib and plotly. | `Line`, `MatplotlibCanvas`, `PlotlyCanvas` |
-| [`fgx.validating`](validating.md) | Measures how well a locality predicts the model on held-out rows. | `ValidationSuite`, `ValidationRunner` |
 | [`fgx.utilizing`](utilizing.md) | Registries and an image helper. | `GenericRegistry`, `trim_white_borders` |
-| [`fgx.applying`](applying.md) | One call from data to figure: the engine of the command line and the web app. | `run_application`, `ApplicationConfiguration`, `read_table`, `json_api` |
-| [`fgx.commanding`](commanding.md) | The `fgx` command line. | `main` |
+
+### Work in progress
+
+These packages are private (their names start with `_`) and a work in progress:
+their API may change or go away without notice.
+
+| Package | Role | Main entry points |
+|---------|------|-------------------|
+| [`fgx._validating`](validating.md) | Measures how well a locality predicts the model on held-out rows. | `ValidationSuite`, `ValidationRunner` |
+| [`fgx._applying`](applying.md) | One call from data to figure: the engine of the command line and the web app. | `run_application`, `ApplicationConfiguration`, `read_table`, `json_api` |
+| [`fgx._commanding`](commanding.md) | The `fgx` command line. | `main` |
 
 ## Layers
 
@@ -23,10 +31,10 @@ The packages depend on each other in one direction, from the bottom up:
 2. `coring` (explanations) and `visualizing` (drawing). Neither knows about the other.
 3. `explaining`, which draws the explanations of `coring` with `visualizing`;
    `datasetting`, which feeds `coring` with data and models;
-   and `validating`, which scores the localities of `coring` on held-out rows.
-4. `applying`, which chains `datasetting` and `explaining` into one call.
-5. `commanding`, the command line on top of `applying`.
-   The [web app](../web-app.md) calls `applying` through its JSON interface.
+   and `_validating`, which scores the localities of `coring` on held-out rows.
+4. `_applying`, which chains `datasetting` and `explaining` into one call.
+5. `_commanding`, the command line on top of `_applying`.
+   The [web app](../web-app.md) calls `_applying` through its JSON interface.
 
 ## Importing
 
@@ -45,8 +53,7 @@ They are `ExplanationContext`, `ExplanationConfiguration`, `FGXplanation`,
 the base, feature and locality configurations with `default_localities`,
 `ExplanationGridPlot`, `FeatureDistributionSurfacePlot`, `ExplanationSummary` and `ExplanationSummary1D`,
 the localities and kernels with `ProductLocality` and `Bandwidth`, `RandomGenerator` and `set_seed`,
-the dataset assets, model builders and catalog functions with `DatasetPipeline`,
-and `run_application` with `ApplicationConfiguration`.
+and the dataset assets, model builders and catalog functions with `DatasetPipeline`.
 `dir(fgx)` lists them.
 
 Everything else is imported from its package.

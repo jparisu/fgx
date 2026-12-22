@@ -61,8 +61,8 @@ Changelog = "https://github.com/jparisu/fgx/blob/main/CHANGELOG.md"
 
 
 [project.scripts]
-fgx = "fgx.commanding.command_line:main"
-fgx-trim-borders = "fgx.commanding.command_line:trim_borders_main"
+fgx = "fgx._commanding.command_line:main"
+fgx-trim-borders = "fgx._commanding.command_line:trim_borders_main"
 
 
 [project.optional-dependencies]

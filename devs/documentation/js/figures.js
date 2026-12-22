@@ -881,7 +881,7 @@
     draw();
   }
 
-  /* ---------- validating ---------- */
+  /* ---------- _validating ---------- */
 
   /** Held-out rows: the model against the explanation, and the error of every locality. */
   function validatingCompare(container, data, preset) {
@@ -962,7 +962,7 @@
     draw();
   }
 
-  /* ---------- applying ---------- */
+  /* ---------- _applying ---------- */
 
   /** Real runs of run_application: the figure, the score, the notes and the script. */
   function applyingRun(container, data, preset) {
@@ -1004,9 +1004,9 @@
   view("src/utilizing/imaging", "tolerance", imagingTolerance);
   for (const mode of ["compare", "summary", "bandwidth"]) view("src/coring", mode, (c, d, s) => coring(c, d, s, mode));
   view("src/explaining/summarizing", "summary", (c, d, s) => coring(c, d, s, "summary"));
-  view("src/validating", "compare", validatingCompare);
+  view("src/_validating", "compare", validatingCompare);
   for (const mode of ["one", "compare"]) view("src/explaining", mode, (c, d, s) => explaining(c, d, s, mode));
-  view("src/applying", "run", applyingRun);
+  view("src/_applying", "run", applyingRun);
   view("src/datasetting", "catalog", datasettingCatalog);
   view("src/datasetting", "scenarios", datasettingScenarios);
 })();

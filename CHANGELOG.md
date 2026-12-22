@@ -21,6 +21,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   `ice_weights()`, `band()` (lower and upper), `normalization_factor()` and `reliability()`. It no longer takes a
   `study_feature` argument. For the previous one-feature curves, use
   `ExplanationSummary1D(explanation, class_selector, feature_kind)`.
+- Breaking: `fgx.validating`, `fgx.applying` and `fgx.commanding` are now private work in progress, renamed
+  `fgx._validating`, `fgx._applying` and `fgx._commanding`. Their API may change or go away without notice.
+  `fgx.run_application` and `fgx.ApplicationConfiguration` are no longer exported from `fgx`; import them
+  from `fgx._applying`. The `fgx` command line, `fgx-trim-borders`, `python -m fgx` and the web app work as
+  before; the command line is documented as work in progress.
 
 ## [1.0.0] - 2026-12-18
 

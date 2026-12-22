@@ -34,7 +34,7 @@ _SUBPACKAGES = (
     "fgx.visualizing",
     "fgx.explaining",
     "fgx.datasetting",
-    "fgx.validating",
+    "fgx._validating",
     "fgx.utilizing",
 )
 

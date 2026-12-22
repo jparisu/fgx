@@ -115,8 +115,8 @@ plot.save("bike_sharing.png")`,
       {
         title: "Shortcuts",
         html:
-          "<ul><li>" + ui.slide("src/applying", "<code>applying</code>") + " runs the whole flow from one <code>ApplicationConfiguration</code>; the web app calls it.</li>" +
-          "<li>" + ui.slide("src/commanding", "<code>commanding</code>") + " exposes it as <code>fgx plot</code>.</li></ul>",
+          "<ul><li>" + ui.slide("src/_applying", "<code>_applying</code>") + " runs the whole flow from one <code>ApplicationConfiguration</code>; the web app calls it.</li>" +
+          "<li>" + ui.slide("src/_commanding", "<code>_commanding</code>") + " exposes it as <code>fgx plot</code>.</li></ul>",
       },
     ],
   });
@@ -129,6 +129,6 @@ plot.save("bike_sharing.png")`,
     lead: "The fgx package: the code that turns a fitted model and its data into PDP, ICE, m-PDP and l-PDP explanations and their figures. It is built in layers, from the maths at the bottom to the one-call entry points at the top.",
     main:
       "<p>Modules are layered: a module only imports the ones below it. <code>mathing</code> and <code>utilizing</code> are the foundations; " +
-      "<code>explaining</code>, <code>applying</code> and <code>commanding</code> are the entry points.</p>",
+      "<code>explaining</code>, <code>_applying</code> and <code>_commanding</code> are the entry points.</p>",
   });
 })();

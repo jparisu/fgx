@@ -54,7 +54,7 @@ fgx.ExplanationGridPlot.from_default(base, ["feature_a", "feature_b"]).save("my_
 For a classifier, line techniques such as PDP draw one class: the first by default,
 or the one `class_selector` picks. The row label names it.
 
-**Command line:** `fgx plot --dataset penguins` trains, explains and saves the figure in one command
+**Command line (work in progress):** `fgx plot --dataset penguins` trains, explains and saves the figure in one command
 (`--csv FILE --target COLUMN` for your own data); `fgx datasets` lists the bundled datasets.
 
 **Reproduce the paper:** the notebook `resources/lpdp_paper_experiments.ipynb`

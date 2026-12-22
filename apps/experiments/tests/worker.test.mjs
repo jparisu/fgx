@@ -16,7 +16,7 @@ const WHEEL = "fgx-1.0.0-py3-none-any.whl";
 const ok = (result) => JSON.stringify({ ok: true, result });
 
 /**
- * Fake Pyodide whose fgx.applying.json_api module records its calls.
+ * Fake Pyodide whose fgx._applying.json_api module records its calls.
  * `answers` maps a json_api function name to a function returning its text.
  */
 function fakePyodide(answers = {}) {

@@ -19,7 +19,7 @@
     lead: "The fgx web app. It runs the real library in the browser, so anyone can explain a model on a bundled dataset or their own CSV with nothing to install, and get the figure, the model score and the equivalent Python script.",
     main:
       "<p>A static page. Pyodide (Python in the browser) loads the real fgx wheel and calls " +
-      ui.slide("src/applying/json_api", "<code>applying.json_api</code>") +
+      ui.slide("src/_applying/json_api", "<code>_applying.json_api</code>") +
       ". It shows the figure, the model score and the equivalent Python script. GitHub Pages publishes it at <code>/experiments/</code>.</p>" +
       ui.code(
         `make experiments   # builds a fresh wheel and serves the app alone

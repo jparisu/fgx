@@ -39,7 +39,7 @@ Where fgx uses the generator:
   unless you pass `random_state` yourself.
 - The synthetic datasets (`SyntheticRegressionDatasetAsset`, `SyntheticClassificationDatasetAsset`,
   the toy datasets) draw their points.
-- `fgx.validating` shuffles the rows before its k-fold split.
+- `fgx._validating` shuffles the rows before its k-fold split.
 
 ## One seed for a whole script
 

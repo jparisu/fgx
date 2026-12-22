@@ -2,7 +2,7 @@
  * Pure helpers of the fgx web app.
  *
  * No DOM and no worker access, so every function runs under `node --test`.
- * The configuration mapping is the one read by `fgx.applying.json_api.run_json`.
+ * The configuration mapping is the one read by `fgx._applying.json_api.run_json`.
  */
 
 export const TASKS = Object.freeze(["auto", "regression", "classification"]);

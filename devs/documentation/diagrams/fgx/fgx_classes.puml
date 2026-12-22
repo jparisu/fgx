@@ -37,7 +37,7 @@ package "fgx.explaining" #EAF2FB {
     }
 }
 
-package "fgx.validating" #EAF2FB {
+package "fgx._validating" #EAF2FB {
     class ValidationSuite
     class ValidationConfiguration
     class ValidationRunner {
@@ -146,7 +146,7 @@ ExplanationSummary1D *-- ExplanationSummary : wraps
 Technique ..> Plotters : draws with
 TechniqueRegistry ..> GenericRegistry : instance of
 
-' --- validating
+' --- _validating
 ValidationSuite o-- "1..*" ValidationConfiguration
 ValidationRunner ..> ValidationSuite : runs
 ValidationRunner ..> ExplanationConfiguration : virtual dataset

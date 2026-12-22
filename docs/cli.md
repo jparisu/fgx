@@ -1,5 +1,10 @@
 # Command line
 
+!!! warning "Work in progress"
+    The command line is a work in progress: its commands and options may change
+    or go away without notice. It is built on the private package
+    [`fgx._commanding`](api/commanding.md).
+
 Installing fgx adds the `fgx` command. `python -m fgx` runs the same thing.
 
 ```bash
@@ -166,6 +171,6 @@ version.
 ## From Python
 
 The command line is a thin layer over
-[`fgx.run_application`][fgx.applying.application_running.run_application],
-which you can call yourself; see [fgx.applying](api/applying.md).
+[`run_application`][fgx._applying.application_running.run_application],
+which you can call yourself; see [fgx._applying](api/applying.md), also a work in progress.
 `--print-code` shows the plain fgx calls behind a run.

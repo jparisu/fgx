@@ -131,4 +131,4 @@ fgx only calls it on DataFrames with the same columns as `data`.
 
 Next: [Techniques](user-guide/techniques.md) for what each row means,
 [Plotting](user-guide/plotting.md) to change the layout,
-or the [command line](cli.md) to do all this without writing Python.
+or the [command line](cli.md), a work in progress, to do all this without writing Python.

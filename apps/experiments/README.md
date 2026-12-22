@@ -16,7 +16,7 @@ Live version: <https://jparisu.github.io/fgx/experiments/>
 | `js/app.js` | Reads and updates the page. |
 | `js/state.mjs` | Pure logic: defaults, form to configuration, validation, column types, figure download. |
 | `js/client.mjs` | Sends requests to the worker and matches the answers. |
-| `js/worker.js` | Module Web Worker: loads Pyodide, installs the fgx wheel, calls `fgx.applying.json_api`. |
+| `js/worker.js` | Module Web Worker: loads Pyodide, installs the fgx wheel, calls `fgx._applying.json_api`. |
 | `wheels/` | The fgx wheel and `manifest.json`. Generated, not tracked. |
 | `tests/` | Unit tests for `node --test`. |
 
@@ -85,7 +85,7 @@ distribution or PyPI.
 ## How the page talks to Python
 
 The worker loads the packages, sets `MPLBACKEND=AGG`, installs the wheel named
-in `wheels/manifest.json` with micropip and imports `fgx.applying.json_api`.
+in `wheels/manifest.json` with micropip and imports `fgx._applying.json_api`.
 Each function takes and returns JSON text and never raises:
 
 | Function | Answer |

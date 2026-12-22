@@ -32,7 +32,7 @@ export const PYODIDE_PACKAGES = Object.freeze([
 export const SETUP_PYTHON = 'import os\nos.environ["MPLBACKEND"] = "AGG"\n';
 
 /** Python module that answers every request. */
-export const API_MODULE = "fgx.applying.json_api";
+export const API_MODULE = "fgx._applying.json_api";
 
 function isObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);

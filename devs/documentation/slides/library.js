@@ -12,7 +12,7 @@
   const files = new Map(FGX.imports.files.map((f) => [f.path, f]));
 
   // Modules in reading order: the foundations first.
-  const ORDER = ["mathing", "utilizing", "coring", "visualizing", "datasetting", "validating", "explaining", "applying", "commanding"];
+  const ORDER = ["mathing", "utilizing", "coring", "visualizing", "datasetting", "_validating", "explaining", "_applying", "_commanding"];
 
   const slideId = (node) => "src" + node.slice(3).replace(/\.py$/, "");
   const esc = ui.escape;

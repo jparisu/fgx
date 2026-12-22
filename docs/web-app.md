@@ -46,7 +46,7 @@ Pyodide with its packages, from the jsDelivr CDN.
    random step.
 
 Every option, its default and its effect is the same as in the
-[command line](cli.md), which lists them all. The same seed gives the same figure.
+[command line](cli.md) (a work in progress), which lists them all. The same seed gives the same figure.
 
 ## Limits
 
@@ -85,7 +85,8 @@ tests and the deployment.
 ## How it works
 
 The page calls four functions of
-[`fgx.applying.json_api`](api/applying.md#json-api), which take and return JSON:
+[`fgx._applying.json_api`](api/applying.md#json-api),
+part of a private package that is a work in progress. They take and return JSON:
 the options, the profile of a dataset or of a CSV file, and the run itself.
-The run is [`run_application`][fgx.applying.application_running.run_application],
+The run is [`run_application`][fgx._applying.application_running.run_application],
 the same function behind `fgx plot`.

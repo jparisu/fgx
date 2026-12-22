@@ -79,7 +79,7 @@ plot.save("bike_sharing.png")
 - [User guide](user-guide/techniques.md): the techniques, feature types, kernels, classification and plotting options.
 - [Method](method.md): the equations of the paper and the code that implements each one.
 - [Reproducing the paper](paper.md): one command redraws the figures of the paper.
-- [Command line](cli.md): `fgx plot` explains a bundled dataset or a CSV file without writing Python.
+- [Command line](cli.md) (work in progress): `fgx plot` explains a bundled dataset or a CSV file without writing Python.
 - [Web app](web-app.md): try fgx in the browser, with nothing to install.
 - [API reference](api/index.md): every public class and function.
 - [How fgx is built](https://jparisu.github.io/fgx/devs/): the developer pages, with the code structure, diagrams and examples.

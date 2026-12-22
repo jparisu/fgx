@@ -16,10 +16,10 @@ package "apps/  (runnables)" as APPS #F5F5F5 {
 }
 
 package "Entry points  —  one call does it all" as L4 #FDF1EC {
-    package "fgx.commanding\nsrc/fgx/commanding/" as COMMANDING {
+    package "fgx._commanding\nsrc/fgx/_commanding/" as COMMANDING {
         [fgx plot · fgx datasets · fgx trim-borders] as CMD_ROOT
     }
-    package "fgx.applying\nsrc/fgx/applying/" as APPLYING {
+    package "fgx._applying\nsrc/fgx/_applying/" as APPLYING {
         [run_application\nApplicationConfiguration\nApplicationResult] as APP_ROOT
         [json_api\n<i>JSON entry points of the web app</i>] as APP_JSON
     }
@@ -33,7 +33,7 @@ package "Facades  —  what end users call" as L3 #EAF2FB {
         [surfacing/\n<i>3D prediction-distribution plot</i>] as EXP_SURF
         [summarizing/\n<i>PDP / ICE / band / reliability</i>] as EXP_SUM
     }
-    package "fgx.validating\nsrc/fgx/validating/" as VALIDATING {
+    package "fgx._validating\nsrc/fgx/_validating/" as VALIDATING {
         [ValidationConfiguration\nValidationSuite\nValidationRunner] as VAL_ROOT
         [reporting/\n<i>per-run error reports</i>] as VAL_REP
         [resulting/\n<i>report collections + queries</i>] as VAL_RES
@@ -103,7 +103,7 @@ WEBAPP ..> APP_JSON
 legend bottom left
   | Layer | Role |
   | Entry points | One call runs everything: the command line and the web app's runner. |
-  | Facades | Public entry points: plots (explaining) and accuracy studies (validating). |
+  | Facades | Public entry points: plots (explaining) and accuracy studies (_validating). |
   | Domain | Explanation model: virtual dataset, predictions, locality weights. |
   | Generic | Math and drawing primitives, reusable outside explanations. |
   | Foundation | Registries, singletons, small helpers. |

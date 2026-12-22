@@ -117,10 +117,11 @@ nav:
       - fgx.mathing: api/mathing.md
       - fgx.visualizing: api/visualizing.md
       - fgx.datasetting: api/datasetting.md
-      - fgx.validating: api/validating.md
       - fgx.utilizing: api/utilizing.md
-      - fgx.applying: api/applying.md
-      - fgx.commanding: api/commanding.md
+      - Work in progress:
+          - fgx._validating: api/validating.md
+          - fgx._applying: api/applying.md
+          - fgx._commanding: api/commanding.md
   - Contributing: contributing.md
   - Changelog: changelog.md
   - License: license.md
