@@ -80,7 +80,7 @@ image = [
 ]
 test = [
   "fgx[plotly,image]",
-  "pytest>=8.3.0",
+  "pytest>=9.2.0",
   "pytest-cov>=6.1.0",
 ]
 # Local linting (make lint). CI lints with the versions pinned in
