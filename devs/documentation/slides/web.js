@@ -29,7 +29,7 @@
           ui.links([
             { file: "web/README.md", name: "Site guide", note: "Which folder each part of the site comes from." },
             { file: "web/build_site.py", name: "Site builder", note: "Copies the landing page and the two parts into one folder." },
-            { file: ".github/workflows/pages.yml", name: "Pages workflow", note: "Builds the site and deploys it to GitHub Pages from main." },
+            { file: ".github/workflows/pages.yml", name: "Pages workflow", note: "Builds the site, deploys it to GitHub Pages from main and publishes a preview of each pull request." },
           ]),
       },
     ],

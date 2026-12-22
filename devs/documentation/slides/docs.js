@@ -37,7 +37,7 @@ make docs-figures  # draw the figures again`,
         html: () =>
           ui.links([
             { file: "mkdocs.yml", name: "Docs settings", note: "Navigation, theme and plugins of the user docs." },
-            { file: ".readthedocs.yaml", name: "Read the Docs settings", note: "Builds the docs, and a preview of the site for each pull request." },
+            { file: ".readthedocs.yaml", name: "Read the Docs settings", note: "How Read the Docs builds the docs." },
             { file: "docs/scripts/check_snippets.py", name: "Example checker", note: "Runs every Python block of the pages and reports the failures." },
             { file: "docs/scripts/generate_figures.py", name: "Figure generator", note: "Draws the images of the pages with fixed seeds." },
           ]),
