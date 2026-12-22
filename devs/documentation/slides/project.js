@@ -26,7 +26,7 @@
         { file: ".spelling/", name: "Spelling settings", note: "What codespell reads and skips, and the project's own words." },
         { file: ".python-version", name: "Python version", note: "The Python that pyenv and uv pick for the development environment." },
         { file: "mkdocs.yml", name: "Docs settings", note: "Navigation, theme and plugins of the user docs (see " + ui.slide("docs", "Documentation") + ")." },
-        { file: ".readthedocs.yaml", name: "Read the Docs settings", note: "Builds the docs, and a preview of the site for each pull request." },
+        { file: ".readthedocs.yaml", name: "Read the Docs settings", note: "How Read the Docs builds the docs." },
       ]) +
       group("Git", [
         { file: ".gitignore", name: "Ignored files", note: "Caches, build outputs, generated page data and local notes stay out of git." },

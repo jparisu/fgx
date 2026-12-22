@@ -28,8 +28,11 @@ function fakePyodide(answers = {}) {
       return (answers[name] ?? (() => ok({ called: name })))(...args);
     };
   }
+  // Python callables take keyword arguments through PyProxy.callKwargs.
+  const install = async (url) => log.push(["micropip.install", url, {}]);
+  install.callKwargs = async (url, kwargs) => log.push(["micropip.install", url, kwargs]);
   const micropip = {
-    install: async (url) => log.push(["micropip.install", url]),
+    install,
     destroy: () => log.push(["micropip.destroy"]),
   };
   const pyodide = {
@@ -92,7 +95,7 @@ describe("createWorkerHandler", () => {
     assert.deepEqual(log[0], ["loadPackage", [...PYODIDE_PACKAGES]]);
     assert.deepEqual(log[1], ["runPython", SETUP_PYTHON]);
     assert.deepEqual(log[2], ["fetchJson", `${WHEELS_URL}manifest.json`]);
-    assert.deepEqual(log[4], ["micropip.install", `${WHEELS_URL}${WHEEL}`]);
+    assert.deepEqual(log[4], ["micropip.install", `${WHEELS_URL}${WHEEL}`, { deps: false }]);
     assert.deepEqual(log[6], ["pyimport", API_MODULE]);
     assert.deepEqual(
       posted.map((message) => [message.id, message.kind, message.stage]),
@@ -104,6 +107,19 @@ describe("createWorkerHandler", () => {
       ],
     );
     assert.deepEqual(posted[3], { id: 1, kind: "result", ok: true, result: { pyodideVersion: PYODIDE_VERSION } });
+  });
+
+  it("installs the wheel when Pyodide ships an older scikit-learn than pyproject.toml asks", async () => {
+    const { pyodide } = fakePyodide();
+    const micropip = pyodide.pyimport("micropip");
+    const refuse = async () => {
+      throw new Error("Requested 'scikit-learn>=1.10.0', but scikit-learn==1.6.1 is already installed");
+    };
+    micropip.install = refuse;
+    micropip.install.callKwargs = async (url, kwargs) => (kwargs.deps === false ? undefined : refuse());
+    const { handle, results } = setup({ loadPyodide: async () => pyodide });
+    await handle({ id: 1, type: "init" });
+    assert.deepEqual(results(), [{ id: 1, kind: "result", ok: true, result: { pyodideVersion: PYODIDE_VERSION } }]);
   });
 
   it("starts Python once for many requests and parses answers", async () => {

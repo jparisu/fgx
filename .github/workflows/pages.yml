@@ -4,14 +4,15 @@ name: Web app
 # the landing page (web/), the web app at /experiments/ (apps/experiments/, with a fresh
 # fgx wheel) and the developer pages at /devs/ (devs/documentation/, with their data and
 # diagrams, generated from the source). web/build_site.py puts the three together.
-# On a pull request it only builds: the site is uploaded as the "web-app"
-# artifact, and Read the Docs serves it in the documentation preview, at /app/
-# (see .readthedocs.yaml).
+# The site lives in the gh-pages branch. A pull request gets a temporary copy at
+# https://jparisu.github.io/fgx/pr-preview/pr-<number>/, linked in a comment and
+# removed when it closes. Pull requests from forks are built, but get no preview.
 
 on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, reopened, synchronize, closed]
   workflow_dispatch:
 
 permissions:
@@ -23,20 +24,16 @@ concurrency:
   group: ${{ github.event_name == 'pull_request' && format('pages-preview-{0}', github.ref) || 'pages' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-env:
-  # Read the Docs project slug, for the preview links of a pull request.
-  RTD_PROJECT: fgx
-
 jobs:
   build:
     name: Build the site
+    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     env:
       # PlantUML draws the diagrams of the developer pages (the Makefile pins the same version).
       PLANTUML_VERSION: "1.2024.7"
     permissions:
       contents: read
-      pages: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -86,50 +83,55 @@ jobs:
           PLANTUML_JAR="$jar" python devs/documentation/tools/render_diagrams.py
       - name: Put the site together
         run: python web/build_site.py --out _site
-      - uses: actions/configure-pages@v5
-        if: github.event_name != 'pull_request'
-      - uses: actions/upload-pages-artifact@v3
-        if: github.event_name != 'pull_request'
-        with:
-          path: _site
-      - name: Upload the site for review
-        if: github.event_name == 'pull_request'
+      - name: Upload the site
         uses: actions/upload-artifact@v4
         with:
           name: web-app
           path: _site/
-      - name: Write the review links
-        if: github.event_name == 'pull_request'
-        env:
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          preview="https://${RTD_PROJECT}--${PR_NUMBER}.org.readthedocs.build/en/${PR_NUMBER}/"
-          {
-            echo "### Review links"
-            echo
-            echo "- Documentation preview: ${preview}"
-            echo "- Web app preview: ${preview}app/experiments/"
-            echo "- Developer pages preview: ${preview}app/devs/"
-            echo
-            echo "Read the Docs builds both from this pull request; its check on the pull request"
-            echo "links to the build. The \`web-app\` artifact of this run holds the same site:"
-            echo "unzip it and run \`python -m http.server 8000 --directory <folder>\`,"
-            echo "then open http://localhost:8000. The CI workflow uploads the wheel and the"
-            echo "sdist (\`dist\`) and the built documentation (\`docs-site\`)."
-          } >> "$GITHUB_STEP_SUMMARY"
+
+  preview:
+    name: Pull request preview
+    needs: build
+    # Also runs when the pull request closes (the build is skipped), to remove the preview.
+    if: >-
+      !cancelled()
+      && github.event_name == 'pull_request'
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && (github.event.action == 'closed' || needs.build.result == 'success')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        if: github.event.action != 'closed'
+        with:
+          name: web-app
+          path: _site
+      - uses: rossjrw/pr-preview-action@v1
+        with:
+          source-dir: _site
+          preview-branch: gh-pages
+          umbrella-dir: pr-preview
+          action: auto
 
   deploy:
     name: Deploy to GitHub Pages
-    if: github.event_name != 'pull_request'
     needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
-      contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      contents: write
     steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-app
+          path: _site
+      - uses: JamesIves/github-pages-deploy-action@v4
+        with:
+          folder: _site
+          branch: gh-pages
+          clean-exclude: pr-preview
+          force: false

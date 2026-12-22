@@ -54,10 +54,13 @@ The `make` targets run the tools of `.venv`; `make help` lists them.
 Every pull request gets previews for review:
 
 - **Documentation:** Read the Docs builds the docs of the pull request; its check links to them.
-- **Web app and developer pages:** the same preview serves the site of `web/`, built from the pull request,
-  at `/app/`: the web app at `/app/experiments/`, the developer pages at `/app/devs/`.
+- **Web app and developer pages:** the "Web app" workflow publishes the site of `web/`, built from the pull request,
+  at `https://jparisu.github.io/fgx/pr-preview/pr-<number>/`: the web app at `experiments/`, the developer
+  pages at `devs/`. A comment on the pull request links it, and closing the pull request removes it.
+  Pull requests from forks get no preview; use the `web-app` artifact instead.
 - **Artifacts:** the CI workflow uploads the wheel and the sdist (`dist`) and the built docs (`docs-site`);
-  the "Web app" workflow uploads the site (`web-app`) and lists the preview links in its run summary.
+  the "Web app" workflow uploads the site (`web-app`). To open the site, unzip it,
+  run `python -m http.server 8000 --directory <folder>` and open `http://localhost:8000`.
 
 ## Project layout
 
