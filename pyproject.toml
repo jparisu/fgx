@@ -86,7 +86,7 @@ test = [
 # Local linting (make lint). CI lints with the versions pinned in
 # .pre-commit-config.yaml (pre-commit run --all-files).
 lint = [
-  "codespell>=2.4.0",
+  "codespell>=2.4.3",
   "mypy>=1.15.0",
   "pandas-stubs>=2.0.0",
   "ruff>=0.11.0",
