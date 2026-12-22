@@ -13,7 +13,8 @@ import { FgxError, describeError, parseEnvelope, wheelUrl } from "./state.mjs";
  * Pyodide release loaded from jsDelivr. This is the only place to bump it.
  * The new release must ship NumPy, pandas, SciPy, scikit-learn and Matplotlib.
  * Their versions may be older than the floors in pyproject.toml (0.27.2 ships
- * scikit-learn 1.6.1, fgx asks for 1.10): see MICROPIP_INSTALL_OPTIONS.
+ * scikit-learn 1.6.1, fgx asks for 1.10): the wheel is unpacked without
+ * dependency resolution, see SITE_PACKAGES_PYTHON.
  */
 export const PYODIDE_VERSION = "0.27.2";
 
@@ -26,16 +27,23 @@ export const PYODIDE_PACKAGES = Object.freeze([
   "scipy",
   "scikit-learn",
   "matplotlib",
-  "micropip",
 ]);
 
 /**
- * Keyword arguments of micropip.install for the fgx wheel. `deps: false` skips
- * dependency resolution, which refuses the scikit-learn that Pyodide ships when
- * it is older than the floor in pyproject.toml. The app does not use the parts
- * of fgx that need the newer version (categorical_encoding="native") nor tqdm.
+ * Python expression with the folder where the fgx wheel is unpacked.
+ *
+ * The wheel is unpacked there with pyodide.unpackArchive instead of installed
+ * with micropip. micropip resolves dependencies and refuses the scikit-learn
+ * that Pyodide ships when it is older than the floor in pyproject.toml, and the
+ * micropip of Pyodide 0.27 never downloads the wheel when `deps=False`
+ * ("attempted to install wheel before downloading it?"). The app does not use
+ * the parts of fgx that need the newer version (categorical_encoding="native")
+ * nor tqdm.
  */
-export const MICROPIP_INSTALL_OPTIONS = Object.freeze({ deps: false });
+export const SITE_PACKAGES_PYTHON = 'import sysconfig\nsysconfig.get_path("purelib")\n';
+
+/** Makes Python see the files unpacked after it started. */
+export const REFRESH_IMPORTS_PYTHON = "import importlib\nimportlib.invalidate_caches()\n";
 
 /** Selects the non-interactive Matplotlib backend; workers have no DOM. */
 export const SETUP_PYTHON = 'import os\nos.environ["MPLBACKEND"] = "AGG"\n';
@@ -62,11 +70,12 @@ function requireText(value, name) {
  * @param {object} deps Dependencies.
  * @param {function(object): Promise<object>} deps.loadPyodide Pyodide's `loadPyodide`.
  * @param {function(string): Promise<object>} deps.fetchJson Fetches and parses a JSON file.
+ * @param {function(string): Promise<Uint8Array>} deps.fetchBytes Fetches a binary file.
  * @param {string} deps.wheelsUrl URL of the folder with manifest.json and the wheel, ending with "/".
  * @param {function(object): void} deps.post Sends a reply to the page.
  * @returns {function(object): Promise<void>} Handles one request message and posts its replies.
  */
-export function createWorkerHandler({ loadPyodide, fetchJson, wheelsUrl, post }) {
+export function createWorkerHandler({ loadPyodide, fetchJson, fetchBytes, wheelsUrl, post }) {
   let api = null;
 
   function progress(id, stage, message) {
@@ -81,13 +90,9 @@ export function createWorkerHandler({ loadPyodide, fetchJson, wheelsUrl, post })
     pyodide.runPython(SETUP_PYTHON);
     progress(id, "fgx", "Installing fgx.");
     const manifest = await fetchJson(new URL("manifest.json", wheelsUrl).href);
-    const url = wheelUrl(manifest, wheelsUrl);
-    const micropip = pyodide.pyimport("micropip");
-    try {
-      await micropip.install.callKwargs(url, { ...MICROPIP_INSTALL_OPTIONS });
-    } finally {
-      micropip.destroy?.();
-    }
+    const wheel = await fetchBytes(wheelUrl(manifest, wheelsUrl));
+    pyodide.unpackArchive(wheel, "wheel", { extractDir: pyodide.runPython(SITE_PACKAGES_PYTHON) });
+    pyodide.runPython(REFRESH_IMPORTS_PYTHON);
     return pyodide.pyimport(API_MODULE);
   }
 
@@ -163,7 +168,7 @@ async function loadPyodideFromCdn(options) {
   return module.loadPyodide(options);
 }
 
-async function fetchJsonFile(url) {
+async function fetchFile(url) {
   const response = await fetch(url, { cache: "no-cache" });
   if (!response.ok) {
     throw new FgxError(
@@ -171,6 +176,16 @@ async function fetchJsonFile(url) {
       `Could not load ${url} (HTTP ${response.status}). Build the fgx wheel first: see web/README.md.`,
     );
   }
+  return response;
+}
+
+async function fetchBytesFile(url) {
+  const response = await fetchFile(url);
+  return new Uint8Array(await response.arrayBuffer());
+}
+
+async function fetchJsonFile(url) {
+  const response = await fetchFile(url);
   try {
     return await response.json();
   } catch {
@@ -186,6 +201,7 @@ if (inWorkerScope()) {
   const handleMessage = createWorkerHandler({
     loadPyodide: loadPyodideFromCdn,
     fetchJson: fetchJsonFile,
+    fetchBytes: fetchBytesFile,
     wheelsUrl: new URL("../wheels/", import.meta.url).href,
     post: (message) => globalThis.postMessage(message),
   });
