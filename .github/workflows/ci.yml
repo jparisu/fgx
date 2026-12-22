@@ -117,7 +117,7 @@ jobs:
         run: mkdocs build --strict
       # The built site, for review without Read the Docs. Serve it with
       # `python -m http.server --directory <folder>`.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: docs-site
           path: site/
@@ -162,7 +162,7 @@ jobs:
           cd "$RUNNER_TEMP"
           "$RUNNER_TEMP/venv/bin/python" "$GITHUB_WORKSPACE/tests/smoke/installed_package.py"
           "$RUNNER_TEMP/venv/bin/fgx" --version
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dist
           path: dist/
