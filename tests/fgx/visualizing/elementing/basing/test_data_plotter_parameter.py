@@ -143,18 +143,18 @@ def test_merge_defaults_does_not_mutate_operands() -> None:
 def test_to_matplotlib_omits_none_and_renames_keys() -> None:
     p = StubParameter(color=RED, size=3.0)
     result = p.to_matplotlib()
-    assert result == {"color": RED.to_rgba(), "markersize": 3.0}
+    assert result == {"color": RED.to_hex(), "markersize": 3.0}
 
 
 def test_to_matplotlib_empty_when_all_none() -> None:
     assert StubParameter().to_matplotlib() == {}
 
 
-def test_to_plotly_converts_color_to_rgba_string() -> None:
+def test_to_plotly_converts_color_to_hex_string() -> None:
     p = StubParameter(color=RED, marker="o")
     result = p.to_plotly()
     assert result["marker"] == "o"
-    assert result["color"].startswith("rgba(")
+    assert result["color"] == RED.to_hex()
 
 
 def test_to_plotly_omits_none() -> None:

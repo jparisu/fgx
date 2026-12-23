@@ -72,11 +72,11 @@ class WallArea(DataPlotter):
         polygon = Poly3DCollection(polygons)
         if isinstance(effective, AreaParameter):
             if effective.color is not None:
-                polygon.set_facecolor(effective.color.to_rgba())
+                polygon.set_facecolor(effective.color.to_hex())
             if effective.alpha is not None:
                 polygon.set_alpha(effective.alpha)
             polygon.set_edgecolor(
-                effective.edge_color.to_rgba() if effective.edge_color is not None else "none"
+                effective.edge_color.to_hex() if effective.edge_color is not None else "none"
             )
             if effective.edge_width is not None:
                 polygon.set_linewidth(effective.edge_width)

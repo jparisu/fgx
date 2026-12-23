@@ -132,13 +132,12 @@ class DataPlotterParameter(ABC):
         return value
 
     @staticmethod
-    def _color_to_matplotlib(color: Color) -> tuple[float, float, float, float]:
-        return color.to_rgba()
+    def _color_to_matplotlib(color: Color) -> str:
+        return color.to_hex()
 
     @staticmethod
     def _color_to_plotly(color: Color) -> str:
-        r, g, b, a = color.to_rgba255()
-        return f"rgba({r}, {g}, {b}, {a / 255.0:.3f})"
+        return color.to_hex()
 
     # ------------------------------------------------------------------
     # Validation

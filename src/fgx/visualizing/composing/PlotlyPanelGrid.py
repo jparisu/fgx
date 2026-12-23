@@ -62,7 +62,7 @@ class PlotlyPanelGrid(PanelGrid):
                 "y": float(subplot.yaxis.domain[1]),
                 "xanchor": "right",
                 "yanchor": "top",
-                "bgcolor": "rgba(255, 255, 255, 0.6)",
+                "bgcolor": "#ffffff99",
             }
         )
 

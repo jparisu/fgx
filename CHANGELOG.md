@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Plots no longer fail with `ValueError: Invalid RGBA argument` on matplotlib 3.10
+  (seen in the README example on Google Colab). Colors now reach matplotlib and plotly
+  as `'#RRGGBBAA'` hex strings everywhere, so `DataPlotterParameter.to_matplotlib()` and
+  `to_plotly()` return hex strings instead of RGBA tuples and `'rgba(...)'` strings.
+
 ## [1.0.0] - 2026-12-22
 
 First public release.

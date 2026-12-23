@@ -95,7 +95,7 @@ class WeightedWidthLine(DataPlotter):
         color, alpha = self._style(effective)
         kwargs: dict[str, Any] = {"linewidths": widths}
         if color is not None:
-            kwargs["colors"] = [color.to_rgba()]
+            kwargs["colors"] = [color.to_hex()]
         if alpha is not None:
             kwargs["alpha"] = alpha
         collection = LineCollection(as_segment_list(segments), **kwargs)

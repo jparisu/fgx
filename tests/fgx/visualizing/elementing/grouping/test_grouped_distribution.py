@@ -64,7 +64,7 @@ def test_grouped_plotly_series_are_legend_groups_in_series_color(
     GroupedDistribution(_GROUPS, _SERIES, _GROUP_DATA, colors=colors).render_plotly(plotly_panel)
     data = plotly_panel.fig().data
     assert [(trace.legendgroup, trace.showlegend) for trace in data] == [("x", True), ("y", True)]
-    assert [trace.line.color for trace in data] == ["rgb(255, 0, 0)", "rgb(0, 0, 255)"]
+    assert [trace.line.color for trace in data] == ["#ff0000ff", "#0000ffff"]
 
 
 def test_grouped_plotly_violins_end_at_data_extrema(plotly_panel: PlotlyPanel) -> None:

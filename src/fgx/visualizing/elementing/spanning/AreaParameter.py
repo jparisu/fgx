@@ -50,7 +50,7 @@ class AreaParameter(DataPlotterParameter):
         return {"color": "facecolor", "edge_color": "edgecolor", "edge_width": "linewidth"}
 
     def plotly_fillcolor(self) -> str | None:
-        """Return the fill color as a plotly ``rgba(...)`` string, if set."""
+        """Return the fill color as a plotly ``'#RRGGBBAA'`` string, if set."""
         if self.color is None:
             return None
         return self._color_to_plotly(self.color)

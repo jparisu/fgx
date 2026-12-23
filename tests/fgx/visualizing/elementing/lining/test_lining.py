@@ -27,8 +27,8 @@ NAN = float("nan")
 
 
 def _trace_alpha(color: str) -> float:
-    """Return the alpha channel of a plotly ``rgba(r, g, b, a)`` color string."""
-    return float(color.rsplit(",", 1)[1].rstrip(")"))
+    """Return the alpha channel of a plotly ``'#RRGGBBAA'`` color string."""
+    return Color.from_hex(color).to_rgba()[3]
 
 
 def _xs(trace: object) -> list[float]:
@@ -244,7 +244,7 @@ def test_weighted_width_line_default_color_matches_matplotlib(
     WeightedWidthLine([0, 1], [0, 1], [2.0]).render_matplotlib(mpl_panel)
     WeightedWidthLine([0, 1], [0, 1], [2.0]).render_plotly(plotly_panel)
     r, g, b, _ = mpl_panel.ax().collections[0].get_colors()[0]
-    expected = f"rgba({round(r * 255)}, {round(g * 255)}, {round(b * 255)}, 1.000)"
+    expected = Color((float(r), float(g), float(b), 1.0)).to_hex()
     assert plotly_panel.fig().data[0].line.color == expected
 
 
@@ -304,7 +304,7 @@ def test_weighted_opacity_line_matplotlib(mpl_panel: MatplotlibPanel) -> None:
     WeightedOpacityLine([0, 1, 2], [0, 1, 0], [0.2, 0.9]).render_matplotlib(mpl_panel)
     colors = mpl_panel.ax().collections[0].get_colors()
     assert len(mpl_panel.ax().collections) == 1
-    assert colors[:, 3].tolist() == pytest.approx([0.2, 0.9])
+    assert colors[:, 3].tolist() == pytest.approx([0.2, 0.9], abs=1 / 255)
 
 
 def test_weighted_opacity_line_plotly_opacity_per_level(plotly_panel: PlotlyPanel) -> None:

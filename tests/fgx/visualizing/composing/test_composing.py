@@ -441,7 +441,7 @@ def test_plotly_builder_grid_colors_match_series(go: ModuleType) -> None:
         _cell(panel, 0, 0)
     )
     fills = [trace.fillcolor for trace in panel.figure_panel().fig().data]
-    assert fills == ["rgba(255, 0, 0, 1.000)", "rgba(0, 0, 255, 1.000)"]
+    assert fills == ["#ff0000ff", "#0000ffff"]
 
 
 # ---------------------------------------------------------------------------

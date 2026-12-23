@@ -48,7 +48,7 @@ def test_area_plotly_alpha_and_edge(plotly_panel: PlotlyPanel) -> None:
     params = AreaParameter(color=RED, alpha=0.5, edge_color=BLUE, edge_width=2.0)
     Area([0, 1], [1, 1], [0, 0], params).render_plotly(plotly_panel)
     trace = plotly_panel.fig().data[0]
-    assert trace.fillcolor.endswith("0.502)")
+    assert Color.from_hex(trace.fillcolor).to_rgba()[3] == pytest.approx(0.5, abs=1 / 255)
     assert trace.line.width == 2.0
 
 
@@ -138,7 +138,7 @@ def test_stacked_area_plotly_colors_and_alpha(plotly_panel: PlotlyPanel) -> None
         [0, 1], [[1, 1], [1, 1]], StackedAreaParameter(colors=[RED, BLUE], alpha=0.5)
     ).render_plotly(plotly_panel)
     fills = [trace.fillcolor for trace in plotly_panel.fig().data]
-    assert fills == ["rgba(255, 0, 0, 0.502)", "rgba(0, 0, 255, 0.502)"]
+    assert fills == ["#ff000080", "#0000ff80"]
 
 
 def test_stacked_area_nan_gap_propagates_up_the_stack(

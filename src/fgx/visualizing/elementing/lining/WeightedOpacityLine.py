@@ -93,10 +93,8 @@ class WeightedOpacityLine(DataPlotter):
         segments, _, weights = self._segments()
         if segments.shape[0] == 0:
             return
-        r, g, b, _ = self._base_color(effective).to_rgba()
-        colors = np.column_stack(
-            (np.full(weights.size, r), np.full(weights.size, g), np.full(weights.size, b), weights)
-        )
+        base = self._base_color(effective)
+        colors = [base.set_opacity(float(weight)).to_hex() for weight in weights]
         kwargs: dict[str, Any] = {"colors": colors}
         if isinstance(effective, WeightedOpacityLineParameter) and effective.linewidth is not None:
             kwargs["linewidths"] = effective.linewidth

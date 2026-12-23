@@ -215,4 +215,4 @@ def test_dict_params_override_at_render(backend: str) -> None:
     else:
         panel = PlotlyPanel(go.Figure())
         point.render_plotly(panel, {"color": BLUE, "size": 4.0})
-        assert panel.fig().data[0].marker.color.startswith("rgba(")
+        assert panel.fig().data[0].marker.color == BLUE.to_hex()
