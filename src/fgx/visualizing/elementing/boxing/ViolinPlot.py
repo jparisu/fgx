@@ -71,7 +71,7 @@ class ViolinPlot(DataPlotter):
         artists = ax.violinplot([list(self.data)], **violin_kwargs)
         if color is not None:
             for body in cast("list[Any]", artists["bodies"]):
-                body.set_facecolor(color.to_rgba())
+                body.set_facecolor(color.to_hex())
                 if alpha is not None:
                     body.set_alpha(alpha)
             # The extrema/median line-collections (cbars, cmins, cmaxes, ...) default
@@ -80,7 +80,7 @@ class ViolinPlot(DataPlotter):
             for part_name in ("cbars", "cmins", "cmaxes", "cmeans", "cmedians"):
                 part = artists.get(part_name)
                 if part is not None:
-                    part.set_color(color.to_rgba())
+                    part.set_color(color.to_hex())
         if show_box:
             box_width = self.width * 0.2 if self.width is not None else 0.1
             ax.boxplot(

@@ -94,12 +94,12 @@ class StackedHistogram(DataPlotter):
         colors = self._resolved_colors(effective)
         kwargs: dict[str, Any] = {}
         if colors is not None:
-            kwargs["color"] = [c.to_rgba() for c in colors]
+            kwargs["color"] = [c.to_hex() for c in colors]
         if isinstance(effective, StackedHistogramParameter):
             if effective.alpha is not None:
                 kwargs["alpha"] = effective.alpha
             if effective.edge_color is not None:
-                kwargs["edgecolor"] = effective.edge_color.to_rgba()
+                kwargs["edgecolor"] = effective.edge_color.to_hex()
         if self.weights is not None:
             kwargs["weights"] = [list(w) for w in self.weights]
         if self.labels is not None:

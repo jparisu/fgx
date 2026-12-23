@@ -88,7 +88,7 @@ class StackedArea(DataPlotter):
             upper = [lo + value for lo, value in zip(lower, series, strict=True)]
             kwargs: dict[str, Any] = {}
             if colors is not None:
-                kwargs["facecolor"] = colors[index].to_rgba()
+                kwargs["facecolor"] = colors[index].to_hex()
             if alpha is not None:
                 kwargs["alpha"] = alpha
             if self.labels is not None:

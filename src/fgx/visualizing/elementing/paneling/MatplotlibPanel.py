@@ -140,7 +140,7 @@ class MatplotlibPanel(Panel):
         from matplotlib.patches import Patch
 
         handles = [
-            Patch(facecolor=color.to_rgba(), label=str(label))
+            Patch(facecolor=color.to_hex(), label=str(label))
             for label, color in zip(labels, colors, strict=True)
         ]
         self._ax.legend(handles=handles, loc="upper right", fontsize="x-small", framealpha=0.6)

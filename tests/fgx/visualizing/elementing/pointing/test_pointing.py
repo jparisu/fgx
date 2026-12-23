@@ -36,12 +36,12 @@ def test_point_render_plotly_adds_marker_trace(plotly_panel: PlotlyPanel) -> Non
     Point(1.0, 2.0, PointParameter(color=RED, size=5.0)).render_plotly(plotly_panel)
     trace = plotly_panel.fig().data[0]
     assert trace.mode == "markers"
-    assert trace.marker.color.startswith("rgba(")
+    assert trace.marker.color == RED.to_hex()
 
 
 def test_point_render_with_call_site_params(plotly_panel: PlotlyPanel) -> None:
     Point(0.0, 0.0).render_plotly(plotly_panel, {"color": BLUE})
-    assert plotly_panel.fig().data[0].marker.color.startswith("rgba(")
+    assert plotly_panel.fig().data[0].marker.color == BLUE.to_hex()
 
 
 def test_point_no_params_renders_without_error(mpl_panel: MatplotlibPanel) -> None:

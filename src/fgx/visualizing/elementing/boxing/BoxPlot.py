@@ -82,7 +82,7 @@ class BoxPlot(DataPlotter):
         artists = ax.boxplot([list(self.data)], **kwargs)
         if color is not None:
             for patch in artists["boxes"]:
-                patch.set_facecolor(color.to_rgba())
+                patch.set_facecolor(color.to_hex())
                 if alpha is not None:
                     patch.set_alpha(alpha)
         if self.label is not None:

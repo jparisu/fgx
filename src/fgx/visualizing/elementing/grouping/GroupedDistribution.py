@@ -150,17 +150,16 @@ class GroupedDistribution(DataPlotter):
                 x.extend([float(group_index)] * len(samples))
                 y.extend(float(value) for value in samples)
             color = self._colors[series_index]
-            r, g, b, a = color.to_rgba255()
             trace_kwargs: dict[str, Any] = {
                 "x": x,
                 "y": y,
                 "name": series_label,
                 "legendgroup": series_label,
                 "showlegend": self._legend,
-                "fillcolor": f"rgba({r}, {g}, {b}, {a / 255.0:.3f})",
+                "fillcolor": color.to_hex(),
                 # Outline in the series color, as matplotlib ties the violin
                 # bars to it; otherwise plotly cycles its colorway per trace.
-                "line": {"color": f"rgb({r}, {g}, {b})"},
+                "line": {"color": color.set_opacity(1.0).to_hex()},
             }
             if self._alpha is not None:
                 trace_kwargs["opacity"] = self._alpha
@@ -205,7 +204,7 @@ class GroupedDistribution(DataPlotter):
         from matplotlib.patches import Patch
 
         handles = [
-            Patch(facecolor=color.to_rgba(), label=str(label))
+            Patch(facecolor=color.to_hex(), label=str(label))
             for label, color in zip(self.series_labels, self._colors, strict=True)
         ]
         panel.ax().legend(handles=handles, loc="upper right", fontsize="x-small", framealpha=0.6)

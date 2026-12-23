@@ -120,7 +120,7 @@ class LineBundle(DataPlotter):
         """
         effective = self._effective_params(params)
         color, linewidth, opacity = self._style(effective)
-        kwargs: dict[str, Any] = {"colors": [color.set_opacity(opacity).to_rgba()]}
+        kwargs: dict[str, Any] = {"colors": [color.set_opacity(opacity).to_hex()]}
         if self._widths is not None:
             segments, _, segment_widths = polyline_segments(self._polylines, self._widths)
             if segments.shape[0] == 0:

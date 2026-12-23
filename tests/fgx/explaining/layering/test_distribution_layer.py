@@ -107,7 +107,7 @@ def test_distribution_fades_the_bar_parts_outside_the_feature_values(
     parts = _bar_parts(mpl_panel)
     faded = [(start, end) for start, end, dashed, _ in parts if dashed]
     assert faded == [(0.5, 1.0), (12.0, 12.5)]
-    assert all(alpha == pytest.approx(0.35) for _, _, dashed, alpha in parts if dashed)
+    assert all(alpha == pytest.approx(0.35, abs=1 / 255) for _, _, dashed, alpha in parts if dashed)
     solid = [(start, end) for start, end, dashed, _ in parts if not dashed]
     assert solid[0][0] == 1.0 and solid[-1][1] == 12.0
 

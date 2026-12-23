@@ -55,7 +55,7 @@ def test_collection_plotly_renders_each_element(plotly_panel: PlotlyPanel) -> No
 def test_collection_forwards_call_site_params(plotly_panel: PlotlyPanel) -> None:
     Collection([Point(0, 0), Point(1, 1)]).render_plotly(plotly_panel, {"color": RED})
     for trace in plotly_panel.fig().data:
-        assert trace.marker.color.startswith("rgba(")
+        assert trace.marker.color == RED.to_hex()
 
 
 def test_collection_with_empty_is_skipped(mpl_panel: MatplotlibPanel) -> None:
