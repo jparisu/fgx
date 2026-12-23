@@ -1,5 +1,5 @@
 [build-system]
-requires = ["hatchling>=1.27.0"]
+requires = ["hatchling>=1.33.0"]
 build-backend = "hatchling.build"
 
 [project]
@@ -66,12 +66,12 @@ fgx-trim-borders = "fgx._commanding.command_line:trim_borders_main"
 
 [project.optional-dependencies]
 # Interactive plotly backend and its static image export (PNG, SVG, PDF).
-# kaleido 1.x needs plotly>=6.1 and drives a local Chrome or Chromium browser:
+# kaleido 1.x needs plotly>=7.2.0 and drives a local Chrome or Chromium browser:
 # static export only works when one is installed (``plotly_get_chrome``
 # downloads one). HTML and JSON export work without kaleido or a browser.
 plotly = [
-  "kaleido>=1.0",
-  "plotly>=6.1",
+  "kaleido>=1.5.2",
+  "plotly>=7.2.0",
 ]
 # Image helpers such as fgx.utilizing.trim_white_borders. matplotlib already
 # installs Pillow; this extra only sets the Pillow>=10 floor.
@@ -80,30 +80,30 @@ image = [
 ]
 test = [
   "fgx[plotly,image]",
-  "pytest>=8.3.0",
-  "pytest-cov>=6.1.0",
+  "pytest>=9.2.0",
+  "pytest-cov>=7.1.0",
 ]
 # Local linting (make lint). CI lints with the versions pinned in
 # .pre-commit-config.yaml (pre-commit run --all-files).
 lint = [
-  "codespell>=2.4.0",
-  "mypy>=1.15.0",
-  "pandas-stubs>=2.0.0",
-  "ruff>=0.11.0",
-  "scipy-stubs>=1.10.0",
+  "codespell>=2.4.3",
+  "mypy>=2.5.0",
+  "pandas-stubs>=3.1.2.261202",
+  "ruff>=0.17.8",
+  "scipy-stubs>=1.18.1.1",
   "types-tqdm",
 ]
 docs = [
-  "mkdocs>=1.6.0",
-  "mkdocs-material>=9.5.0",
-  "mkdocstrings[python]>=0.26.0",
-  "pymdown-extensions>=10.0",
+  "mkdocs>=1.6.1",
+  "mkdocs-material>=9.8.3",
+  "mkdocstrings[python]>=1.0.8",
+  "pymdown-extensions>=14.0",
 ]
 dev = [
-  "build>=1.2.2",
+  "build>=1.6.1",
   "fgx[test,lint,docs]",
-  "pre-commit>=4.2.0",
-  "twine>=6.1.0",
+  "pre-commit>=4.7.0",
+  "twine>=7.0.0",
 ]
 
 [tool.hatch.build]
